@@ -3,6 +3,22 @@
 Android home-screen widgets with **real live blur** — the ColorOS launcher's own, not a blurred
 screenshot of your wallpaper.
 
+<p align="center">
+  <img src="docs/screenshots/home-demo.webp" width="300"><br>
+  <sub>The blur tracking the wallpaper as the page scrolls, while the dial and the processor graph
+  keep updating · <a href="docs/screenshots/home-demo.mp4">full-quality video</a></sub>
+</p>
+
+| | | |
+|:--:|:--:|:--:|
+| <img src="docs/screenshots/home-screen.webp" width="250"> | <img src="docs/screenshots/app-gallery.webp" width="250"> | <img src="docs/screenshots/moon-sizes.webp" width="250"> |
+| Four widgets and a folder, all wearing the same glass | Browsing the widgets in the app | One design, a different layout at each size |
+
+That scroll is the part a screenshot cannot show and a fake cannot do. A blurred snapshot of the
+wallpaper is correct in exactly one position; move the page and it slides out of register. Here the
+glass stays locked to what is behind it, because the launcher is doing the blurring. Compare any
+widget against the folder beside it: same blur, same frost, same hairline edge, same code.
+
 Every other widget app fakes the glass look: it reads the wallpaper, blurs the bitmap itself, and
 draws that behind the content. It falls apart the moment the wallpaper scrolls, the page changes
 or the system dims it, because the blur is a photograph of a moment. WidgetLab gets the launcher
@@ -38,9 +54,16 @@ launcher round the blur at the folder's corner radius rather than the widget's.
 these widgets cannot be stacked, and no name appears under them on the home screen
 (`WidgetAlignUtils.shouldShowWidgetName` gates both). Blur and caption are mutually exclusive.
 
-**What to watch out for.** It takes over the package name `com.heytap.quicksearchbox`. On a ROM
-that ships HeyTap's own search app under that name, expect a conflict. It installed cleanly on the
-Reno 15 this was built against, but that is one device.
+**What to watch out for.** It takes over the package name `com.heytap.quicksearchbox`. On the
+Reno 15 this was built against, that name is free — ColorOS 17 ships its search app as
+`com.oppo.quicksearchbox` — which is why it installs cleanly. On a ROM that does ship the HeyTap
+name, expect the install to fail or to collide. Check before you install:
+
+```bash
+adb shell pm list packages | grep quicksearchbox
+```
+
+If that prints `com.heytap.quicksearchbox`, this build is not for your device.
 
 No hidden APIs are called, nothing is rooted or patched, and no OPPO code is bundled. The whole
 trick is a class name and a view tag. Everything above was established by reading a dump of the
@@ -63,6 +86,12 @@ launcher on the author's own device; those binaries are deliberately not in this
 Each one is a single design that carries a different layout at every size, from 2×1 up to 4×4 —
 not one layout scaled up and down. A 2×1 System widget is a figure and a bar; the 4×4 is the full
 dial with curved labels around the rim.
+
+The System dial is a polar-area chart rather than a pie: the four readings share no whole, so
+each quarter gets an equal slice of the circle and the radius carries the value. Dotted rings mark
+25, 50 and 75 per cent. The wedge colours are derived from the accent and deliberately steer clear
+of amber and yellow, which on a dial already read as "watch out".
+
 
 ## Looks
 
@@ -98,6 +127,14 @@ Under Live Blur the content is coloured against what the blur will look like, so
 over whatever the wallpaper is doing. Under the other looks a light and a dark bitmap are both
 built, and the layout picks the one matching the system.
 
+## Install
+
+A signed APK is attached to each [release](https://github.com/bilalmkhalil/widgetlab/releases).
+Read the package-name warning above first — it is the one thing that can go wrong on install.
+
+It is signed with a personal key, not a Play Store one, so Android will want you to allow
+installation from wherever you downloaded it.
+
 ## Build
 
 ```bash
@@ -107,6 +144,10 @@ built, and the layout picks the one matching the system.
 ```bash
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
+
+For a signed release build, put a `keystore.properties` in the repo root pointing at your own
+keystore (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`); without one the release build
+still assembles, just unsigned. Both that file and `*.jks` are gitignored.
 
 AGP 9.4.1, Kotlin 2.4.20, Compose 1.13, `compileSdk` 37.2, `minSdk` 31, `targetSdk` 36.
 

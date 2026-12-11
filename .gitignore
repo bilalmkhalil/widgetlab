@@ -11,3 +11,7 @@ launcher.apk
 oplus-*.jar
 __pycache__/
 *.pyc
+
+# Signing. The key lives outside the repo; this only points at it.
+keystore.properties
+*.jks

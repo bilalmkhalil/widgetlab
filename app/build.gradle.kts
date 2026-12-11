@@ -1,3 +1,12 @@
+import java.util.Properties
+
+// Release signing. Both keystore.properties and the keystore it points at are outside git, so a
+// fresh clone has neither. That is deliberate: without them a release build still assembles, just
+// unsigned, rather than failing on a key nobody else can have.
+val signing = Properties().apply {
+    rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -33,9 +42,23 @@ android {
         versionName = "0.1.0"
     }
 
+    signingConfigs {
+        create("release") {
+            signing.getProperty("storeFile")?.let {
+                storeFile = file(it)
+                storePassword = signing.getProperty("storePassword")
+                keyAlias = signing.getProperty("keyAlias")
+                keyPassword = signing.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (signing.getProperty("storeFile") != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
