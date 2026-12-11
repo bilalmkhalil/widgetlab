@@ -9,3 +9,5 @@ captures/
 # Pulled off the phone for reverse-engineering. OPPO's code, not ours to publish.
 launcher.apk
 oplus-*.jar
+__pycache__/
+*.pyc
