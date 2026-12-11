@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only: renders every design at several sizes to files/dump for checking layouts,
+     and a measuring mode for the launcher's widget box (CalibrateReceiver). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <receiver
+            android:name=".debug.RenderDumpReceiver"
+            android:exported="true" />
+        <receiver
+            android:name=".debug.CalibrateReceiver"
+            android:exported="true" />
+    </application>
+</manifest>

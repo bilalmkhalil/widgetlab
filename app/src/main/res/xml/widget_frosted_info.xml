@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    maxResize* holds the widget to 4x4.
+
+    These are not the size of a 4x4: the launcher divides them by its cell and ROUNDS UP to get
+    a span, so a value has to land in the band that rounds up to four, not merely be bigger than
+    four cells. Its cell is 82 x 89.67 dp, measured off the sizes it reported for real widgets of
+    ours (a 2x2 came back 144x173 dp, a 4x1 308x83, a 4x5 308x442), so four rows is 352 dp and
+    five is 442. An earlier 390 here read as ceil(390 / 89.67) = 5 rows and let 4x5 through.
+    That is also what rules out rounding to nearest or down: either would have given 4.
+
+    So the band is (269, 358] dp tall and (246, 328] wide. 330 x 300 sits inside both with room
+    for whatever padding the launcher adds to the numerator, and still rounds to four either way
+    up. Columns are capped at four by the screen regardless; the height is the one that counts.
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="110dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="50dp"
+    android:maxResizeWidth="300dp"
+    android:maxResizeHeight="330dp"
+    android:targetCellWidth="2"
+    android:targetCellHeight="2"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen"
+    android:configure="com.widgetlab.app.ui.ConfigureActivity"
+    android:widgetFeatures="reconfigurable"
+    android:initialLayout="@layout/widget_root_frosted"
+    android:previewImage="@drawable/widget_preview_image"
+    android:previewLayout="@layout/widget_preview"
+    android:description="@string/widget_description" />

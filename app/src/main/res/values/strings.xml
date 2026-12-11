@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">WidgetLab</string>
+    <string name="widget_label">WidgetLab</string>
+    <string name="widget_description">Battery, day, month, storage and memory. Solid or live blur, switched in the app.</string>
+</resources>

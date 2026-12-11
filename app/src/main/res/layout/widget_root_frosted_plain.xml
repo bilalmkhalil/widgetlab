@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Live blur off: like widget_root_frosted, but without the "OplusBlurBg" view, so the launcher
+     adds no blur. The solid tile is widget_box's background, sized to the box the launcher
+     shows (see WidgetUpdater.buildViews), so its rounded corners are never cut off.
+     Both looks are sent every time: widget_image (light) and widget_image_dark. This file shows
+     the light one; layout-night/ shows the dark one. The launcher inflates the layout in the
+     phone's current mode, so the widget switches with the system right away. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_frame"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <FrameLayout
+        android:id="@+id/widget_box"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_gravity="top|center_horizontal"
+        android:background="@drawable/widget_tile"
+        android:backgroundTint="@color/widget_tile">
+
+        <ImageView
+            android:id="@+id/widget_image"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitCenter"
+            android:visibility="visible"
+            android:contentDescription="@string/widget_label" />
+
+        <ImageView
+            android:id="@+id/widget_image_dark"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitCenter"
+            android:visibility="gone"
+            android:contentDescription="@string/widget_label" />
+        <!-- Moon designs: the main moon's surface turns into place each time the widget comes
+             into view. A ProgressBar (allowed in widgets) starts its animated drawable whenever it
+             becomes visible; today's phase shadow goes on top. The app places
+             both over the moon (see WidgetUpdater.buildViews). -->
+        <ProgressBar
+            android:id="@+id/widget_moon_spin"
+            android:layout_width="1dp"
+            android:layout_height="1dp"
+            android:layout_gravity="top|start"
+            android:indeterminate="true"
+            android:indeterminateOnly="true"
+            android:indeterminateDrawable="@drawable/moon_spin"
+            android:indeterminateTint="@android:color/white"
+            android:indeterminateTintMode="multiply"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:maxWidth="2000dp"
+            android:maxHeight="2000dp"
+            android:importantForAccessibility="no"
+            android:visibility="gone" />
+
+        <!-- Today's phase shadow, sweeping in from full moon at the same time: the app adds
+             layout/moon_shade_NNN (a ProgressBar, see tools/gen_moon_shades.py) here. -->
+        <FrameLayout
+            android:id="@+id/widget_moon_shade"
+            android:layout_width="1dp"
+            android:layout_height="1dp"
+            android:layout_gravity="top|start"
+            android:importantForAccessibility="no"
+            android:visibility="gone" />
+    </FrameLayout>
+</FrameLayout>

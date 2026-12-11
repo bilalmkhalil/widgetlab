@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_tile">#FF1C1C1C</color>
+    <!-- Dynamic Color tile before Android 12 (no wallpaper colours there). -->
+    <color name="widget_dynamic">#FF2A2D36</color>
+</resources>

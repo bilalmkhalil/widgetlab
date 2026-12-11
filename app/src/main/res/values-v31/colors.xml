@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dynamic Color tile: Android's colours from the wallpaper (secondary, tone 90). The
+         launcher resolves it, so it follows a new wallpaper by itself. -->
+    <color name="widget_dynamic">@android:color/system_accent2_100</color>
+</resources>

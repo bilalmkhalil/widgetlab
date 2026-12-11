@@ -1,0 +1,360 @@
+package com.widgetlab.app.engine.model
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+/**
+ * A widget design is pure data: a solid tile colour, a colour palette and a tree of elements.
+ * The renderer turns it into a bitmap; data providers fill in the `{placeholders}`.
+ * With live blur on, the tile colour is left out and the launcher's blur shows instead.
+ * With live blur off, the tile follows the phone's light or dark mode ([solidLight] /
+ * [lightPalette] in light mode).
+ */
+@Serializable
+data class WidgetDesign(
+    val id: String,
+    val name: String,
+    val description: String = "",
+    /** Tile colour when live blur is off and the phone is in dark mode. */
+    val solid: String = "#FF1C1C1C",
+    /** Tile colour when live blur is off and the phone is in light mode. */
+    val solidLight: String = "#FFF4F4F7",
+    /** Colours on the dark tile (and on live blur). */
+    val palette: Palette = Palette(),
+    /** Colours on the light tile. */
+    val lightPalette: Palette = Palette.LIGHT,
+    /** Inner padding in dp. */
+    val padding: Float = 14f,
+    /** Corner radius in dp. Null = match the launcher's own widget corners. */
+    val cornerRadius: Float? = null,
+    /** Default layout, used when no [layouts] entry fits (treated as [SizeClass.SQUARE]). */
+    val root: Element,
+    /** Extra layouts for other widget sizes. */
+    val layouts: List<SizedLayout> = emptyList(),
+) {
+    /** Picks the best layout for a size class, falling back to similar ones. */
+    fun layoutFor(size: SizeClass): SizedLayout {
+        for (c in listOf(size) + size.fallbacks()) {
+            layouts.firstOrNull { it.size == c }?.let { return it }
+        }
+        return SizedLayout(SizeClass.SQUARE, root)
+    }
+}
+
+@Serializable
+data class SizedLayout(
+    val size: SizeClass,
+    val root: Element,
+    val padding: Float? = null,
+)
+
+/**
+ * Widget size buckets, by the real size in dp. [refW]x[refH] is the size a layout is designed
+ * at; content scales from there.
+ */
+enum class SizeClass(val refW: Float, val refH: Float) {
+    /** 2x1, 1x1 */
+    MINI(160f, 76f),
+    /** 4x1, 3x1 */
+    STRIP(340f, 76f),
+    /** 2x2, 3x2 */
+    SQUARE(160f, 160f),
+    /** 4x2 */
+    WIDE(340f, 160f),
+    /**
+     * 2x3, 3x3, 2x4, 3x4: too narrow for a row of anything, but tall enough to read down.
+     * [refH] is three rows rather than four, because the scale floor will not shrink a layout
+     * built to four rows far enough to fit three.
+     */
+    TALL(160f, 300f),
+    /** 4x3: as wide as [LARGE] but a row shorter, which is the whole difference. */
+    PANEL(340f, 250f),
+    /** 4x4 */
+    LARGE(340f, 340f);
+
+    fun fallbacks(): List<SizeClass> = when (this) {
+        MINI -> listOf(SQUARE)
+        STRIP -> listOf(WIDE, SQUARE)
+        SQUARE -> emptyList()
+        WIDE -> listOf(SQUARE)
+        // Each of these was read as the class under it before being split out, so that is where
+        // a design with nothing of its own at this size still lands, and nothing moves for it.
+        TALL -> listOf(SQUARE)
+        PANEL -> listOf(WIDE, SQUARE)
+        LARGE -> listOf(SQUARE)
+    }
+
+    companion object {
+        fun of(widthDp: Float, heightDp: Float): SizeClass {
+            val narrow = widthDp < 230f
+            val short = heightDp < 115f
+            // Three rows and four are both taller than a card, but only four leaves room for a
+            // layout built to the full height, so the two are not run together.
+            val threeRows = heightDp >= 200f
+            val fourRows = heightDp >= 250f
+            return when {
+                narrow && short -> MINI
+                narrow && threeRows -> TALL
+                narrow -> SQUARE
+                short -> STRIP
+                fourRows -> LARGE
+                threeRows -> PANEL
+                else -> WIDE
+            }
+        }
+    }
+}
+
+/**
+ * Colours are "#AARRGGBB" / "#RRGGBB" strings. Elements refer to these slots with
+ * "@fg", "@fg2", "@accent", "@track" and "@card" (a faint panel made from [fg]). The defaults follow the Figma dark set: white text,
+ * soft grey secondary text and faint tracks. The greys are see-through white so they read the
+ * same on the solid tile and on live blur. Accent "auto" comes from the wallpaper's colours.
+ */
+@Serializable
+data class Palette(
+    val fg: String = "#FFFFFFFF",
+    val fg2: String = "#8CFFFFFF",
+    val accent: String = "auto",
+    val track: String = "#26FFFFFF",
+) {
+    companion object {
+        /** Dark text and see-through black greys, for the light tile. */
+        val LIGHT = Palette(fg = "#FF161618", fg2 = "#99000000", track = "#1F000000")
+    }
+}
+
+enum class HAlign { START, CENTER, END }
+enum class VAlign { TOP, CENTER, BOTTOM }
+enum class FontStyle { DEFAULT, MEDIUM, LIGHT, CONDENSED, SERIF, MONO }
+
+/** Drawings used by the designs; see [Element.Graphic]. */
+enum class GraphicKind {
+    /** A battery cell filled to the value, with a bolt while charging ([Element.Graphic.flag]). */
+    BATTERY,
+    /** A dotted arc with a sun along it at the value, over a horizon and a darker band. */
+    SUN_ARC,
+    /** One dot per item ([Element.Graphic.total]) in rows of 7: done, current, still to come. */
+    DOT_GRID,
+    /** A capacity bar in small blocks, filled up to the value. */
+    SEGMENTS,
+    /** A row of thin upright ticks, lit up to the value. */
+    TICKS,
+    /** The moon at the phase given in thousandths of its cycle (0 new, 500 full), centred. */
+    MOON,
+    /** The moon at the phase, with the phases a week before and after dimmed on either side. */
+    MOON_STAGE,
+    /** A ruler with a tick per day, month names, full and new moons, and today in the middle. */
+    DAY_RULER,
+
+    /**
+     * One upright bar per CPU core, each filled from the bottom. Unlike every other kind here,
+     * [Element.Graphic.value] is a comma-separated list rather than a single number -- one
+     * reading per core -- and [Element.Graphic.total] scales them all.
+     */
+    CORE_BARS,
+
+    /**
+     * A smooth line over a reading per sample, oldest first, with the area under it fading out.
+     * [Element.Graphic.value] is the comma-separated series rather than
+     * a single number, [Element.Graphic.total] is full scale, and [Element.Graphic.flag] may hold
+     * a second series drawn behind the first -- an envelope, a ceiling, a slower average.
+     * [Element.Graphic.color] draws the line, [Element.Graphic.color2] the one behind it.
+     */
+    LINE_CHART,
+
+    /**
+     * A dial: each reading owns an equal wedge of the face and says its value by how far out it
+     * reaches, with the rest of its quarter left as a faint track. Angle carries nothing but
+     * which reading it is -- these readings share no whole, so a real pie would be a lie -- and
+     * the dotted rings at a quarter, a half and three quarters are the scale.
+     *
+     * [Element.Graphic.value] is the comma-separated list of readings and [Element.Graphic.total]
+     * scales them. [Element.Graphic.labels] names the wedges around the rim,
+     * [Element.Graphic.center] and [Element.Graphic.centerSub] fill the disc in the middle.
+     * The wedges take four steps along [Element.Graphic.color]'s own hue, so the accent still
+     * drives them.
+     */
+    DIAL,
+}
+
+@Serializable
+sealed interface Element {
+    /** Share of leftover space along the parent's main axis. Null = natural size. */
+    val weight: Float?
+
+    /**
+     * Children top to bottom. With a [background] ("@card" is a soft panel that suits both
+     * tiles and live blur) it draws as a rounded card with [padding] dp inside.
+     */
+    @Serializable
+    @SerialName("column")
+    data class Column(
+        val children: List<Element>,
+        val spacing: Float = 4f,
+        val align: HAlign = HAlign.START,
+        val valign: VAlign = VAlign.TOP,
+        val background: String? = null,
+        val padding: Float = 0f,
+        val radius: Float = 14f,
+        override val weight: Float? = null,
+    ) : Element
+
+    @Serializable
+    @SerialName("row")
+    data class Row(
+        val children: List<Element>,
+        val spacing: Float = 8f,
+        val align: VAlign = VAlign.CENTER,
+        override val weight: Float? = null,
+    ) : Element
+
+    @Serializable
+    @SerialName("text")
+    data class Text(
+        val text: String,
+        /** Size in dp. */
+        val size: Float = 14f,
+        val color: String = "@fg",
+        val bold: Boolean = false,
+        val font: FontStyle = FontStyle.DEFAULT,
+        val maxLines: Int = 1,
+        /** Fixed width in dp (useful for aligning labels). */
+        val width: Float? = null,
+        val align: HAlign = HAlign.START,
+        val letterSpacing: Float = 0f,
+        override val weight: Float? = null,
+    ) : Element
+
+    /** Rounded label or button. [wide] stretches it across the parent. */
+    @Serializable
+    @SerialName("pill")
+    data class Pill(
+        val text: String,
+        val size: Float = 11f,
+        val color: String = "@accent",
+        /** "auto": dark or white, whichever reads on the pill's colour. */
+        val textColor: String = "auto",
+        val wide: Boolean = false,
+        override val weight: Float? = null,
+    ) : Element
+
+    /**
+     * A drawing ([kind]) driven by [value] out of [total]. Fills the space it gets when it has a
+     * weight; otherwise it is [height] dp tall (and [width] dp wide, or as wide as it can).
+     */
+    @Serializable
+    @SerialName("graphic")
+    data class Graphic(
+        val kind: GraphicKind,
+        val value: String,
+        val total: String = "100",
+        val width: Float? = null,
+        val height: Float = 40f,
+        /** [GraphicKind.DOT_GRID] only: dots per row; 0 = all in one row. */
+        val columns: Int = 7,
+        /** [GraphicKind.BATTERY]: "1" while charging. [GraphicKind.MOON_STAGE]: "prev,next" phases. */
+        val flag: String = "",
+        /** [GraphicKind.LINE_CHART] only: the line's colour. */
+        val color: String = "@accent",
+        /** [GraphicKind.LINE_CHART] only: the colour of the series behind the line. */
+        val color2: String = "@track",
+        /**
+         * [GraphicKind.LINE_CHART] only: draw out to the widget's left and right edges instead
+         * of stopping at the padding the text keeps. The corners are rounded after the content
+         * is drawn, so the chart is clipped to the outline the same way the tile's background is.
+         */
+        val bleed: Boolean = false,
+        /**
+         * [GraphicKind.LINE_CHART] only: close the area under the line on the widget's bottom
+         * edge rather than the chart's own foot, so the fill runs off the bottom. The line
+         * itself keeps its box, since rescaling it would move the reading rather than bleed it.
+         */
+        val bleedBottom: Boolean = false,
+        /**
+         * [GraphicKind.DIAL] only: one entry per wedge separated by "|", written around the rim.
+         * Empty leaves the rim bare, which is what the sizes with a list beside the dial want.
+         */
+        val labels: String = "",
+        /** [GraphicKind.DIAL] only: [labels] holds icon names to draw at the rim, not text. */
+        val labelIcons: Boolean = false,
+        /** [GraphicKind.DIAL] only: the figure on the disc in the middle. */
+        val center: String = "",
+        /** [GraphicKind.DIAL] only: the small line under [center]. */
+        val centerSub: String = "",
+        override val weight: Float? = null,
+    ) : Element
+
+    /**
+     * A line icon from the built-in set (see Icons; [name] may be a `{placeholder}`), [size] dp.
+     * [chip] puts it on a soft rounded square of its own colour.
+     */
+    @Serializable
+    @SerialName("icon")
+    data class Icon(
+        val name: String,
+        val size: Float = 16f,
+        val color: String = "@fg2",
+        val chip: Boolean = false,
+        override val weight: Float? = null,
+    ) : Element
+
+    /** Circular progress. [progress] resolves to a number 0..100. */
+    @Serializable
+    @SerialName("ring")
+    data class Ring(
+        val progress: String,
+        val diameter: Float = 64f,
+        val thickness: Float = 7f,
+        val color: String = "@accent",
+        val track: String = "@track",
+        val label: String? = null,
+        val labelSize: Float = 16f,
+        /** An icon in the middle instead of a label. */
+        val icon: String? = null,
+        override val weight: Float? = null,
+    ) : Element
+
+    /** Horizontal progress bar. Fills the available width. */
+    @Serializable
+    @SerialName("bar")
+    data class Bar(
+        val progress: String,
+        val height: Float = 6f,
+        val color: String = "@accent",
+        val track: String = "@track",
+        /**
+         * Run out to the widget's left and right edges instead of stopping at the padding the
+         * text keeps. Measuring is untouched, so nothing laid out around the bar moves for it.
+         * Keep a bleeding bar clear of the rounded corners: they are cut after the content is
+         * drawn, so a bar within a corner's radius of the top or bottom loses its ends.
+         */
+        val bleed: Boolean = false,
+        override val weight: Float? = null,
+    ) : Element
+
+    @Serializable
+    @SerialName("spacer")
+    data class Spacer(
+        /** Fixed height, and the floor it keeps when [weight] is set as well. */
+        val size: Float = 0f,
+        /** Share of whatever room is left over, taken on top of [size]. */
+        override val weight: Float? = null,
+    ) : Element
+}
+
+/**
+ * Whether a design shows something that moves by the second -- today only the CPU. Decided by
+ * encoding it and looking for the keys, so a design of your own that shows the CPU counts too.
+ * A preview of one of these keeps re-reading instead of settling on a single reading.
+ */
+fun showsLiveData(design: WidgetDesign): Boolean =
+    runCatching { DesignJson.encodeToString(design).contains("{cpu.") }.getOrDefault(false)
+
+val DesignJson = Json {
+    classDiscriminator = "type"
+    ignoreUnknownKeys = true
+    prettyPrint = true
+}

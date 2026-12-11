@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Widget tile with live blur off; the app also sets each design's own colours. -->
+    <color name="widget_tile">#FFF4F4F7</color>
+    <!-- Dynamic Color tile before Android 12 (no wallpaper colours there). -->
+    <color name="widget_dynamic">#FFE6E8F0</color>
+</resources>

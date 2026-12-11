@@ -1,0 +1,221 @@
+package com.widgetlab.app.widget
+
+import android.app.KeyguardManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ServiceInfo
+import android.content.res.Configuration
+import android.os.Build
+import android.os.IBinder
+import android.os.PowerManager
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import com.widgetlab.app.R
+import com.widgetlab.app.engine.render.WallpaperAccent
+import com.widgetlab.app.ui.MainActivity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+/**
+ * Keeps the widgets current without a tap. Android only tells running apps about the clock
+ * ticking and the battery changing, so this small service stays running while there are
+ * WidgetLab widgets on the home screen. It listens for:
+ * - the minute ticking (day progress, time left, charge time),
+ * - the battery changing (level, charging),
+ * - the phone being unlocked, the date, time or time zone changing,
+ * - the phone switching between light and dark mode.
+ * This mirrors what the launcher itself does: it only takes in widget updates while the home
+ * screen is showing (Android keeps just the latest one for it otherwise). So nothing is drawn
+ * while the screen is off or locked, and a widget is only redrawn when something it shows has
+ * changed. Idle, a tick costs a few milliseconds. Android requires a notification for such a service; its channel is the quietest
+ * there is, and without the notification permission it doesn't show in the shade at all.
+ */
+class LiveUpdateService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var pending: Job? = null
+    private var ticker: Job? = null
+    private var lastNight: Int = -1
+
+    private val receiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                // Unlocked, screen on, clock changed: bring everything up to date.
+                Intent.ACTION_USER_PRESENT, Intent.ACTION_SCREEN_ON, Intent.ACTION_TIME_CHANGED,
+                Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_DATE_CHANGED -> refresh(force = true, delayMs = 0)
+                // The battery reports often (temperature, voltage); gather those into one redraw.
+                Intent.ACTION_BATTERY_CHANGED -> refresh(force = false, delayMs = 1500)
+                else -> refresh(force = false, delayMs = 0)
+            }
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        lastNight = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        goForeground()
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_TIME_TICK)
+            addAction(Intent.ACTION_BATTERY_CHANGED)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+            addAction(Intent.ACTION_DATE_CHANGED)
+        }
+        // System broadcasts only; nothing outside the system can send these.
+        ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        startTicker()
+    }
+
+    /**
+     * The minute tick is enough for a clock or a battery, but not for a line of how busy the CPU
+     * is. So while a widget that shows one is on the home screen, this samples every few seconds
+     * instead. It asks for an unforced redraw, which leaves every other widget alone: they only
+     * cost a signature check, and the CPU reading has to be taken on this beat anyway to keep
+     * the history even. Nothing runs while the screen is off or the lock screen is up.
+     */
+    private fun startTicker() {
+        if (ticker?.isActive == true) return
+        ticker = scope.launch {
+            while (isActive) {
+                delay(FAST_TICK_MS)
+                val power = getSystemService(PowerManager::class.java)
+                if (power?.isInteractive == false) continue
+                if (getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) continue
+                val ids = WidgetUpdater.ids(this@LiveUpdateService)
+                if (ids.isEmpty()) {
+                    stopSelf()
+                    return@launch
+                }
+                if (!WidgetUpdater.wantsFastUpdates(this@LiveUpdateService)) continue
+                WidgetUpdater.update(this@LiveUpdateService, ids, force = false)
+            }
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        goForeground()
+        if (WidgetUpdater.ids(this).isEmpty()) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        startTicker()
+        refresh(force = true, delayMs = 0)
+        return START_STICKY
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val night = newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        if (night != lastNight) {
+            lastNight = night
+            // The widget swaps to its other bitmap by itself; redraw anyway so the in-app
+            // previews and anything mode-dependent catch up.
+            WallpaperAccent.invalidate()
+        }
+        refresh(force = true, delayMs = 300)
+    }
+
+    private fun refresh(force: Boolean, delayMs: Long) {
+        if (!force && pending?.isActive == true) return
+        pending?.cancel()
+        pending = scope.launch {
+            if (delayMs > 0) delay(delayMs)
+            // Nobody can see the home screen while the screen is off or the lock screen is up;
+            // the next unlock redraws whatever changed in the meantime.
+            val power = getSystemService(PowerManager::class.java)
+            if (power?.isInteractive == false) return@launch
+            if (getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) return@launch
+            val ids = WidgetUpdater.ids(this@LiveUpdateService)
+            if (ids.isEmpty()) {
+                stopSelf()
+                return@launch
+            }
+            WidgetUpdater.update(this@LiveUpdateService, ids, force)
+        }
+    }
+
+    private fun goForeground() {
+        val nm = getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm.getNotificationChannel(CHANNEL) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL, "Live widget updates", NotificationManager.IMPORTANCE_MIN).apply {
+                    description = "Shown while WidgetLab keeps your widgets up to date"
+                    setShowBadge(false)
+                },
+            )
+        }
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_widgets)
+            .setContentTitle("Keeping widgets up to date")
+            .setContentIntent(open)
+            .setOngoing(true)
+            .setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setCategory(Notification.CATEGORY_SERVICE)
+            .build()
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+        } else 0
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
+    }
+
+    override fun onDestroy() {
+        runCatching { unregisterReceiver(receiver) }
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    companion object {
+        private const val CHANNEL = "live_updates"
+        private const val NOTIFICATION_ID = 1
+
+        /**
+         * How often the CPU is read while a widget is showing it. Short enough that the line
+         * moves while you watch, long enough that the reading is worth taking: the idle counters
+         * are microseconds, so a shorter gap mostly measures the sampling itself.
+         */
+        private const val FAST_TICK_MS = 5_000L
+
+        /**
+         * Starts the service if there are widgets. Android only lets an app start it from the
+         * foreground, at boot, or right after a widget tap; elsewhere this quietly does nothing.
+         */
+        fun start(ctx: Context) {
+            if (WidgetUpdater.ids(ctx).isEmpty()) return
+            runCatching { ContextCompat.startForegroundService(ctx, Intent(ctx, LiveUpdateService::class.java)) }
+        }
+
+        fun stop(ctx: Context) {
+            ctx.stopService(Intent(ctx, LiveUpdateService::class.java))
+        }
+    }
+}
+
+/** Starts the live updates after the phone restarts or the app is updated. */
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> LiveUpdateService.start(context)
+        }
+    }
+}

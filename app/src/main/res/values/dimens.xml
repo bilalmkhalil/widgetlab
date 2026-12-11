@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Corner of the solid widget tile. Android 12+ uses the launcher's own widget corner. -->
+    <dimen name="widget_corner">22dp</dimen>
+</resources>

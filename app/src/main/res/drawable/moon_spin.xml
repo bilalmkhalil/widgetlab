@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The moon's surface turning into place (36 frames, 1.4 s, then still), from NASA's LRO colour
+     map; albedo only: the phase shadow is a separate image on top (see MoonGlobe.shadow).
+     Shown by a ProgressBar (widget_moon_spin), which restarts it every time the widget becomes
+     visible again: back on the home screen, after unlocking, screen on. -->
+<animated-image xmlns:android="http://schemas.android.com/apk/res/android"
+    android:src="@raw/moon_spin"
+    android:autoStart="false"
+    android:repeatCount="0" />
