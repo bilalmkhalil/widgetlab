@@ -1,5 +1,9 @@
 import java.util.Properties
 
+val appVersion = Properties().apply {
+    rootProject.file("version.properties").inputStream().use { load(it) }
+}
+
 // Release signing. Both keystore.properties and the keystore it points at are outside git, so a
 // fresh clone has neither. That is deliberate: without them a release build still assembles, just
 // unsigned, rather than failing on a key nobody else can have.
@@ -38,8 +42,9 @@ android {
         // 31, not 29: COUI-Kit is minSdk 31 and says not to work around it with overrideLibrary.
         minSdk = 31
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        // Kept in version.properties so tools/bump_version.py can change it; see docs/VERSIONING.md.
+        versionCode = appVersion.getProperty("versionCode").toInt()
+        versionName = appVersion.getProperty("versionName")
     }
 
     signingConfigs {

@@ -42,7 +42,7 @@ interface DataProvider {
 }
 
 object DataRegistry {
-    val providers: List<DataProvider> = listOf(TimeProvider, ProgressProvider, BatteryProvider, DeviceProvider, SystemProvider, CpuProvider, MoonProvider)
+    val providers: List<DataProvider> = listOf(TimeProvider, ProgressProvider, BatteryProvider, DeviceProvider, SystemProvider, CpuProvider, MoonProvider, WeatherProvider)
 
     /** All available keys with descriptions. */
     val catalog: Map<String, String> get() = providers.fold(emptyMap()) { acc, p -> acc + p.keys }
@@ -128,6 +128,13 @@ object BatteryProvider : DataProvider {
         "battery.charging" to "1 while charging or full on the charger, else 0",
         "battery.temp_short" to "Temperature, rounded (34°C)",
         "battery.time" to "Full in 1h 20m / Fully charged / Charging / On battery",
+        "battery.timeline" to "The last day as minutes:%/h:on-charger per stretch",
+        "battery.unplug_epoch" to "When that day's window begins, in milliseconds",
+        "battery.used_pct" to "Battery spent over the window, charging not counted back",
+        "battery.left" to "How long it has left at the rate it has really been running",
+        "battery.left_short" to "The same, in a few letters (9h left, Full in 40m)",
+        "battery.screen_on" to "Screen-on time inside the window",
+        "battery.rate" to "Average drain off the charger, %/h",
     )
 
     override fun collect(context: Context, out: MutableMap<String, String>) {
@@ -187,6 +194,52 @@ object BatteryProvider : DataProvider {
             BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "Over voltage"
             BatteryManager.BATTERY_HEALTH_COLD -> "Cold"
             else -> "Unknown"
+        }
+        // Absent until the phone has been watched long enough to have a run to show; the
+        // renderer draws its waiting state when it finds nothing here.
+        BatteryHistory.timeline(context)?.let { tl ->
+            out["battery.timeline"] = tl.spans.joinToString(",") {
+                "${it.minutes}:" + String.format(Locale.US, "%.2f", it.rate) + if (it.charging) ":1" else ":0"
+            }
+            out["battery.unplug_epoch"] = tl.startMs.toString()
+            out["battery.used_pct"] = tl.usedPct.toString()
+
+            // How fast it actually went, over the stretches off the charger only.
+            val drainMin = tl.spans.filter { !it.charging }.sumOf { it.minutes }
+            val rate = if (drainMin > 0) tl.usedPct * 60f / drainMin else 0f
+            out["battery.rate"] = String.format(Locale.US, "%.1f%%/h", rate)
+
+            // The one figure people actually want off a battery widget is how long it has
+            // left, so it is worked out from the rate this phone has really been running at
+            // rather than from a manufacturer's number. "About" is not hedging: the estimate
+            // is only as good as the last day, and saying so is more use than a false minute.
+            out["battery.left"] = when {
+                full -> "Fully charged"
+                charging && remaining > 0 -> "Full in ${formatDuration(remaining / 1000)}"
+                charging -> "Charging"
+                // Below this the arithmetic says days and means nothing; the phone has been
+                // sitting still and the first real use will change the answer completely.
+                rate < 0.4f -> "Days left at this rate"
+                else -> "About ${formatDuration(((level / rate) * 3600f).toLong().coerceAtMost(48 * 3600L), coarse = true)} left"
+            }
+
+            // The same answer for a quarter of a small dial's rim, in whole hours.
+            fun hours(ms: Long): String {
+                val min = ms / 60_000L
+                return if (min >= 60) "${(min + 30) / 60}h" else "${min.coerceAtLeast(1)}m"
+            }
+            out["battery.left_short"] = when {
+                full -> "Full"
+                charging && remaining > 0 -> "Full in ${hours(remaining)}"
+                charging -> "Charging"
+                rate < 0.4f -> "Days left"
+                else -> "${hours(((level / rate) * 3_600_000f).toLong().coerceAtMost(48 * 3_600_000L))} left"
+            }
+
+            out["battery.screen_on"] = when {
+                tl.screenOnMin >= 1 -> "${formatDuration(tl.screenOnMin * 60L)} on screen"
+                else -> "Screen barely on"
+            }
         }
         out["battery.plug"] = when {
             plugged and BatteryManager.BATTERY_PLUGGED_AC != 0 -> "AC"
@@ -394,8 +447,14 @@ object DeviceProvider : DataProvider {
 object CpuProvider : DataProvider {
     private const val CPU_BASE = "/sys/devices/system/cpu"
 
-    /** Readings kept per series. At one sample every five seconds this is about five minutes. */
+    /** Readings kept per series. At one every [HISTORY_STEP_MS] this is about five minutes. */
     private const val HISTORY = 56
+    /**
+     * The chart takes one reading per step even though the figures are read every second (the
+     * Home screen's beat and the app's): a reading a second would squeeze the line to the last
+     * minute. A little under five seconds, so a tick that lands late does not skip a step.
+     */
+    private const val HISTORY_STEP_MS = 4_500L
 
     /** Below this the counters are too coarse to divide; above it the gap is its own average. */
     private const val MIN_GAP_MS = 250L
@@ -442,6 +501,7 @@ object CpuProvider : DataProvider {
     private var latest: IntArray = IntArray(0)
     private val history = ArrayList<IntArray>()
     private var lastSavedMs = 0L
+    private var lastHistoryMs = 0L
     private var restored = false
 
     override fun collect(context: Context, out: MutableMap<String, String>) {
@@ -529,8 +589,11 @@ object CpuProvider : DataProvider {
         }
 
         latest = busy
-        history += busy
-        while (history.size > HISTORY) history.removeAt(0)
+        if (now - lastHistoryMs >= HISTORY_STEP_MS) {
+            lastHistoryMs = now
+            history += busy
+            while (history.size > HISTORY) history.removeAt(0)
+        }
         if (now - lastSavedMs > 60_000L) {
             lastSavedMs = now
             save(context)

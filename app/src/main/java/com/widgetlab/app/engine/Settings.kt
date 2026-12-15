@@ -10,12 +10,13 @@ import com.widgetlab.app.engine.render.WallpaperAccent
  * - [LIVE_BLUR]: the launcher's own live folder blur behind it, with the chosen [GlassVariation]
  *   tinted over it; text follows the wallpaper.
  * - [DYNAMIC_COLOR]: a tile in the wallpaper's colours (Android's dynamic colours), dark in dark
- *   mode and light in light mode. It follows a new wallpaper by itself.
+ *   mode and light in light mode. It follows a new wallpaper by itself. What is drawn ON the
+ *   tile does not: that is [com.widgetlab.app.engine.model.Brand.BLUE] under every look.
  * - [SOLID]: pure black in dark mode, pure white in light mode.
  */
 enum class WidgetLook(val title: String, val summary: String) {
     LIVE_BLUR("Live Blur", "Widgets blur your wallpaper live, like Home screen folders, and move with it."),
-    DYNAMIC_COLOR("Dynamic Color", "Widgets take their colour from your current wallpaper, dark or light with the system."),
+    DYNAMIC_COLOR("Dynamic Color", "Widget tiles take their colour from your current wallpaper, dark or light with the system."),
     SOLID("Solid", "Widgets sit on pure black in dark mode and pure white in light mode."),
 }
 

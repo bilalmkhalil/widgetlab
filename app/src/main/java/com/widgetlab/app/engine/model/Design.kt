@@ -111,18 +111,22 @@ enum class SizeClass(val refW: Float, val refH: Float) {
  * Colours are "#AARRGGBB" / "#RRGGBB" strings. Elements refer to these slots with
  * "@fg", "@fg2", "@accent", "@track" and "@card" (a faint panel made from [fg]). The defaults follow the Figma dark set: white text,
  * soft grey secondary text and faint tracks. The greys are see-through white so they read the
- * same on the solid tile and on live blur. Accent "auto" comes from the wallpaper's colours.
+ * same on the solid tile and on live blur. The accent is [Brand.BLUE] unless the design names
+ * another; "auto" comes from the wallpaper's colours, which no design asks for any more.
  */
 @Serializable
 data class Palette(
     val fg: String = "#FFFFFFFF",
     val fg2: String = "#8CFFFFFF",
-    val accent: String = "auto",
+    /** [Brand.BLUE] unless a design says otherwise; "auto" follows the wallpaper. */
+    val accent: String = Brand.BLUE,
     val track: String = "#26FFFFFF",
 ) {
     companion object {
         /** Dark text and see-through black greys, for the light tile. */
-        val LIGHT = Palette(fg = "#FF161618", fg2 = "#99000000", track = "#1F000000")
+        val LIGHT = Palette(
+            fg = "#FF161618", fg2 = "#99000000", accent = Brand.BLUE_LIGHT, track = "#1F000000",
+        )
     }
 }
 
@@ -166,6 +170,29 @@ enum class GraphicKind {
     LINE_CHART,
 
     /**
+     * The run since the phone came off the charger, as a ribbon of upright bars read left to
+     * right. Each bar is one stretch the phone spent in one state: how wide it is says how long
+     * that stretch ran, how bright it is says how fast the battery went over it. So a thin
+     * bright sliver and a broad dim slab can have cost the same, and which stretch did the
+     * damage is visible without reading a number.
+     *
+     * Brightness is scaled to the worst stretch of that run rather than to a fixed rate, so a
+     * calm day is not drawn as though it had been a hard one, and it never falls to nothing:
+     * the quietest standby still has to read as a stretch of the day rather than as a gap in
+     * the ribbon.
+     *
+     * This kind draws the whole tile, the way [DIAL] draws its whole face, because the badge
+     * has to sit beside the heading to leave the bars their height, and only the drawing knows
+     * where the bar it points at ended up. [Element.Graphic.value] is the stretches as
+     * `minutes:percent-per-hour` separated by commas, [Element.Graphic.flag] is when the run
+     * began in milliseconds, [Element.Graphic.center] is the figure at the top,
+     * [Element.Graphic.centerSub] the lines beside it separated by `|`, and
+     * [Element.Graphic.labels] names the icon. With no stretches to draw it says so instead,
+     * which is what a phone that has only just been watched has to show.
+     */
+    DRAIN_RIBBON,
+
+    /**
      * A dial: each reading owns an equal wedge of the face and says its value by how far out it
      * reaches, with the rest of its quarter left as a faint track. Angle carries nothing but
      * which reading it is -- these readings share no whole, so a real pie would be a lie -- and
@@ -178,6 +205,17 @@ enum class GraphicKind {
      * drives them.
      */
     DIAL,
+
+    /**
+     * The Today tile: the day as a dial. A wide band crosses the sky with the sun on it by day
+     * and the moon by night, at [Element.Graphic.value] (0 to 1) of the way across, and the
+     * whole tile takes the colour of the part of the day. Above it the temperature with the
+     * weather and the day beside it; under it the part of the day in a pill and the humidity,
+     * air quality and the day's high. Like [DRAIN_RIBBON] it draws the whole tile, including
+     * its own background, and reads the `sky.*`, `weather.*` and `date.*` values itself.
+     * [Element.Graphic.flag] is the size it lays out for: square, wide, strip or mini.
+     */
+    SKY_DIAL,
 }
 
 @Serializable
@@ -346,12 +384,22 @@ sealed interface Element {
 }
 
 /**
- * Whether a design shows something that moves by the second -- today only the CPU. Decided by
- * encoding it and looking for the keys, so a design of your own that shows the CPU counts too.
- * A preview of one of these keeps re-reading instead of settling on a single reading.
+ * Whether a design shows something that moves by the second: the CPU (Cores, or a design of your
+ * own that shows it, found by encoding it and looking for the keys) and the System widget, whose
+ * load and heat are read through keys of their own. On the Home screen these redraw every
+ * second; a preview of one keeps re-reading instead of settling on a single reading.
  */
 fun showsLiveData(design: WidgetDesign): Boolean =
-    runCatching { DesignJson.encodeToString(design).contains("{cpu.") }.getOrDefault(false)
+    design.id == "system_stats" ||
+        runCatching { DesignJson.encodeToString(design).contains("{cpu.") }.getOrDefault(false)
+
+/**
+ * Whether a design paints its own tile, sky and all (today only [GraphicKind.SKY_DIAL]). Such a
+ * design is laid on no tile of the look's own: one underneath would show as a pale rim round
+ * the corners, where both outlines are only partly covered.
+ */
+fun paintsOwnTile(design: WidgetDesign): Boolean =
+    runCatching { DesignJson.encodeToString(design).contains("\"SKY_DIAL\"") }.getOrDefault(false)
 
 val DesignJson = Json {
     classDiscriminator = "type"

@@ -26,6 +26,8 @@ object Icons {
         "wifi" to "M2.5 9a14 14 0 0 1 19 0 M5.5 12.5a9.5 9.5 0 0 1 13 0 M8.8 16a4.8 4.8 0 0 1 6.4 0 M12 19.5h.01",
         "signal" to "M4 20v-3 M9 20v-6 M14 20v-9 M19 20V5",
         "heart" to "M12 20s-7.5-4.5-7.5-10A4.25 4.25 0 0 1 12 7.5a4.25 4.25 0 0 1 7.5 2.5c0 5.5-7.5 10-7.5 10z",
+        // A runner mid-stride: forward lean, one arm out, legs apart. Drawn so the
+        // stride still reads at the 11dp a header icon gets.
         "plug" to "M9 3v5 M15 3v5 M6 8h12v3a6 6 0 0 1-12 0z M12 17v4",
         "gauge" to "M4.5 17a8.5 8.5 0 1 1 15 0 M12 13l3.5-4 M12 13h.01",
         "sun" to "M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8z M12 2.5v2 M12 19.5v2 M2.5 12h2 M19.5 12h2 M5.3 5.3l1.4 1.4 M17.3 17.3l1.4 1.4 M5.3 18.7l1.4-1.4 M17.3 6.7l1.4-1.4",

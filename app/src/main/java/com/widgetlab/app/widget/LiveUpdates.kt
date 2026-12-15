@@ -18,6 +18,7 @@ import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.widgetlab.app.engine.data.BatteryHistory
 import com.widgetlab.app.R
 import com.widgetlab.app.engine.render.WallpaperAccent
 import com.widgetlab.app.ui.MainActivity
@@ -52,6 +53,9 @@ class LiveUpdateService : Service() {
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            // Every one of these is a moment worth a battery reading, the minute tick most of
+            // all. The call is cheap and usually writes nothing; it decides that for itself.
+            BatteryHistory.record(context)
             when (intent.action) {
                 // Unlocked, screen on, clock changed: bring everything up to date.
                 Intent.ACTION_USER_PRESENT, Intent.ACTION_SCREEN_ON, Intent.ACTION_TIME_CHANGED,
@@ -71,6 +75,10 @@ class LiveUpdateService : Service() {
             addAction(Intent.ACTION_TIME_TICK)
             addAction(Intent.ACTION_BATTERY_CHANGED)
             addAction(Intent.ACTION_SCREEN_ON)
+            // Not for redrawing -- nothing redraws with the screen off -- but so the history
+            // has the moment the screen went off. That is where a stretch of use ends and a
+            // stretch of standby begins, and the ribbon is cut on exactly those edges.
+            addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_USER_PRESENT)
             addAction(Intent.ACTION_TIME_CHANGED)
             addAction(Intent.ACTION_TIMEZONE_CHANGED)
@@ -83,7 +91,7 @@ class LiveUpdateService : Service() {
 
     /**
      * The minute tick is enough for a clock or a battery, but not for a line of how busy the CPU
-     * is. So while a widget that shows one is on the home screen, this samples every few seconds
+     * is. So while a widget that shows one is on the home screen, this samples every second
      * instead. It asks for an unforced redraw, which leaves every other widget alone: they only
      * cost a signature check, and the CPU reading has to be taken on this beat anyway to keep
      * the history even. Nothing runs while the screen is off or the lock screen is up.
@@ -194,7 +202,7 @@ class LiveUpdateService : Service() {
          * moves while you watch, long enough that the reading is worth taking: the idle counters
          * are microseconds, so a shorter gap mostly measures the sampling itself.
          */
-        private const val FAST_TICK_MS = 5_000L
+        private const val FAST_TICK_MS = 1_000L
 
         /**
          * Starts the service if there are widgets. Android only lets an app start it from the

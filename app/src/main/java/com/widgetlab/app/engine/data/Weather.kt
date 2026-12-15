@@ -1,0 +1,356 @@
+package com.widgetlab.app.engine.data
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationManager
+import android.util.Log
+import androidx.core.content.ContextCompat
+import com.widgetlab.app.widget.WidgetUpdater
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.net.HttpURLConnection
+import java.net.URL
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
+import kotlin.math.roundToInt
+
+/**
+ * The Today widget's sky: where the sun or moon is, which part of the day it is, and the
+ * weather, humidity and air quality from Open-Meteo (open-meteo.com, free, no account).
+ *
+ * The weather is fetched in the background and kept, so drawing a widget never waits on the
+ * network: [collect] reads what was last fetched and, when that is over half an hour old,
+ * starts a new fetch that redraws the widgets when it lands. The only thing sent is the
+ * phone's approximate location, rounded to two decimals (about a kilometre).
+ *
+ * Where the sun is comes from the clock and that day's sunrise and sunset, so it moves every
+ * minute even while the weather is stale. Until a first fetch has given real sun times, it
+ * assumes sunrise at 7:00 and sunset at 17:00.
+ */
+object WeatherProvider : DataProvider {
+    override val keys = mapOf(
+        "sky.phase" to "Morning, Midday or Night",
+        "sky.body" to "sun by day, moon by night",
+        "sky.pos" to "How far the sun or moon is across its band, 0 to 1",
+        "sky.tone" to "The tile's colour: two phases and how far between them (morning|midday|0.4)",
+        "weather.state" to "ok, loading, or permission (no location access yet)",
+        "weather.temp" to "Temperature now (18)",
+        "weather.unit" to "C or F",
+        "weather.sky" to "The weather in a word (Sunny)",
+        "weather.humidity" to "Relative humidity (52%)",
+        "weather.aqi" to "US air quality index (45)",
+        "weather.aqi_label" to "Air quality in a word (Good)",
+        "weather.high" to "Today's high (19°)",
+        "weather.low" to "Today's low (8°)",
+        "weather.morning" to "Temperature at 9am (11°)",
+        "weather.midday" to "Temperature at 1pm (18°)",
+        "weather.night" to "Temperature at 9pm (9°)",
+    )
+
+    private const val PREFS = "weather"
+    private const val TAG = "WidgetLabWeather"
+    private const val STALE_MS = 5 * 60_000L
+    private const val RETRY_MS = 5 * 60_000L
+    /** Older than this and the figures are left out rather than shown as if they were current. */
+    private const val EXPIRED_MS = 6 * 3_600_000L
+    /** Midday starts here; before it, from sunrise, is the morning. */
+    private val MIDDAY: LocalTime = LocalTime.of(11, 0)
+    /** How long the tile takes to pass from one part of the day's colour to the next. */
+    private const val BLEND_MIN = 40.0
+
+    private val busy = AtomicBoolean(false)
+    @Volatile private var lastTry = 0L
+    private val json = Json { ignoreUnknownKeys = true }
+
+    @Serializable
+    private data class Day(
+        val date: String,
+        val rise: String,
+        val set: String,
+        val high: Double,
+        val low: Double,
+        val morning: Double? = null,
+        val midday: Double? = null,
+        val night: Double? = null,
+    )
+
+    @Serializable
+    private data class Snapshot(
+        val fetched: Long,
+        val unit: String,
+        val temp: Double,
+        val code: Int,
+        val humidity: Int,
+        val aqi: Int? = null,
+        val days: List<Day>,
+    )
+
+    fun hasPermission(ctx: Context): Boolean =
+        ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+
+    override fun collect(context: Context, out: MutableMap<String, String>) {
+        val now = System.currentTimeMillis()
+        val snap = load(context)
+        val clock = LocalDateTime.now()
+        val today = clock.toLocalDate()
+
+        fun sun(date: LocalDate): Pair<LocalDateTime, LocalDateTime> {
+            val d = snap?.days?.firstOrNull { it.date == date.toString() }
+            val rise = d?.let { runCatching { LocalDateTime.parse(it.rise) }.getOrNull() }
+            val set = d?.let { runCatching { LocalDateTime.parse(it.set) }.getOrNull() }
+            return (rise ?: date.atTime(7, 0)) to (set ?: date.atTime(17, 0))
+        }
+        val (rise, set) = sun(today)
+        fun min(a: LocalDateTime, b: LocalDateTime) =
+            java.time.Duration.between(a, b).seconds / 60.0
+
+        // Where the sun or moon is along its band, and which part of the day this is.
+        val day = !clock.isBefore(rise) && clock.isBefore(set)
+        val pos: Double
+        if (day) {
+            pos = min(rise, clock) / min(rise, set)
+        } else {
+            val start = if (clock.isBefore(rise)) sun(today.minusDays(1)).second else set
+            val end = if (clock.isBefore(rise)) rise else sun(today.plusDays(1)).first
+            pos = min(start, clock) / min(start, end)
+        }
+        val middayAt = today.atTime(MIDDAY)
+        val phase = when {
+            !day -> "night"
+            clock.isBefore(middayAt) -> "morning"
+            else -> "midday"
+        }
+        out["sky.phase"] = phase.replaceFirstChar { it.uppercase() }
+        out["sky.body"] = if (day) "sun" else "moon"
+        out["sky.pos"] = "%.4f".format(Locale.US, pos.coerceIn(0.0, 1.0))
+
+        // The colour eases from one part of the day into the next over [BLEND_MIN] minutes
+        // either side of the change, so the tile never jumps.
+        fun ease(at: LocalDateTime, from: String, to: String): String? {
+            val m = min(at, clock)
+            if (m < -BLEND_MIN || m > BLEND_MIN) return null
+            val t = ((m + BLEND_MIN) / (2 * BLEND_MIN)).coerceIn(0.0, 1.0)
+            return "$from|$to|${"%.3f".format(Locale.US, t)}"
+        }
+        out["sky.tone"] = ease(rise, "night", "morning")
+            ?: ease(middayAt, "morning", "midday")
+            ?: ease(set, "midday", "night")
+            ?: "$phase|$phase|0"
+
+        val permitted = hasPermission(context)
+        val fresh = snap != null && now - snap.fetched < EXPIRED_MS
+        out["weather.state"] = when {
+            fresh -> "ok"
+            !permitted -> "permission"
+            else -> "loading"
+        }
+        if (fresh) {
+            val s = snap!!
+            val d = s.days.firstOrNull { it.date == today.toString() }
+            fun deg(v: Double?) = v?.let { "${it.roundToInt()}°" } ?: "--"
+            out["weather.temp"] = s.temp.roundToInt().toString()
+            out["weather.unit"] = s.unit
+            out["weather.sky"] = describe(s.code, day)
+            out["weather.humidity"] = "${s.humidity}%"
+            out["weather.aqi"] = s.aqi?.toString() ?: "--"
+            out["weather.aqi_label"] = s.aqi?.let { aqiLabel(it) } ?: "Air"
+            out["weather.high"] = deg(d?.high)
+            out["weather.low"] = deg(d?.low)
+            out["weather.morning"] = deg(d?.morning)
+            out["weather.midday"] = deg(d?.midday)
+            out["weather.night"] = deg(d?.night)
+        }
+
+        if (permitted && (snap == null || now - snap.fetched > STALE_MS) && now - lastTry > RETRY_MS) {
+            refresh(context.applicationContext)
+        }
+    }
+
+    /** Fetches now if nothing has been fetched yet, for right after location access is given. */
+    fun refreshIfEmpty(context: Context) {
+        if (hasPermission(context) && load(context) == null) {
+            lastTry = 0L
+            refresh(context.applicationContext)
+        }
+    }
+
+    private fun refresh(ctx: Context) {
+        if (!busy.compareAndSet(false, true)) return
+        lastTry = System.currentTimeMillis()
+        thread(name = "weather", isDaemon = true) {
+            try {
+                val loc = location(ctx) ?: run { Log.w(TAG, "no location"); return@thread }
+                val snap = fetch(loc.first, loc.second) ?: run { Log.w(TAG, "no forecast in the answer"); return@thread }
+                Log.i(TAG, "weather fetched")
+                ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                    .putString("snapshot", json.encodeToString(snap)).apply()
+                CoroutineScope(Dispatchers.Default).launch { WidgetUpdater.updateAll(ctx, force = false) }
+            } catch (t: Throwable) {
+                // No network, no fix, a bad answer: keep what we had and try again later.
+                Log.w(TAG, "weather fetch failed", t)
+            } finally {
+                busy.set(false)
+            }
+        }
+    }
+
+    private fun load(ctx: Context): Snapshot? =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("snapshot", null)?.let {
+            runCatching { json.decodeFromString<Snapshot>(it) }.getOrNull()
+        }
+
+    /**
+     * The phone's approximate position, rounded to two decimals. A recent last-known fix is
+     * used as it is; otherwise a fresh one is asked for and waited on for up to 20 seconds, and
+     * failing that the last position that worked is used again.
+     */
+    @SuppressLint("MissingPermission")
+    private fun location(ctx: Context): Pair<Double, Double>? {
+        if (!hasPermission(ctx)) return null
+        val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val lm = ctx.getSystemService(LocationManager::class.java) ?: return null
+        val known = lm.getProviders(true)
+            .mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
+            .maxByOrNull { it.time }
+        var fix: Location? = known?.takeIf { System.currentTimeMillis() - it.time < 3 * 3_600_000L }
+        if (fix == null) {
+            val provider = listOf(LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER)
+                .firstOrNull { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
+            if (provider != null) {
+                val latch = CountDownLatch(1)
+                val exec = Executors.newSingleThreadExecutor()
+                runCatching {
+                    lm.getCurrentLocation(provider, null, exec) { fix = it; latch.countDown() }
+                    latch.await(20, TimeUnit.SECONDS)
+                }
+                exec.shutdown()
+            }
+        }
+        val got = fix ?: known
+        if (got != null) {
+            val lat = (got.latitude * 100).roundToInt() / 100.0
+            val lon = (got.longitude * 100).roundToInt() / 100.0
+            prefs.edit().putString("lat", lat.toString()).putString("lon", lon.toString()).apply()
+            return lat to lon
+        }
+        val lat = prefs.getString("lat", null)?.toDoubleOrNull() ?: return null
+        val lon = prefs.getString("lon", null)?.toDoubleOrNull() ?: return null
+        return lat to lon
+    }
+
+    private fun get(url: String): JsonObject {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        try {
+            conn.connectTimeout = 15_000
+            conn.readTimeout = 15_000
+            conn.setRequestProperty("User-Agent", "WidgetLab")
+            check(conn.responseCode == 200) { "HTTP ${conn.responseCode}" }
+            return json.parseToJsonElement(conn.inputStream.bufferedReader().use { it.readText() }).jsonObject
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun fetch(lat: Double, lon: Double): Snapshot? {
+        val country = Locale.getDefault().country
+        val fahrenheit = country in setOf("US", "LR", "MM", "BS", "KY", "PW", "FM", "MH")
+        val unit = if (fahrenheit) "F" else "C"
+        val at = "latitude=%.2f&longitude=%.2f".format(Locale.US, lat, lon)
+        val f = get(
+            "https://api.open-meteo.com/v1/forecast?$at" +
+                "&current=temperature_2m,relative_humidity_2m,weather_code" +
+                "&hourly=temperature_2m&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset" +
+                "&timezone=auto&forecast_days=3&past_days=1" +
+                "&temperature_unit=" + if (fahrenheit) "fahrenheit" else "celsius",
+        )
+        val aqi = runCatching {
+            get("https://air-quality-api.open-meteo.com/v1/air-quality?$at&current=us_aqi&timezone=auto")
+                .obj("current")?.num("us_aqi")?.roundToInt()
+        }.getOrNull()
+
+        val cur = f.obj("current") ?: return null
+        val hourly = f.obj("hourly")
+        val hTimes = hourly?.arr("time")?.map { it.jsonPrimitive.content } ?: emptyList()
+        val hTemps = hourly?.arr("temperature_2m")?.map { it.jsonPrimitive.doubleOrNull } ?: emptyList()
+        fun hour(date: String, h: Int): Double? {
+            val i = hTimes.indexOf("%sT%02d:00".format(Locale.US, date, h))
+            return if (i >= 0) hTemps.getOrNull(i) else null
+        }
+        val daily = f.obj("daily") ?: return null
+        val dates = daily.arr("time")?.map { it.jsonPrimitive.content } ?: return null
+        val days = dates.mapIndexedNotNull { i, date ->
+            Day(
+                date = date,
+                rise = daily.arr("sunrise")?.getOrNull(i)?.jsonPrimitive?.content ?: return@mapIndexedNotNull null,
+                set = daily.arr("sunset")?.getOrNull(i)?.jsonPrimitive?.content ?: return@mapIndexedNotNull null,
+                high = daily.arr("temperature_2m_max")?.getOrNull(i)?.jsonPrimitive?.doubleOrNull ?: return@mapIndexedNotNull null,
+                low = daily.arr("temperature_2m_min")?.getOrNull(i)?.jsonPrimitive?.doubleOrNull ?: return@mapIndexedNotNull null,
+                morning = hour(date, 9),
+                midday = hour(date, 13),
+                night = hour(date, 21),
+            )
+        }
+        return Snapshot(
+            fetched = System.currentTimeMillis(),
+            unit = unit,
+            temp = cur.num("temperature_2m") ?: return null,
+            code = cur.num("weather_code")?.roundToInt() ?: 0,
+            humidity = cur.num("relative_humidity_2m")?.roundToInt() ?: 0,
+            aqi = aqi,
+            days = days,
+        )
+    }
+
+    private fun JsonObject.obj(k: String): JsonObject? = (this[k] as? JsonObject)
+    private fun JsonObject.arr(k: String): JsonArray? = (this[k] as? JsonArray)
+    private fun JsonObject.num(k: String): Double? =
+        (this[k] as? JsonElement)?.let { runCatching { it.jsonPrimitive.doubleOrNull }.getOrNull() }
+
+    /** WMO weather codes, in one short word so it fits beside the temperature on a 2x2. */
+    private fun describe(code: Int, day: Boolean): String = when (code) {
+        0 -> if (day) "Sunny" else "Clear"
+        1 -> "Fair"
+        2 -> "Cloudy"
+        3 -> "Overcast"
+        45, 48 -> "Fog"
+        in 51..57 -> "Drizzle"
+        in 61..67 -> "Rain"
+        in 71..77, 85, 86 -> "Snow"
+        in 80..82 -> "Showers"
+        in 95..99 -> "Storm"
+        else -> "Weather"
+    }
+
+    /** US AQI bands, named the way the board names them. */
+    private fun aqiLabel(aqi: Int): String = when {
+        aqi <= 50 -> "Good"
+        aqi <= 100 -> "Fair"
+        aqi <= 150 -> "Poor"
+        aqi <= 200 -> "Unhealthy"
+        aqi <= 300 -> "Very poor"
+        else -> "Hazardous"
+    }
+}

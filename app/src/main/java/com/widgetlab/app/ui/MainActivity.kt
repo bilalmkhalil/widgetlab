@@ -499,7 +499,7 @@ private fun SettingsPage(
         ) {
             Item(
                 title = { TitleText("WidgetLab $version", colors) },
-                summary = { SummaryText("Widgets drawn on your phone from its own data. Nothing leaves the phone.", colors) },
+                summary = { SummaryText("Widgets drawn on your phone from its own data. Only the Today widget reaches out: it sends your approximate location to Open-Meteo for the weather.", colors) },
             )
         }
         Spacer(Modifier.height(BOTTOM_CLEARANCE))
@@ -582,7 +582,7 @@ private fun LookSettings(resumeTick: Int, colors: CouiPageColors) {
                 )
                 if (on && option == WidgetLook.LIVE_BLUR) {
                     if (blur != SystemMaterial.Reason.ON) BlurOffNotice(blur, colors)
-                    GlassSection(variation, colors) { picked ->
+                    LiveBlurPanel(variation, colors) { picked ->
                         variation = picked
                         AppSettings.setVariation(ctx, picked)
                         scope.launch { WidgetUpdater.updateAll(ctx) }
@@ -630,122 +630,6 @@ private fun BlurOffNotice(reason: SystemMaterial.Reason, colors: CouiPageColors)
     )
 }
 
-/** The eight glass materials Live Blur can wear, and a preview of the chosen one. */
-@Composable
-private fun GlassSection(selected: GlassVariation, colors: CouiPageColors, onPick: (GlassVariation) -> Unit) {
-    val backdrop = glassBackdrop()
-    Divider()
-    Column(Modifier.padding(top = 14.dp, bottom = 14.dp)) {
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = CouiPageDefaults.rowPadding),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            items(GlassVariation.entries.toList(), key = { it.name }) { v ->
-                GlassSwatch(v, v == selected, backdrop, colors) { onPick(v) }
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-        GlassPreview(selected, backdrop)
-        Spacer(Modifier.height(10.dp))
-        CouiText(
-            modifier = Modifier.padding(horizontal = CouiPageDefaults.rowPadding),
-            text = "On the Home screen the launcher blurs your wallpaper behind this and draws the " +
-                "edge itself, so a material is its tint and glow, with no outline of its own.",
-            kind = CouiTextKind.ItemSummary,
-            color = colors.summary,
-        )
-    }
-}
-
-/** One material, drawn by the engine itself over the sample backdrop. */
-@Composable
-private fun GlassSwatch(
-    v: GlassVariation,
-    selected: Boolean,
-    backdrop: Brush,
-    colors: CouiPageColors,
-    onPick: () -> Unit,
-) {
-    val ring by animateColorAsState(if (selected) colors.accent else Color.Transparent, tween(180), label = "ring")
-    val ctx = LocalContext.current
-    Column(Modifier.width(66.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        // The ring sits outside the tile, so the material's own edge stays visible.
-        Box(
-            Modifier
-                .size(66.dp)
-                .clip(RoundedCornerShape(21.dp))
-                .background(ring)
-                .padding(3.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(backdrop)
-                .selectable(selected = selected, role = Role.RadioButton, onClick = onPick),
-        ) {
-            Canvas(Modifier.matchParentSize()) {
-                drawIntoCanvas { c ->
-                    GlassMaterial.draw(c.nativeCanvas, RectF(0f, 0f, size.width, size.height), 18.dp.toPx(), v.specFor(ctx), density)
-                }
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        CouiText(
-            text = v.title,
-            kind = CouiTextKind.ItemValue,
-            color = if (selected) colors.accent else colors.summary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-private const val GLASS_PREVIEW_W = 170f
-private const val GLASS_PREVIEW_H = 84f
-
-/** A real widget, rendered by the engine in the chosen material, over the sample backdrop. */
-@Composable
-private fun GlassPreview(variation: GlassVariation, backdrop: Brush) {
-    val ctx = LocalContext.current
-    val density = LocalDensity.current.density
-    val design = remember { DesignRepository.find(ctx, "day_arc") }
-    val values by produceState(emptyMap<String, String>()) {
-        value = withContext(Dispatchers.Default) { DataRegistry.collect(ctx) }
-    }
-    val bmp = remember(variation, values) {
-        WidgetRenderer.render(
-            ctx, design, GLASS_PREVIEW_W, GLASS_PREVIEW_H, density, values,
-            tile = false, blur = true, glass = variation.specFor(ctx),
-        ).asImageBitmap()
-    }
-    Box(
-        Modifier
-            .padding(horizontal = CouiPageDefaults.rowPadding)
-            .fillMaxWidth()
-            .height(136.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(backdrop),
-        contentAlignment = Alignment.Center,
-    ) {
-        WidgetImage(bmp, GLASS_PREVIEW_W, GLASS_PREVIEW_H)
-    }
-}
-
-/**
- * What the glass is shown over in the app: a bright band above a dark one, so a material's
- * transparency and tint read honestly both ways. The bright band is the wallpaper's own accent,
- * which keeps the samples in the same family as the Home screen without copying the wallpaper.
- */
-@Composable
-private fun glassBackdrop(): Brush {
-    val ctx = LocalContext.current
-    val warm = Color(WallpaperAccent.accent(ctx, true))
-    val dark = Color(0xFF14141A)
-    return Brush.verticalGradient(
-        0f to lerp(warm, Color.White, 0.22f),
-        0.5f to warm,
-        0.502f to dark,
-        1f to lerp(dark, Color.Black, 0.6f),
-    )
-}
-
 @Composable
 private fun UpdatesGroup(resumeTick: Int, colors: CouiPageColors) {
     val ctx = LocalContext.current
@@ -758,9 +642,12 @@ private fun UpdatesGroup(resumeTick: Int, colors: CouiPageColors) {
             onClick = {
                 // ColorOS keeps "Allow background activity" and "Allow auto launch" under
                 // App info → Battery usage.
-                ctx.startActivity(
-                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")),
-                )
+                // A phone (or simulator) with no App info screen gets nothing rather than a crash.
+                runCatching {
+                    ctx.startActivity(
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")),
+                    )
+                }
             },
             title = { TitleText("Background updates", colors) },
             summary = {

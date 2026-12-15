@@ -2,11 +2,8 @@ package com.widgetlab.app.ui
 
 import android.app.Activity
 import android.appwidget.AppWidgetManager
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -89,7 +86,6 @@ class ConfigureActivity : ComponentActivity() {
                     widgetId = id,
                     onSave = { instance ->
                         WidgetStore.put(this, id, instance)
-                        copyName(instance.designId)
                         lifecycleScope.launch {
                             WidgetUpdater.update(this@ConfigureActivity, intArrayOf(id))
                             setResult(Activity.RESULT_OK, result)
@@ -102,19 +98,6 @@ class ConfigureActivity : ComponentActivity() {
         }
     }
 
-    /**
-     * The launcher shows the widget type's name ("WidgetLab") under every widget, and only its
-     * own long-press Rename can change that; apps have no way to. So the design's name goes to
-     * the clipboard, ready to paste there.
-     */
-    private fun copyName(designId: String) {
-        val name = DesignRepository.all(this).firstOrNull { it.id == designId }?.name ?: return
-        val clipboard = getSystemService(ClipboardManager::class.java) ?: return
-        clipboard.setPrimaryClip(ClipData.newPlainText("Widget name", name))
-        Toast.makeText(
-            this, "\"$name\" copied. To show it under the widget: long-press it, Rename, paste.", Toast.LENGTH_LONG,
-        ).show()
-    }
 }
 
 private const val TILE_DP = 160f

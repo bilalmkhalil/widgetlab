@@ -1,6 +1,14 @@
 package com.widgetlab.app.ui
 
+import android.Manifest
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.widgetlab.app.engine.data.WeatherProvider
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -55,6 +63,7 @@ import com.widgetlab.app.widget.WidgetUpdater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 import com.itos.coui.button.Button as CouiButton
 import com.itos.coui.button.CouiButtonStyle
 import com.itos.coui.text.Text as CouiText
@@ -172,7 +181,7 @@ private fun GalleryTile(
     onOpen: () -> Unit,
 ) {
     Column(Modifier.clickable(onClickLabel = "Open ${design.name}", onClick = onOpen)) {
-        WidgetOnField(design, values, size, look, variation, size.widthDp, colors.card.toArgb(), Modifier.fillMaxWidth())
+        WidgetOnField(design, values, size, look, variation, size.widthDp, colors.card.toArgb(), Modifier.fillMaxWidth(), onWallpaper = true)
         Spacer(Modifier.height(CAPTION_GAP))
         Row(verticalAlignment = Alignment.CenterVertically) {
             // fill = false so a short name keeps the size tight beside it rather than pushing
@@ -213,19 +222,41 @@ internal fun DesignDetailPage(
 ) {
     val ctx = LocalContext.current
     val design = remember(designId) { DesignRepository.find(ctx, designId) }
-    val live = remember(design) { showsLiveData(design) }
+    // Always re-read here, as on the home page (which always has a live design on it): the
+    // CPU test alone left System, memory and the rest frozen on their first reading.
+    val live = true
     val values by produceState(emptyMap<String, String>(), resumeTick, designId, live) {
         liveValues(ctx, live) { value = it }
     }
     val sizes = remember { WidgetSizes.gallery(ctx) }
-    // The moon design leaves out 2x1, too small for it.
     val own = remember(design, sizes) {
-        if (design.id == "moon_phase") sizes.filter { it.rows > 1 || it.columns > 2 } else sizes
+        when (design.id) {
+            // Too small for the moon.
+            "moon_phase" -> sizes.filter { it.rows > 1 || it.columns > 2 }
+            // The battery ribbon is built for two rows, which is also as tall as the launcher
+            // will let a widget be resized. Offering a 4x3 here would be offering a size you
+            // could pick and never place.
+            "battery_zones" -> sizes.filter { it.rows <= 2 }
+            // The sky dial is drawn for one and two rows; taller, the band would float in space.
+            "day_arc" -> sizes.filter { it.rows <= 2 }
+            // Drawn up to 4x2 and no further.
+            "system_stats" -> sizes.filter { it.rows <= 2 }
+            else -> sizes
+        }
     }
     val look = remember(resumeTick) { AppSettings.look(ctx) }
     val variation = remember(resumeTick) { AppSettings.variation(ctx) }
     // The widest size this design offers sets the ruler for the whole page.
     val widest = remember(own) { own.maxOf { it.widthDp } }
+
+    // Today's weather needs the phone's approximate location; asked for here, on its own page,
+    // where it is plain what it is for.
+    val wantsLocation = design.id == "day_arc"
+    var located by remember(resumeTick) { mutableStateOf(WeatherProvider.hasPermission(ctx)) }
+    val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        located = granted
+        if (granted) WeatherProvider.refreshIfEmpty(ctx)
+    }
 
     fun add() {
         if (!WidgetUpdater.requestPin(ctx, design.id)) {
@@ -257,9 +288,29 @@ internal fun DesignDetailPage(
                 )
             }
         }
+        if (wantsLocation && !located) {
+            item(key = "location") {
+                Column {
+                    CouiText(
+                        text = "The weather, humidity, air quality and real sunrise and sunset need your " +
+                            "approximate location. It goes to Open-Meteo, a free weather service, about " +
+                            "every half hour, rounded to about a kilometre. Nothing else is sent.",
+                        kind = CouiTextKind.ItemSummary,
+                        color = colors.summary,
+                    )
+                    Spacer(Modifier.height(CAPTION_GAP + 8.dp))
+                    CouiButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        text = "Allow approximate location",
+                        onClick = { askLocation.launch(Manifest.permission.ACCESS_COARSE_LOCATION) },
+                        style = CouiButtonStyle.Secondary,
+                    )
+                }
+            }
+        }
         items(own, key = { "${it.columns}x${it.rows}" }) { size ->
             Column(Modifier.clickable(onClickLabel = "Add ${design.name}") { add() }) {
-                WidgetOnField(design, values, size, look, variation, widest, colors.card.toArgb(), Modifier.fillMaxWidth())
+                WidgetOnField(design, values, size, look, variation, widest, colors.card.toArgb(), Modifier.fillMaxWidth(), onWallpaper = true)
                 Spacer(Modifier.height(CAPTION_GAP))
                 CouiText(
                     text = "${size.columns} × ${size.rows}",
@@ -268,17 +319,46 @@ internal fun DesignDetailPage(
                 )
             }
         }
+        if (design.id == "day_arc") {
+            item(key = "credit") {
+                // Titled like the sizes above it; the link alone is the tap target, in the
+                // brand blue so it reads as one.
+                Column {
+                    CouiText(text = "Credit", kind = CouiTextKind.ItemTitle, color = colors.title)
+                    Spacer(Modifier.height(CAPTION_GAP))
+                    CouiText(
+                        text = "Design inspired by a post from @visualexplr on X.",
+                        kind = CouiTextKind.ItemSummary,
+                        color = colors.summary,
+                    )
+                    CouiText(
+                        text = TODAY_CREDIT_URL.removePrefix("https://"),
+                        kind = CouiTextKind.ItemSummary,
+                        color = androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(com.widgetlab.app.engine.model.Brand.BLUE)),
+                        modifier = Modifier
+                            .padding(top = 2.dp)
+                            .clickable(onClickLabel = "Open the post on X") {
+                                runCatching {
+                                    ctx.startActivity(
+                                        Intent(Intent.ACTION_VIEW, Uri.parse(TODAY_CREDIT_URL))
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                    )
+                                }
+                            },
+                    )
+                }
+            }
+        }
     }
 }
 
 /**
  * A widget at life size, on the page's own background.
  *
- * There is deliberately no wallpaper stand-in behind it. The page and the preview share one
- * surface, so a tile reads as part of the page rather than a window cut into it. That does mean a
- * Live Blur widget shows only its tint and glow here: blurring a flat colour returns the same flat
- * colour, so there is nothing for the launcher's effect to bite on until the widget is on the Home
- * screen. The shape, the size and the material are still exactly what gets drawn there.
+ * With [onWallpaper] (the home page and a design's own page) a Live Blur widget sits on the
+ * bundled wallpaper, blurred under the glass, the same picture the Settings preview uses, so it
+ * shows what the material does over a real picture. Without it the tint and glow sit on the page
+ * colour.
  */
 @Composable
 private fun WidgetOnField(
@@ -290,6 +370,7 @@ private fun WidgetOnField(
     flushWidthDp: Float,
     cardColor: Int,
     modifier: Modifier = Modifier,
+    onWallpaper: Boolean = false,
 ) {
     val ctx = LocalContext.current
     val density = LocalDensity.current.density
@@ -303,6 +384,9 @@ private fun WidgetOnField(
         if (look == WidgetLook.LIVE_BLUR) cardColor else AppSettings.tileColor(ctx, look, dark)
     }
     val glass = if (seeThrough) variation.specFor(ctx) else null
+    // On the home page a Live Blur preview sits on the same wallpaper as the Settings preview,
+    // blurred under the glass, instead of on the card's colour.
+    val wallpaper = onWallpaper && seeThrough
     BoxWithConstraints(modifier) {
         // One scale per page, set by the caller: whichever width it names is the one that reaches
         // the page margins exactly, and every other size is drawn against that same ruler. On the
@@ -310,14 +394,22 @@ private fun WidgetOnField(
         // around them; on a design's page it is the widest size, so the rest stay honestly smaller.
         val scale = maxWidth.value / flushWidthDp
         // Drawn off the main thread: a full-width preview is a big bitmap.
-        val bmp by produceState<ImageBitmap?>(null, design, values, size, dark, tile, glass, scale) {
+        val mask = remember(size, scale, wallpaper, density) {
+            if (!wallpaper) null else glassMask(
+                (size.widthDp * density * scale).roundToInt(),
+                (size.heightDp * density * scale).roundToInt(),
+                com.widgetlab.app.engine.render.LAUNCHER_BLUR_CORNER_DP * density * scale,
+            )
+        }
+        val bmp by produceState<ImageBitmap?>(null, design, values, size, dark, tile, glass, scale, wallpaper) {
             value = withContext(Dispatchers.Default) {
                 WidgetRenderer.render(
                     ctx, design, size.widthDp, size.heightDp, density * scale, values,
-                    tile = true, dark = dark, blur = seeThrough, tileColor = tile, glass = glass,
+                    tile = !wallpaper, dark = dark, blur = seeThrough, tileColor = tile, glass = glass,
                     // The preview card is white in light mode, so blurred content has to ink
-                    // itself dark or it vanishes into it.
-                    onLight = !dark,
+                    // itself dark or it vanishes into it. On the wallpaper it inks as it does
+                    // on the Home screen.
+                    onLight = !dark && !wallpaper,
                 ).asImageBitmap()
             }
         }
@@ -327,7 +419,13 @@ private fun WidgetOnField(
         ) {
             // The lit edge is in the bitmap (see ContourGlow), on the same corner the launcher
             // clips the blur to, so the preview needs nothing of its own.
+            if (mask != null) {
+                WallpaperUnderGlass(mask, Modifier.size((size.widthDp * scale).dp, (size.heightDp * scale).dp))
+            }
             bmp?.let { WidgetImage(it, size.widthDp, size.heightDp, scale) }
         }
     }
 }
+
+/** Where the Today widget's sky-dial design came from, credited at the foot of its page. */
+private const val TODAY_CREDIT_URL = "https://x.com/visualexplr/status/2130292268028641687"

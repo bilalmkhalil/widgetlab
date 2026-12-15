@@ -154,6 +154,16 @@ AGP 9.4.1, Kotlin 2.4.20, Compose 1.13, `compileSdk` 37.2, `minSdk` 31, `targetS
 Permissions requested: network state, foreground service (for live updates) and boot-completed.
 Nothing is uploaded anywhere; every reading is local.
 
+## Versions
+
+What changed in each release is in [CHANGELOG.md](CHANGELOG.md). How the version number goes up
+(patch for small fixes, minor for features, redesigns and major fixes, major for breaking changes)
+is in [docs/VERSIONING.md](docs/VERSIONING.md). Bump it with:
+
+```bash
+python3 tools/bump_version.py minor "What changed, one line per change"
+```
+
 ## What it runs on
 
 Built, measured and tuned on an **OPPO Reno 15 (CPH2825), ColorOS 17**, 1256×2760 at density 3.5.

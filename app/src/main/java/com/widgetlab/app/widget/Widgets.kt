@@ -38,7 +38,6 @@ import com.widgetlab.app.engine.render.WallpaperAccent
 import com.widgetlab.app.engine.render.WidgetRenderer
 import com.widgetlab.app.engine.store.DesignRepository
 import com.widgetlab.app.engine.store.WidgetStore
-import com.widgetlab.app.ui.ConfigureActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -210,8 +209,9 @@ object WidgetUpdater {
         // Live Blur alone shows the wallpaper: it takes the chosen glass material and colours
         // its content from what the blur will look like.
         val liveBlur = look == WidgetLook.LIVE_BLUR
+        val ownTile = com.widgetlab.app.engine.model.paintsOwnTile(design)
         val glass = AppSettings.glassSpec(ctx, look)
-        val click = pickerIntent(ctx, id)
+        val inert = inertIntent(ctx, id)
         // Placing views needs Android 12; before that the moon stays in the bitmap, still.
         val spot = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) WidgetRenderer.mainMoon(ctx, design, w, h, values) else null
         val pass = if (spot != null) WidgetRenderer.Pass.BASE else WidgetRenderer.Pass.ALL
@@ -245,7 +245,7 @@ object WidgetUpdater {
                 setImageViewBitmap(view, bitmap)
                 // Debug builds name the size the launcher picked, for measuring (uiautomator).
                 setContentDescription(view, if (debug && boxW != null) "${design.name} @${boxW}x$boxH" else design.name)
-                setOnClickPendingIntent(view, click)
+                setOnClickPendingIntent(view, inert)
             }
             if (spot != null && shade != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 // The bitmap is fitted (centred) into the box; the moon goes where it lands.
@@ -268,14 +268,21 @@ object WidgetUpdater {
                 // the clock) stacked another shadow on top until the moon was all black.
                 removeAllViews(R.id.widget_moon_shade)
                 addStableView(R.id.widget_moon_shade, RemoteViews(ctx.packageName, shade), 1)
-                setOnClickPendingIntent(R.id.widget_moon_shade, click)
+                setOnClickPendingIntent(R.id.widget_moon_shade, inert)
             } else {
                 setViewVisibility(R.id.widget_moon_spin, View.GONE)
                 setViewVisibility(R.id.widget_moon_shade, View.GONE)
                 removeAllViews(R.id.widget_moon_shade)
             }
-            // The tile colours, light and dark.
-            if (tiles != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // The tile colours, light and dark. A design that paints its own sky goes on no
+            // tile at all, so its own anti-aliased corner is the only edge there is.
+            if (!liveBlur && ownTile && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                setColorStateList(
+                    R.id.widget_box, "setBackgroundTintList",
+                    ColorStateList.valueOf(android.graphics.Color.TRANSPARENT),
+                    ColorStateList.valueOf(android.graphics.Color.TRANSPARENT),
+                )
+            } else if (tiles != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 setColorStateList(
                     R.id.widget_box, "setBackgroundTintList",
                     ColorStateList.valueOf(tiles.first),
@@ -307,15 +314,24 @@ object WidgetUpdater {
     private fun parseTile(s: String, fallback: Int) =
         try { android.graphics.Color.parseColor(s) } catch (_: IllegalArgumentException) { fallback }
 
-    /** Tapping a widget opens the design picker for it, to change its design. */
-    private fun pickerIntent(ctx: Context, id: Int): PendingIntent {
-        val intent = Intent(ctx, ConfigureActivity::class.java)
-            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        return PendingIntent.getActivity(
+    /**
+     * A tap on a widget does nothing, on purpose: a widget is for reading, and a stray tap on
+     * the home screen should not throw an activity up. Leaving the handler off is not enough --
+     * with no PendingIntent on the view the host opens the app that owns the widget instead,
+     * which is the very thing being removed. So the tap is given somewhere to go that goes
+     * nowhere: a broadcast inside this package for an action nothing listens for.
+     *
+     * The design is still changed from the app, or through the launcher's own edit on a
+     * long-press, which android:configure keeps pointed at ConfigureActivity.
+     */
+    private fun inertIntent(ctx: Context, id: Int): PendingIntent {
+        val intent = Intent(ACTION_NOOP).setPackage(ctx.packageName)
+        return PendingIntent.getBroadcast(
             ctx, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
     }
+
+    private const val ACTION_NOOP = "com.widgetlab.app.widget.TAP_GOES_NOWHERE"
 
     /** Ask the launcher to add a widget with [designId]. Returns false if the launcher can't. */
     fun requestPin(ctx: Context, designId: String): Boolean {

@@ -140,200 +140,72 @@ object Presets {
     private fun cell(height: Float, width: Float? = null, weight: Float? = null) =
         Graphic(GraphicKind.BATTERY, LEVEL, flag = CHARGING, height = height, width = width, weight = weight)
 
+    /**
+     * The day's battery as a row of bars: one bar a stretch the phone spent in one state, its
+     * width the time that stretch took and its brightness how hard the battery was working
+     * over it. The stretches spent on the charger are the same bars drawn hollow.
+     *
+     * Every size draws this same thing, so the widget does not change its mind about what it
+     * is when you resize it. The one-row sizes have room for the level and the bars and
+     * nothing else, and there the drawing drops its caption and its hour axis rather than
+     * shrink them past reading -- see `drawDrainRibbon`.
+     *
+     * Nothing above 4x2 is offered. That is as large as the launcher will let any widget here
+     * be resized, so a taller tile is a size you could pick in the app and never place.
+     */
+    private val batteryRibbon = Graphic(
+        GraphicKind.DRAIN_RIBBON,
+        value = "{battery.timeline}",
+        flag = "{battery.unplug_epoch}",
+        // The big figure is the level, the same number every other widget and the status bar
+        // show. It used to be the amount spent, which read as a wrong battery percentage --
+        // what was spent is the second caption line, where it cannot be mistaken for the level.
+        center = "$LEVEL%",
+        // What the tile is for: how long it has left, and where the day went. The level alone
+        // is already in the status bar, so the widget has to earn its space with the two
+        // figures the status bar does not carry.
+        centerSub = "{battery.left}|{battery.screen_on}",
+        height = 200f,
+    )
+
     val battery = WidgetDesign(
         id = "battery_zones",
         name = "Battery",
-        description = "Charge level in a battery cell, with charging time and temperature",
-        root = Column(
-            spacing = 0f,
-            children = listOf(
-                header("battery", "Battery", trailing = "{battery.temp_short}"),
-                Spacer(weight = 1f),
-                figure(LEVEL, "%", 40f),
-                Text("{battery.time}", size = 11f, color = "@fg2", font = FontStyle.MEDIUM),
-                Spacer(size = 10f),
-                cell(height = 26f),
-            ),
-        ),
+        description = "The day's charge and drain, a bar for every stretch",
+        root = batteryRibbon,
         layouts = listOf(
-            sized(
-                SizeClass.MINI, padding = 12f,
-                root = Row(
-                    spacing = 12f,
-                    children = listOf(
-                        Column(
-                            spacing = 2f, weight = 1f, valign = VAlign.CENTER,
-                            children = listOf(header("battery", "Battery"), figure(LEVEL, "%", 28f)),
-                        ),
-                        cell(height = 50f, width = 26f),
-                    ),
-                ),
-            ),
-            sized(
-                SizeClass.STRIP, padding = 12f,
-                root = Row(
-                    spacing = 16f,
-                    children = listOf(
-                        Column(
-                            spacing = 2f, valign = VAlign.CENTER,
-                            children = listOf(header("battery", "Battery"), figure(LEVEL, "%", 28f)),
-                        ),
-                        cell(height = 30f, weight = 1f),
-                        Column(
-                            spacing = 1f, valign = VAlign.CENTER, align = HAlign.END,
-                            children = listOf(
-                                Text("{battery.temp_short}", size = 15f, bold = true),
-                                Text("{battery.time}", size = 10.5f, color = "@fg2"),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-            sized(
-                SizeClass.WIDE,
-                root = Column(
-                    spacing = 0f,
-                    children = listOf(
-                        header("battery", "Battery", trailing = "{battery.health} health"),
-                        Spacer(weight = 1f),
-                        Row(
-                            spacing = 12f, align = VAlign.BOTTOM,
-                            children = listOf(
-                                figure(LEVEL, "%", 50f),
-                                Spacer(weight = 1f),
-                                Column(
-                                    spacing = 1f, align = HAlign.END, valign = VAlign.BOTTOM,
-                                    children = listOf(
-                                        Text("{battery.time}", size = 13f, bold = true),
-                                        Text("{battery.temp} · {battery.voltage}", size = 11f, color = "@fg2"),
-                                        Spacer(size = 6f),
-                                    ),
-                                ),
-                            ),
-                        ),
-                        Spacer(size = 10f),
-                        cell(height = 30f),
-                    ),
-                ),
-            ),
-            sized(
-                SizeClass.LARGE, padding = 18f,
-                root = Column(
-                    spacing = 0f,
-                    children = listOf(
-                        // No trailing status here: the line under the figure already says it, and
-                        // off the charger both read the same words ("On battery").
-                        header("battery", "Battery", 12f),
-                        Spacer(size = 10f),
-                        figure(LEVEL, "%", 72f),
-                        Text("{battery.time}", size = 14f, color = "@fg2", font = FontStyle.MEDIUM),
-                        Spacer(size = 14f),
-                        cell(height = 54f),
-                        Spacer(weight = 1f),
-                        Row(
-                            spacing = 10f,
-                            children = listOf(
-                                statCard("thermo", "Temperature", "{battery.temp}"),
-                                statCard("bolt", "Voltage", "{battery.voltage}"),
-                                statCard("heart", "Health", "{battery.health}"),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
+            sized(SizeClass.MINI, padding = 10f, root = batteryRibbon),
+            sized(SizeClass.STRIP, padding = 11f, root = batteryRibbon),
+            sized(SizeClass.SQUARE, padding = 13f, root = batteryRibbon),
+            sized(SizeClass.WIDE, padding = 14f, root = batteryRibbon),
         ),
     )
 
-    // ---------------------------------------------------------------- today (sunset tile)
+    // ---------------------------------------------------------------- today (sky dial)
 
-    private const val DAY = "{progress.day}"
-    private const val FOOT = "{progress.day}% of the day gone"
+    private fun skyDial(size: SizeClass, flag: String) = sized(
+        size, padding = 0f,
+        root = Column(
+            spacing = 0f,
+            children = listOf(Graphic(GraphicKind.SKY_DIAL, "{sky.pos}", total = "1", flag = flag, weight = 1f)),
+        ),
+    )
 
     val today = WidgetDesign(
         id = "day_arc",
         name = "Today",
-        description = "How far through the day you are, as the sun crossing the sky",
+        description = "The day as a dial: the sun crosses the sky by day and the moon by night, " +
+            "the tile takes the colour of the hour, and under it the weather, humidity and air quality.",
+        padding = 0f,
         root = Column(
             spacing = 0f,
-            children = listOf(
-                header("sun", "Today"),
-                Spacer(size = 2f),
-                headline("{date.weekday}", "{progress.day_left} left", 19f),
-                Graphic(GraphicKind.SUN_ARC, DAY, weight = 1f),
-                Text(FOOT, size = 10.5f, font = FontStyle.MEDIUM),
-            ),
+            children = listOf(Graphic(GraphicKind.SKY_DIAL, "{sky.pos}", total = "1", flag = "square", weight = 1f)),
         ),
         layouts = listOf(
-            sized(
-                SizeClass.MINI, padding = 12f,
-                root = Row(
-                    spacing = 8f,
-                    children = listOf(
-                        Column(
-                            spacing = 0f, weight = 1f, valign = VAlign.CENTER,
-                            children = listOf(
-                                label("{date.weekday}"),
-                                Text("{progress.day_left}", size = 16f, bold = true, color = "@accent"),
-                                Text("left today", size = 10.5f, color = "@fg2"),
-                            ),
-                        ),
-                        Graphic(GraphicKind.SUN_ARC, DAY, width = 62f),
-                    ),
-                ),
-            ),
-            sized(
-                SizeClass.STRIP, padding = 12f,
-                root = Row(
-                    spacing = 14f,
-                    children = listOf(
-                        Column(
-                            spacing = 1f, valign = VAlign.CENTER, weight = 1.3f,
-                            children = listOf(
-                                header("sun", "Today · {date.month_short} {date.day}"),
-                                inline("{date.weekday}", "{progress.day_left} left", 18f),
-                            ),
-                        ),
-                        Graphic(GraphicKind.SUN_ARC, DAY, weight = 1f),
-                    ),
-                ),
-            ),
-            sized(
-                SizeClass.WIDE,
-                root = Row(
-                    spacing = 16f,
-                    children = listOf(
-                        Column(
-                            spacing = 0f, weight = 1f,
-                            children = listOf(
-                                header("sun", "Today"),
-                                Spacer(size = 2f),
-                                headline("{date.weekday}", "{progress.day_left} left", 24f),
-                                Spacer(weight = 1f),
-                                Text(FOOT, size = 11f, font = FontStyle.MEDIUM),
-                            ),
-                        ),
-                        Graphic(GraphicKind.SUN_ARC, DAY, width = 150f),
-                    ),
-                ),
-            ),
-            sized(
-                SizeClass.LARGE, padding = 18f,
-                root = Column(
-                    spacing = 0f,
-                    children = listOf(
-                        header("sun", "Today", 12f),
-                        Spacer(size = 4f),
-                        headline("{date.weekday}, {date.month_short} {date.day}", "{progress.day_left} left", 30f),
-                        Graphic(GraphicKind.SUN_ARC, DAY, weight = 1f),
-                        Spacer(size = 6f),
-                        detail("Today", "$DAY% gone"),
-                        Spacer(size = 4f),
-                        detail("This week", "{progress.week}% gone"),
-                        Spacer(size = 4f),
-                        detail("This month", "{progress.month}% gone"),
-                    ),
-                ),
-            ),
+            skyDial(SizeClass.SQUARE, "square"),
+            skyDial(SizeClass.WIDE, "wide"),
+            skyDial(SizeClass.STRIP, "strip"),
+            skyDial(SizeClass.MINI, "mini"),
         ),
     )
 
@@ -806,39 +678,32 @@ object Presets {
 
     // ---------------------------------------------------------------- system
 
-    private class Meter(val icon: String, val name: String, val value: String, val detail: String)
+    /** [short] is [detail] cut to fit a quarter of a 2x2's rim. */
+    private class Meter(val icon: String, val name: String, val value: String, val detail: String, val short: String)
 
     private val meters = listOf(
-        Meter("{system.load_icon}", "{system.load_name}", "{system.load}", "{thermal.status}"),
-        Meter("memory", "RAM", "{ram.used_pct}", "{ram.used} of {ram.total}"),
-        Meter("storage", "Storage", "{storage.used_pct}", "{storage.used} of {storage.total}"),
-        Meter("battery", "Battery", "{battery.level}", "{battery.time}"),
+        Meter("{system.load_icon}", "{system.load_name}", "{system.load}", "{battery.temp_short} \u00b7 {thermal.status}", "{battery.temp_short}"),
+        Meter("memory", "RAM", "{ram.used_pct}", "{ram.used} of {ram.total}", "{ram.used}"),
+        Meter("storage", "Storage", "{storage.used_pct}", "{storage.used} of {storage.total}", "{storage.used}"),
+        Meter("battery", "Battery", "{battery.level}", "{battery.left}", "{battery.left_short}"),
     )
 
     /** The readings the dial shows, in the order its wedges run from twelve o\'clock. */
     private val dialValues = meters.joinToString(",") { it.value }
 
-    /** The rim of the 4x4: each quarter says what it is, how full, and what it is out of. */
-    private val dialRim = meters.joinToString("|") { "${it.name} ${it.value}% \u00b7 ${it.detail}" }
-
-    /** On a 2x2 there is no room for words, so each quarter is named by its icon. */
-    private val dialIcons = meters.joinToString("|") { it.icon }
+    /** The rim of the 2x2: each quarter says what it is, how full, and what it is out of. */
+    private val dialRim = meters.joinToString("|") { "${it.name} ${it.value}% \u00b7 ${it.short}" }
 
     /**
      * Each reading takes a quarter of the face and says its value by how far out it reaches.
      * [labels] names the wedges around the rim; left out, the rim stays bare for the sizes that
-     * print the names in a list beside the dial instead.
+     * print the names beside the dial instead. A small dial drops the word under the figure,
+     * which would be too small to read.
      */
-    private fun dial(labels: String = "", icons: Boolean = false) = Graphic(
+    private fun dial(labels: String = "", small: Boolean = false) = Graphic(
         GraphicKind.DIAL, dialValues,
-        labels = labels, labelIcons = icons,
-        center = "{system.load}%", centerSub = "{system.load_name}",
-    )
-
-    /** A dial on its own, centred, as big as the tile allows. */
-    private fun dialOnly(labels: String = "", icons: Boolean = false) = Column(
-        align = HAlign.CENTER, valign = VAlign.CENTER,
-        children = listOf(dial(labels, icons)),
+        labels = labels,
+        center = "{system.load}%", centerSub = if (small) "" else "{system.load_name}",
     )
 
     /** One reading in the list beside the dial, its icon carrying that wedge\'s own colour. */
@@ -854,38 +719,26 @@ object Presets {
                     Text("${m.value}%", size = 13f, bold = true),
                 ),
             ),
-            if (detail) Text(m.detail, size = 10f, color = "@fg2") else null,
+            if (detail) Text(m.detail, size = 9.5f, color = "@fg2", maxLines = 1) else null,
         ),
     )
 
-    /**
-     * The dial with the readings under it, for the narrow tall sizes: too thin to put a list
-     * beside the dial, but with height to spare once the dial has taken the width.
-     */
-    private fun dialOverList(cap: Float, rowGap: Float) = Column(
-        spacing = 10f, align = HAlign.CENTER, valign = VAlign.CENTER,
-        children = listOf(
-            dial().copy(width = cap),
-            Column(
-                spacing = rowGap,
-                children = meters.mapIndexed { i, m -> dialRow(i, m, detail = false) },
+    /** One reading in the short sizes: name over the figure, and on a 4x1 what it is out of, all centred on one line. */
+    private fun dialCell(i: Int, m: Meter, value: Float, detail: Boolean, name: Float = 9.5f) = Column(
+        weight = 1f, spacing = if (detail) 2f else 0f, align = HAlign.CENTER,
+        children = listOfNotNull(
+            Row(
+                spacing = name * 0.4f,
+                // A row has no centring of its own; equal give on both sides does it.
+                children = listOf(
+                    Spacer(weight = 1f),
+                    Icon(m.icon, size = name + 0.5f, color = "@wedge$i"),
+                    label(m.name, name),
+                    Spacer(weight = 1f),
+                ),
             ),
-        ),
-    )
-
-    /**
-     * The dial with the four readings listed beside it, for the sizes too short to turn one.
-     * [cap] holds the dial back: left to itself it is as wide as the widget is tall, which on a
-     * 4x3 is nearly the whole width and leaves the list a column too narrow to read.
-     */
-    private fun dialAndList(gap: Float, rowGap: Float, detail: Boolean, cap: Float) = Row(
-        spacing = gap,
-        children = listOf(
-            dial().copy(width = cap),
-            Column(
-                weight = 1f, spacing = rowGap, valign = VAlign.CENTER,
-                children = meters.mapIndexed { i, m -> dialRow(i, m, detail) },
-            ),
+            Text("${m.value}%", size = value, bold = true, letterSpacing = -0.03f, align = HAlign.CENTER),
+            if (detail) Text(m.detail, size = 8.5f, color = "@fg2", maxLines = 1, align = HAlign.CENTER) else null,
         ),
     )
 
@@ -893,26 +746,23 @@ object Presets {
         id = "system_stats",
         name = "System",
         description = "Heat or processor, memory, storage and battery on one dial",
-        root = dialOnly(dialIcons, icons = true),
+        root = Column(align = HAlign.CENTER, valign = VAlign.CENTER, children = listOf(dial(dialRim))),
         layouts = listOf(
-            // Two rows deep is not enough to turn a dial, so the short sizes keep meters: the
-            // leading reading large with its bar running the whole width of the widget.
+            // Every size wears the same dial. The short ones make it small and set the four
+            // readings beside it, in the colours of their quarters.
             sized(
-                SizeClass.MINI, padding = 12f,
-                root = Column(
-                    spacing = 0f, valign = VAlign.CENTER,
+                SizeClass.MINI, padding = 9f,
+                root = Row(
+                    spacing = 8f,
                     children = listOf(
-                        Row(
-                            spacing = 6f, align = VAlign.BOTTOM,
+                        dial(small = true).copy(width = 54f, height = 54f),
+                        Column(
+                            weight = 1f, spacing = 4f, valign = VAlign.CENTER,
                             children = listOf(
-                                Text("{system.load}%", size = 22f, bold = true, color = "@accent", letterSpacing = -0.03f),
-                                Text("{system.load_name}", size = 10f, color = "@fg2", font = FontStyle.MEDIUM),
+                                Row(spacing = 5f, children = listOf(dialCell(0, meters[0], 11.5f, false, 8f), dialCell(1, meters[1], 11.5f, false, 8f))),
+                                Row(spacing = 5f, children = listOf(dialCell(2, meters[2], 11.5f, false, 8f), dialCell(3, meters[3], 11.5f, false, 8f))),
                             ),
                         ),
-                        Spacer(size = 7f),
-                        Bar("{system.load}", height = 4f, bleed = true),
-                        Spacer(size = 7f),
-                        Text("{battery.temp_short} \u00b7 {thermal.status}", size = 10f, color = "@fg2"),
                     ),
                 ),
             ),
@@ -920,29 +770,31 @@ object Presets {
                 SizeClass.STRIP, padding = 10f,
                 root = Row(
                     spacing = 12f,
-                    children = meters.mapIndexed { i, m ->
-                        Column(
-                            weight = 1f, spacing = 3f,
-                            children = listOf(
-                                Row(
-                                    spacing = 5f,
-                                    children = listOf(
-                                        Icon(m.icon, size = 11f, color = "@wedge$i"),
-                                        label(m.name, 10f),
-                                    ),
-                                ),
-                                Text("${m.value}%", size = 17f, bold = true, letterSpacing = -0.03f),
-                                Bar(m.value, height = 4f),
-                            ),
-                        )
-                    },
+                    children = listOf(
+                        dial(small = true).copy(width = 56f, height = 56f),
+                        Row(
+                            weight = 1f, spacing = 8f, align = VAlign.CENTER,
+                            children = meters.mapIndexed { i, m -> dialCell(i, m, 15f, true) },
+                        ),
+                    ),
                 ),
             ),
-            sized(SizeClass.SQUARE, padding = 8f, root = dialOnly(dialIcons, icons = true)),
-            sized(SizeClass.WIDE, padding = 12f, root = dialAndList(14f, 8f, detail = false, cap = 126f)),
-            sized(SizeClass.TALL, padding = 12f, root = dialOverList(cap = 142f, rowGap = 7f)),
-            sized(SizeClass.PANEL, padding = 16f, root = dialAndList(18f, 12f, detail = true, cap = 150f)),
-            sized(SizeClass.LARGE, padding = 10f, root = dialOnly(dialRim)),
+            sized(SizeClass.SQUARE, padding = 8f, root = Column(align = HAlign.CENTER, valign = VAlign.CENTER, children = listOf(dial(dialRim)))),
+            // The largest size: too short to turn a full dial, so the list beside it names the
+            // four, each with what it is out of under it.
+            sized(
+                SizeClass.WIDE, padding = 12f,
+                root = Row(
+                    spacing = 14f,
+                    children = listOf(
+                        dial().copy(width = 126f),
+                        Column(
+                            weight = 1f, spacing = 5f, valign = VAlign.CENTER,
+                            children = meters.mapIndexed { i, m -> dialRow(i, m, detail = true) },
+                        ),
+                    ),
+                ),
+            ),
         ),
     )
 
@@ -1127,8 +979,12 @@ object Presets {
         description = "How hard every core is working, as a live line of the last few minutes",
         solid = "#FF262624",
         solidLight = "#FFFFFFFF",
-        palette = Palette(fg = "#FFF5F4ED", fg2 = "#A6A9A8A3", accent = "#FF3380FF", track = "#FF8CA6C4"),
-        lightPalette = Palette(fg = "#FF141413", fg2 = "#A65E5D59", accent = "#FF3380FF", track = "#FF64748B"),
+        // The blue and the tracks are the brand's, named here only because this design wants
+        // its own text tones; the accent would be this colour without saying so.
+        palette = Palette(fg = "#FFF5F4ED", fg2 = "#A6A9A8A3", accent = Brand.BLUE, track = Brand.TRACK),
+        lightPalette = Palette(
+            fg = "#FF141413", fg2 = "#A65E5D59", accent = Brand.BLUE_LIGHT, track = Brand.TRACK_LIGHT,
+        ),
         root = Column(
             spacing = 0f,
             children = listOf(

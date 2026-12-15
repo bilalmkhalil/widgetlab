@@ -1,17 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    maxResize* holds the widget to 4x4.
+    maxResize* holds the widget to the full width of the grid by two rows: 4x2 on a four-column
+    home screen, 5x2 on a five-column one, without this file knowing which the phone is on.
 
-    These are not the size of a 4x4: the launcher divides them by its cell and ROUNDS UP to get
-    a span, so a value has to land in the band that rounds up to four, not merely be bigger than
-    four cells. Its cell is 82 x 89.67 dp, measured off the sizes it reported for real widgets of
-    ours (a 2x2 came back 144x173 dp, a 4x1 308x83, a 4x5 308x442), so four rows is 352 dp and
-    five is 442. An earlier 390 here read as ceil(390 / 89.67) = 5 rows and let 4x5 through.
-    That is also what rules out rounding to nearest or down: either would have given 4.
+    These are not the size of a 4x2. The launcher divides them by its own cell and ROUNDS UP to
+    get a span, so a value has to land in the band that rounds up, not merely be bigger than the
+    span below. The cell is measured off the sizes it reported for real widgets of ours: two
+    columns came back 144.57 dp and four 308.0, so the pitch is (308 - 144.57) / 2 = 81.7 dp and
+    four of them span 326.9. Rows: two came back 173.14 and five 442, so 89.6 dp a row. Rounding
+    up is also what rules out nearest or down — 390 dp once read as ceil(390 / 89.6) = 5 rows
+    and let a 4x5 through, where either of those would have given 4.
 
-    So the band is (269, 358] dp tall and (246, 328] wide. 330 x 300 sits inside both with room
-    for whatever padding the launcher adds to the numerator, and still rounds to four either way
-    up. Columns are capped at four by the screen regardless; the height is the one that counts.
+    The width adapts because the grid's total width does not: five columns divide the same 326.9
+    dp into 65.4 dp cells, so 300 dp reads as ceil(300 / 81.7) = 4 columns on a four-column grid
+    and ceil(300 / 65.4) = 5 on a five-column one. Any value just under the full span behaves
+    this way, and overshooting is harmless anyway — the launcher has no column past the last.
+    300 clears the floor on both (3 x 81.7 = 245, 4 x 65.4 = 262).
+
+    Height is the one that has to be chosen rather than inherited: two rows is the band
+    (89.6, 179.2] dp, and 150 sits inside it with room for whatever padding the launcher adds
+    to the numerator. A grid with more rows makes each shorter, and 150 still rounds to two
+    down to about 75 dp a row.
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="110dp"
@@ -19,7 +28,7 @@
     android:minResizeWidth="110dp"
     android:minResizeHeight="50dp"
     android:maxResizeWidth="300dp"
-    android:maxResizeHeight="330dp"
+    android:maxResizeHeight="150dp"
     android:targetCellWidth="2"
     android:targetCellHeight="2"
     android:resizeMode="horizontal|vertical"

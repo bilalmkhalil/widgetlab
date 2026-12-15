@@ -29,6 +29,13 @@ import com.widgetlab.app.engine.model.Palette
 import com.widgetlab.app.engine.model.SizeClass
 import com.widgetlab.app.engine.model.VAlign
 import com.widgetlab.app.engine.model.WidgetDesign
+import com.widgetlab.app.R
+import com.widgetlab.app.engine.data.BatteryHistory
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.max
@@ -129,12 +136,16 @@ object WidgetRenderer {
             resolvePalette(context, if (night) design.palette else design.lightPalette, night)
         }
         val pad = (layout.padding ?: design.padding) * cd
-        val engine = LayoutEngine(cd, values, palette, context, pass, w.toFloat(), h.toFloat())
+        val engine = LayoutEngine(cd, values, palette, context, pass, w.toFloat(), h.toFloat(), onBlur = blur, cornerPx = radius, litEdge = glass?.edge != null)
         engine.draw(layout.root, canvas, pad, pad, w - 2 * pad, h - 2 * pad)
 
         // 2b. The lit line on the outline, over the content: it is about 2 dp wide and content
         // keeps clear of the edge, but a full-bleed graphic would swallow a line drawn under it.
-        glass?.edge?.let { ContourGlow.draw(canvas, rect, radius, it, d) }
+        // Not where a design paints its own solid sky (an in-app preview on the white card):
+        // there the line would only show as a white outline round it.
+        if (!(onLight && com.widgetlab.app.engine.model.paintsOwnTile(design))) {
+            glass?.edge?.let { ContourGlow.draw(canvas, rect, radius, it, d) }
+        }
 
         // 3. Round the corners (anti-aliased) by erasing everything outside the outline. The
         // outline is the launcher's own smooth corner, not a circular arc -- see [OplusSmooth].
@@ -237,15 +248,17 @@ object WidgetRenderer {
  * `i6.w(launcher, iconSize, 1, 1, false)` — the app-icon corner, span forced to 1x1, about 6 dp.
  * When `isQuickSearchWidget()` holds it is `getCornerRadius()` instead, which is
  * `i6.w(launcher, iconSize, 2, 2, false)`: the span-2x2 branch, the same call a 2x2 folder makes,
- * and 20 dp here. The app takes that branch by being named `com.heytap.quicksearchbox` (see
+ * and 20 dp by the launcher's count (22 for our path, below). The app takes that branch by being named `com.heytap.quicksearchbox` (see
  * build.gradle.kts). Put the applicationId back and this has to go back to 6.
  *
- * Measured by letting the widget render empty so the bare blur showed its own silhouette: the
- * curve settles about 70 px from the corner and a 20 dp round rect tracks it within a pixel or
- * two. Do not fit a circle to the launcher's own shapes — they are smooth squircles, and a circle
- * fit put the folder at 27 dp when it is 20.
+ * The launcher calls that corner 20 dp, but its squircle and the one [OplusSmooth] draws at the
+ * same number do not lie on each other: at 20 dp a tinted material (Frosted, Smoked, Obsidian,
+ * Folder) showed 2-4 px of tint outside the blur round every corner. Matched on device on
+ * 2026-12-15 by comparing screenshots row by row over a black wallpaper: 20 bleeds outside, 24
+ * leaves an untinted sliver inside, 22 lies on the launcher's edge. Do not fit a circle to the
+ * launcher's own shapes — they are smooth squircles, and a circle fit put the folder at 27 dp.
  */
-const val LAUNCHER_BLUR_CORNER_DP = 20f
+const val LAUNCHER_BLUR_CORNER_DP = 22f
 
 /** Corner radius the launcher uses for its own widgets (Android 12+), in dp. */
 fun systemCornerRadiusDp(context: Context): Float {
@@ -297,6 +310,14 @@ private const val WEDGE_STEP = 18f
 private const val AMBER_FROM = 20f
 private const val AMBER_TO = 80f
 
+/** The same colour, lifted or dropped in lightness and kept inside what still reads as itself. */
+internal fun shiftL(color: Int, dl: Float): Int {
+    val hsl = FloatArray(3)
+    ColorUtils.colorToHSL(color, hsl)
+    hsl[2] = (hsl[2] + dl).coerceIn(0.26f, 0.80f)
+    return ColorUtils.HSLToColor(hsl)
+}
+
 internal class ResolvedPalette(
     val fg: Int,
     val fg2: Int,
@@ -333,7 +354,23 @@ internal class LayoutEngine(
     /** The whole widget in px. Only a bleeding graphic looks past its own box at these. */
     private val canvasW: Float = 0f,
     private val canvasH: Float = 0f,
+    /** On the launcher's live blur: a drawing that paints its own background tints it instead. */
+    private val onBlur: Boolean = false,
+    /** The tile's corner in px, so a drawing with its own background can keep inside it. */
+    private val cornerPx: Float = 0f,
+    /** Whether we draw a lit line on the outline ourselves; only then does a sky keep clear of it. */
+    private val litEdge: Boolean = false,
 ) {
+    /**
+     * The tile's own corner radius in px: the system widget background radius, which on this
+     * ROM is the radius the launcher gives a Home screen folder. Shapes drawn inside the tile
+     * take the same radius, so a widget reads as one object rather than as a box with
+     * differently-rounded things sitting in it.
+     */
+    private val tileRadius: Float by lazy {
+        context.resources.getDimension(R.dimen.widget_corner)
+    }
+
     private data class Sz(val w: Float, val h: Float)
 
     /** The main moon's square in px, once drawn (see [WidgetRenderer.Pass]). */
@@ -614,6 +651,8 @@ internal class LayoutEngine(
             GraphicKind.DAY_RULER -> drawDayRuler(c, x, y, w, h)
             GraphicKind.CORE_BARS -> drawCoreBars(c, x, y, w, h, resolve(g.value), total)
             GraphicKind.DIAL -> drawDial(g, c, x, y, w, h, total)
+            GraphicKind.DRAIN_RIBBON -> drawDrainRibbon(g, c, x, y, w, h)
+            GraphicKind.SKY_DIAL -> drawSkyDial(g, c, x, y, w, h)
             GraphicKind.LINE_CHART -> {
                 // Bleeding reaches for the widget's own edges rather than this box's, but stops
                 // short on the right so the dot on the newest reading is a whole dot. Measuring
@@ -1079,6 +1118,761 @@ internal class LayoutEngine(
      * means nothing but which reading it is. Radii are fractions of the dial, so one set of
      * numbers holds from a 2x2 up to a 4x4.
      */
+    /**
+     * The run off the charger as a ribbon of upright bars, with the heading and the badge that
+     * belong to it; see [GraphicKind.DRAIN_RIBBON] for what a bar means.
+     *
+     * The proportions are fractions of the tile's own height rather than dp, so the same
+     * drawing holds its shape at any size the launcher hands over.
+     */
+    /**
+     * Join neighbouring stretches until there are at most [maxBars] of them, shortest pair
+     * first, so what gets lost is always the least of what there is to lose. Only stretches on
+     * the same side of the charger are ever joined: averaging a climb with a fall would make a
+     * bar that did neither.
+     */
+    private fun fitBars(
+        spans: List<Triple<Float, Float, Boolean>>, maxBars: Int,
+    ): List<Triple<Float, Float, Boolean>> {
+        if (spans.size <= maxBars) return spans
+        val out = spans.toMutableList()
+        while (out.size > maxBars) {
+            var at = -1
+            var shortest = Float.MAX_VALUE
+            for (i in 0 until out.size - 1) {
+                if (out[i].third != out[i + 1].third) continue
+                val m = out[i].first + out[i + 1].first
+                if (m < shortest) {
+                    shortest = m
+                    at = i
+                }
+            }
+            if (at < 0) break
+            val a = out[at]
+            val b = out[at + 1]
+            val mins = a.first + b.first
+            // Time-weighted, so a long calm stretch is not dragged up by a short sharp one.
+            out[at] = Triple(mins, (a.first * a.second + b.first * b.second) / mins, a.third)
+            out.removeAt(at + 1)
+        }
+        return out
+    }
+
+    private fun drawDrainRibbon(
+        g: Element.Graphic, c: Canvas, x: Float, y: Float, w: Float, h: Float,
+    ) {
+        // minutes:rate, and a third field saying whether the phone was on the charger.
+        var spans = resolve(g.value).split(',').mapNotNull { part ->
+            val f = part.split(':')
+            if (f.size < 2) return@mapNotNull null
+            val m = f[0].trim().toFloatOrNull() ?: return@mapNotNull null
+            val r = f[1].trim().toFloatOrNull() ?: return@mapNotNull null
+            if (m > 0f) Triple(m, max(0f, r), f.getOrNull(2)?.trim() == "1") else null
+        }
+        val startMs = resolve(g.flag).trim().toLongOrNull() ?: 0L
+        val totalMin = spans.sumOf { it.first.toDouble() }.toFloat()
+
+        // A one-row tile is about a third the height of a two-row one, and the same drawing
+        // cannot be shrunk into it: the caption and the scale would come out at four or five
+        // dp, which is a smudge rather than a word. At that height it keeps what still reads
+        // -- the level, the window beside it, and the bars -- and drops the rest.
+        val compact = h < 90f * d
+
+        // Every size here is a fraction of the tile and nothing is pinned to dp, so the whole
+        // drawing scales as one piece and the preview in the app is the widget on the Home
+        // screen. The fractions for the two small text sizes are deliberately generous: the
+        // ones this started with put the caption under 6 dp on a 4x2, which is legible only if
+        // you already know what it says.
+        val heroSize = h * (if (compact) 0.38f else 0.145f)
+        val capSize = h * (if (compact) 0.16f else 0.074f)
+        val axisSize = if (compact) h * 0.070f else h * 0.070f
+
+        fun text(size: Float, color: Int, bold: Boolean) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = size
+            this.color = color
+            typeface = typeface(FontStyle.DEFAULT, bold)
+            halo(this)
+        }
+
+        // Nothing worth drawing yet. A phone ten minutes off the charger has no run in it to
+        // read, and the few samples it does have merge into one stretch, which is not a ribbon
+        // at all: with nothing to be compared against it is drawn at full strength across the
+        // whole tile, and a solid slab looks like a drawing that failed rather than like a day.
+        // Saying the day is still filling in is both truer and better looking.
+        if (spans.isEmpty() || startMs <= 0L || totalMin < RIBBON_MIN_MINUTES) {
+            val p = text(capSize * 1.25f, palette.fg2, false).apply { textAlign = Paint.Align.CENTER }
+            val fm = p.fontMetrics
+            c.drawText("The day fills in as it goes", x + w / 2f, y + h / 2f - (fm.ascent + fm.descent) / 2f, p)
+            return
+        }
+
+        // ---- heading: the figure, the window, and the caption between them ----
+        // The figure's capital top lands exactly on the padding edge, not its line box, which
+        // would leave a gap wider than the one down the left.
+        val heroPaint = text(heroSize, palette.fg, true)
+        val hfm = heroPaint.fontMetrics
+        val cap = -hfm.ascent * 0.72f
+        val heroBase = y + cap
+        // Where the heading's ink ends, which is what the gap above the drawing is measured
+        // from. Lines count to their baselines: a line box carries air under the letters that
+        // the eye does not see as part of them, and counting it made that gap read wider than
+        // every other one in the tile.
+        var inkBottom = heroBase
+
+        var hx = x
+        val hero = resolve(g.center).takeIf { it != "--" }.orEmpty()
+        if (hero.isNotEmpty()) {
+            c.drawText(hero, hx, heroBase, heroPaint)
+            hx += heroPaint.measureText(hero) + h * 0.038f
+        }
+
+        // What the bars cover, top right. It outranks the caption: at every size it shows
+        // whenever it clears the figure, and the caption takes whatever room is left. On a
+        // two-column tile that means the caption goes -- the figure and the window together
+        // answer "how full, and since when", where a squeezed half-caption answered nothing.
+        val start = Instant.ofEpochMilli(startMs).atZone(ZoneId.systemDefault())
+        // Named by what it covers: a phone watched for less than a day says how far back it
+        // actually goes rather than claiming one it has not seen.
+        val windowLabel = if (totalMin >= 23 * 60f) "Last 24 hours"
+        else "Since " + CLOCK.format(start).lowercase(Locale.getDefault())
+        val lp = text(capSize, palette.fg2, false).apply { textAlign = Paint.Align.RIGHT }
+        val lw = lp.measureText(windowLabel)
+        val showWindow = hx + w * 0.04f + lw <= x + w
+        val labelLeft = if (showWindow) x + w - lw else x + w
+
+        var capRight = hx
+        var firstCapBase = Float.NaN
+        val caption = if (compact) "" else resolve(g.centerSub).takeIf { it != "--" }.orEmpty()
+        if (caption.isNotEmpty()) {
+            val lines = caption.split('|')
+            val room = (if (showWindow) labelLeft - w * 0.04f else x + w) - hx
+            // The caption does not get shorter to suit a narrow tile. Rather than run into the
+            // window it is set down far enough to fit, to 0.78 at the very most, and a line that
+            // still does not fit is left out rather than clipped.
+            val nominal = text(capSize, palette.fg2, false)
+            val widest = lines.maxOf { nominal.measureText(it) }
+            val fitted = if (widest <= room) capSize else capSize * room / widest
+            val size = max(fitted, capSize * CAPTION_SQUEEZE)
+            val p = text(size, palette.fg2, false)
+            // Both lines together sit centred on the figure beside them.
+            var ty = heroBase - cap / 2f + size * 0.19f
+            for (line in lines) {
+                if (room <= 0f || p.measureText(line) > room) continue
+                c.drawText(line, hx, ty, p)
+                if (firstCapBase.isNaN()) firstCapBase = ty
+                capRight = max(capRight, hx + p.measureText(line))
+                inkBottom = max(inkBottom, ty)
+                ty += size * 1.18f
+            }
+        }
+        if (showWindow) {
+            // Beside a caption it reads along the caption's first line. Alone on the row -- a
+            // one-row tile, or a two-column one whose caption has gone -- it centres on the
+            // figure's capitals instead of hanging off their top.
+            val base = if (!firstCapBase.isNaN()) firstCapBase
+            else heroBase - cap / 2f - lp.fontMetrics.ascent * 0.36f
+            c.drawText(windowLabel, x + w, base, lp)
+            inkBottom = max(inkBottom, base)
+        }
+
+        // ---- where the drawing goes ----
+        // Every gap inside the tile is one padding wide, the same one that runs round its edge:
+        // the drawing starts one padding under the heading's ink and, on a two-row tile, ends
+        // one padding above the scale's. These used to be fractions of the height that looked
+        // about right when the tile still had an icon and a row of clock hours in it; with both
+        // gone they were describing a layout that no longer existed, and the gap above the
+        // drawing came out half as wide again as the padding. The tile's own edge is the canvas
+        // edge, so the padding is just how far in the drawing starts.
+        val inset = min(x, y)
+        val swatchH = axisSize * 0.78f
+        val ribbonTop = inkBottom + inset
+        val ribbonBottom = if (compact) y + h else y + h - swatchH - inset
+        val ribbonH = max(ribbonBottom - ribbonTop, h * 0.15f)
+
+        // ---- the bars ----
+        val gap = w * 0.0114f
+        // A day holds more stretches than a narrow tile has room for. Rather than draw them
+        // all as slivers, neighbours join up until every bar is wide enough to be seen -- the
+        // shortest pair first, so the merge costs the least detail it can.
+        spans = fitBars(spans, max(3, ((w + gap) / (h * 0.07f + gap)).toInt()))
+        val barSpan = w - gap * (spans.size - 1)
+        if (totalMin <= 0f || barSpan <= 0f) return
+        // Scaled to the hardest stretch off the charger, so a calm day is not drawn as a hard
+        // one. Charging is left out of the scale on purpose: this phone puts charge back
+        // several times faster than any use takes it out, and letting a ten-minute top-up set
+        // the top would wash every real stretch of the day down to the floor.
+        //
+        // With nothing to compare against -- one stretch, or a day that was all charger -- the
+        // scale falls back to the cap on what a phone can really move, so a quiet hour comes
+        // out faint and a hard one bright instead of a lone stretch coming out solid.
+        val drained = spans.filter { !it.third }
+        val peak = if (drained.size >= 2) max(drained.maxOf { it.second }, 0.01f) else BatteryHistory.MAX_RATE
+        val top = shiftL(palette.accent, 0.07f)
+        val bot = shiftL(palette.accent, -0.05f)
+
+        val widths = FloatArray(spans.size)
+        var acc = 0f
+        for (i in spans.indices) {
+            // The last bar takes what is left rather than its own rounded share, so the ribbon
+            // ends exactly on the edge instead of a fraction of a pixel over or under it.
+            widths[i] = if (i == spans.size - 1) barSpan - acc else barSpan * spans[i].first / totalMin
+            acc += widths[i]
+        }
+        // Rounded concentrically with the tile. A shape sitting inside a rounded corner keeps
+        // its curves parallel to it when its own radius is the tile's radius less the distance
+        // between them; give it the tile's radius outright and a wide bar turns into an oval,
+        // which is a different shape rather than a consistent one. On this ROM the tile is 84px
+        // and the ribbon is inset by its padding, which leaves the bars about 40.
+        // The tile's own edge is the canvas edge, so how far in the drawing sits is just x and y.
+        val nested = max(tileRadius - min(x, y), ribbonH * 0.08f)
+
+        val bp = Paint(Paint.ANTI_ALIAS_FLAG)
+        // A stretch on the charger is the same bar drawn hollow: same place, same width, same
+        // colour, so the ribbon still reads as one row of bars, but the eye separates filled
+        // from outlined instantly and nothing has to be colour-coded to say which is which.
+        val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            // A floor of one physical pixel, so a hollow bar on a small tile is still a line.
+            strokeWidth = max(1f, h * 0.014f)
+            color = palette.accent
+        }
+        var bx = x
+        for (i in spans.indices) {
+            val bw = widths[i]
+            // As far as the bar has room for: a narrow one ends up a capsule, which is the
+            // roundest it can be and still the same family of shape.
+            val r = min(nested, min(bw, ribbonH) / 2f)
+            val alpha = ((RIBBON_FLOOR + (1f - RIBBON_FLOOR) * (spans[i].second / peak)) * 255f)
+                .toInt().coerceIn(0, 255)
+            if (spans[i].third) {
+                val inset = edge.strokeWidth / 2f
+                bp.shader = LinearGradient(0f, ribbonTop, 0f, ribbonTop + ribbonH, top, bot, Shader.TileMode.CLAMP)
+                bp.alpha = (alpha * 0.22f).toInt().coerceIn(0, 255)
+                c.drawRoundRect(bx, ribbonTop, bx + bw, ribbonTop + ribbonH, r, r, bp)
+                edge.alpha = alpha
+                c.drawRoundRect(
+                    bx + inset, ribbonTop + inset, bx + bw - inset, ribbonTop + ribbonH - inset,
+                    max(r - inset, 0f), max(r - inset, 0f), edge,
+                )
+            } else {
+                bp.shader = LinearGradient(0f, ribbonTop, 0f, ribbonTop + ribbonH, top, bot, Shader.TileMode.CLAMP)
+                bp.alpha = alpha
+                c.drawRoundRect(bx, ribbonTop, bx + bw, ribbonTop + ribbonH, r, r, bp)
+            }
+            bx += bw + gap
+        }
+        bp.shader = null
+
+        if (compact) return
+
+        // ---- the scale across the bottom ----
+        // What the brightness means, in the very ink the bars are drawn with: five even steps
+        // from the floor to full. It replaces a row of clock hours, which said when a stretch
+        // happened -- something the bars already say by their order -- while nothing on the
+        // tile said what their brightness meant, so the drawing read as a shape rather than as
+        // information. The row sits with its underside on the padding, like the figure's
+        // capitals up top.
+        run {
+            val base = y + h
+            val sp = text(axisSize, palette.fg2, false)
+            val less = "Less"
+            val more = "More"
+            val moreW = sp.measureText(more)
+            c.drawText(less, x, base, sp)
+            c.drawText(more, x + w - moreW, base, sp)
+            val side = w * 0.028f
+            val left = x + sp.measureText(less) + side
+            val right = x + w - moreW - side
+            val step = w * 0.010f
+            val sw = (right - left - step * 4f) / 5f
+            if (sw > 0f) {
+                val st = base - swatchH
+                bp.shader = LinearGradient(0f, st, 0f, base, top, bot, Shader.TileMode.CLAMP)
+                for (i in 0 until 5) {
+                    bp.alpha = ((RIBBON_FLOOR + (1f - RIBBON_FLOOR) * i / 4f) * 255f).toInt().coerceIn(0, 255)
+                    val sx = left + i * (sw + step)
+                    c.drawRoundRect(sx, st, sx + sw, base, swatchH / 2f, swatchH / 2f, bp)
+                }
+                bp.shader = null
+            }
+        }
+
+        // ---- the badge over the stretch that cost the most ----
+        // The longest of the hard stretches, not simply the longest: the broad flat hours of
+        // standby are what the ribbon already shows at a glance, and pointing at them would
+        // spend the one label on the least surprising thing in the picture.
+        // Only stretches off the charger are candidates: the badge says what cost you the most,
+        // and a top-up costs nothing.
+        val spent = spans.indices.filter { !spans[it].third }
+        val heavy = spent.filter { spans[it].second >= peak * 0.6f }
+        val pick = (heavy.ifEmpty { spent }).maxByOrNull { spans[it].first } ?: return
+        var centre = x
+        for (i in 0 until pick) centre += widths[i] + gap
+        centre += widths[pick] / 2f
+
+        // White on a pale accent is unreadable, so the badge takes the dark ink instead, the
+        // same way the dial's disc does.
+        val ink = if (ColorUtils.calculateLuminance(palette.accent) > 0.5) ON_LIGHT else Color.WHITE
+        val pp = text(h * 0.052f, ink, true).apply { textAlign = Paint.Align.CENTER }
+        val label = duration(spans[pick].first.toInt())
+        val padH = h * 0.052f
+        val padV = h * 0.028f
+        val tw = pp.measureText(label)
+        val pw = tw + padH * 2f
+        val fm = pp.fontMetrics
+        val ph = (fm.descent - fm.ascent) + padV * 2f
+        // Kept clear of the caption on its left and the tile's edge on its right; it may slide
+        // along, but the tail still has to land on the bar it is talking about, so if it cannot
+        // reach that bar it is not drawn at all rather than left pointing at the wrong one.
+        val lo = capRight + w * 0.03f + pw / 2f
+        val hi = min(x + w, labelLeft - w * 0.02f) - pw / 2f
+        // On a narrow tile the badge may be wider than the room left beside the caption, which
+        // leaves no position at all. coerceIn would throw on that empty range, so the two
+        // bounds are applied by hand and the badge is simply dropped when they cross.
+        val cx = min(max(centre, lo), hi)
+        val tail = h * 0.024f
+        if (lo <= hi && cx - pw / 2f >= capRight && abs(cx - centre) <= widths[pick] / 2f) {
+            val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.accent }
+            val rect = RectF(cx - pw / 2f, y, cx + pw / 2f, y + ph)
+            c.drawRoundRect(rect, ph / 2f, ph / 2f, fill)
+            val point = Path().apply {
+                moveTo(cx - tail, y + ph)
+                lineTo(cx + tail, y + ph)
+                lineTo(cx, y + ph + tail)
+                close()
+            }
+            c.drawPath(point, fill)
+            c.drawText(label, cx, y + padV - fm.ascent, pp)
+        }
+    }
+
+    /**
+     * The Today widget: the day as a dial. See [GraphicKind.SKY_DIAL]. Laid out the way the
+     * design board lays it out: every gap down the tile is one padding, text is placed by its
+     * ink (cap tops and baselines measured from the font), and every size is a fraction of the
+     * tile so the drawing scales as one piece.
+     */
+    private fun drawSkyDial(g: Element.Graphic, c: Canvas, x0: Float, y0: Float, w: Float, h: Float) {
+        val mode = g.flag
+        val twoRows = mode == "square" || mode == "wide"
+        val pad = h * (if (twoRows) 0.087f else 0.10f)
+        val ih = h - 2 * pad
+        val px = max(1f, d * 0.5f)
+        fun v(k: String) = values[k]
+        val ok = v("weather.state") == "ok"
+        val dim = 0xC2FFFFFF.toInt()
+
+        // ---- the colour of the hour, eased between two parts of the day ----
+        val tone = (v("sky.tone") ?: "midday|midday|0").split('|')
+        val tA = SKY_TONES[tone.getOrNull(0)] ?: SKY_TONES.getValue("midday")
+        val tB = SKY_TONES[tone.getOrNull(1)] ?: tA
+        val tt = tone.getOrNull(2)?.toFloatOrNull()?.coerceIn(0f, 1f) ?: 0f
+        fun mix(i: Int) = ColorUtils.blendARGB(tA[i], tB[i], tt)
+        val top = mix(0)
+        val bot = mix(1)
+        val bgW = if (canvasW > 0f) canvasW else x0 + w
+        val bgH = if (canvasH > 0f) canvasH else y0 + h
+        // On Live Blur the hour's colour is a tint over the launcher's blur rather than a slab
+        // that hides it: strong enough that the tile still reads as morning, midday or night,
+        // thin enough that the wallpaper moves behind it.
+        // An in-app Live Blur preview sits on the white card, where clear glass and white
+        // text would vanish, so there the sky is drawn in full, as on the opaque looks.
+        val tint = if (onBlur && palette.dark) SKY_BLUR_ALPHA else 255
+        // Everything this drawing paints stays inside the tile's outline, edge to edge. Only
+        // where we draw a lit line ourselves does it keep a hair in, so that line stays clean.
+        c.save()
+        val inset = if (onBlur && tint < 255 && litEdge) d * 1.5f else 0f
+        c.clipPath(Path().apply {
+            OplusSmooth.addSmoothRoundRect(this, RectF(inset, inset, bgW - inset, bgH - inset), max(0f, cornerPx - inset))
+        })
+        c.drawRect(0f, 0f, bgW, bgH, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                0f, 0f, 0f, bgH,
+                ColorUtils.setAlphaComponent(top, tint), ColorUtils.setAlphaComponent(bot, tint),
+                Shader.TileMode.CLAMP,
+            )
+        })
+        c.save()
+        c.translate(x0, y0)
+
+        fun paint(size: Float, weight: Int, color: Int = Color.WHITE) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = size
+            this.color = color
+            typeface = Typeface.create(Typeface.DEFAULT, weight, false)
+        }
+        val capBounds = android.graphics.Rect()
+        fun cap(p: Paint): Float { p.getTextBounds("H", 0, 1, capBounds); return capBounds.height().toFloat() }
+
+        // ---- the heading: the temperature, and beside it two lines set by its ink ----
+        val phaseWord = v("sky.phase") ?: "Today"
+        val skyWord = when {
+            ok -> v("weather.sky") ?: ""
+            v("weather.state") == "permission" -> "No location"
+            else -> "Updating"
+        }
+        val weekday = v("date.weekday") ?: ""
+        val (lineA, lineB) = when (mode) {
+            // The 2x2 keeps one word beside the figure: the sky, on its centre line.
+            "square" -> skyWord to ""
+            "wide" -> skyWord to weekday
+            // The 4x1 stacks three lines (sky, hour, day); the 2x1 has figures, not lines.
+            "strip" -> skyWord to phaseWord
+            else -> "" to ""
+        }
+        val lineC = if (mode == "strip") weekday else ""
+        // One row: the figure fills most of the row's height, and the side lines are sized to
+        // what sits beside them (the 4x1 has the figures to its right, the 2x1 nothing).
+        var hs = ih * (if (twoRows) 0.30f else 0.9f)
+        if (mode == "mini") {
+            // Where the row is short of room (2x1), the figure gives way rather than the figures
+            // beside it: they keep their readable size, and the temperature takes what is left.
+            val e0 = pad + (ih - hs * 0.72f) / 2f
+            val figW = listOf(
+                ((if (ok) v("weather.humidity") else null) ?: "--") to "Humidity",
+                ((if (ok) v("weather.aqi") else null) ?: "--") to "Air",
+            ).sumOf { max(paint(ih * MINI_NUM, 500).measureText(it.first), paint(ih * MINI_LABEL, 400).measureText(it.second)).toDouble() }.toFloat()
+            val t = ((if (ok) v("weather.temp") else null) ?: "--") + "°"
+            val heroAt = paint(hs, 300).apply { letterSpacing = -0.03f }.measureText(t) + paint(hs * 0.36f, 500).measureText("C") + hs * 0.02f
+            val room = w - 2f * e0 - 4f * e0 * 0.66f - figW
+            if (heroAt > room) hs = max(ih * 0.55f, hs * room / heroAt)
+        }
+        var ds = ih * when (mode) { "square" -> 0.135f; "wide" -> 0.10f; "strip" -> 0.22f; else -> 0.15f }
+        val heroP = paint(hs, 300).apply { letterSpacing = -0.03f }
+        val unitP = paint(hs * 0.36f, 500)
+        val temp = (if (ok) v("weather.temp") else null) ?: "--"
+        // With nothing fetched yet the figure is a plain dash, without a degree or unit to float.
+        val heroText = if (ok) "$temp°" else "--"
+        val heroCap = cap(heroP)
+        val headTop = if (twoRows) pad else pad + (ih - heroCap) / 2f
+        val heroBase = headTop + heroCap
+        // One row keeps one margin all round: the gap above the capitals and below the
+        // baseline is also the gap at the left and right edges. A 4x1 puts the sun or moon,
+        // as tall as the capitals, in front of the figure.
+        // A 2x1 whose figure gave way keeps the margin the full-size figure would have had.
+        val edgeE = if (mode == "mini") min(headTop, pad + (ih - cap(paint(ih * 0.9f, 300))) / 2f) else headTop
+        val orbR = if (mode == "strip") heroCap / 2f else 0f
+        val heroX = when (mode) { "square", "wide" -> pad; "strip" -> edgeE + 2f * orbR + edgeE; else -> edgeE }
+        c.drawText(heroText, heroX, heroBase, heroP)
+        val heroW = heroP.measureText(heroText)
+        val unit = if (ok) v("weather.unit") ?: "C" else ""
+        c.drawText(unit, heroX + heroW + hs * 0.02f, heroBase, unitP)
+        val heroEnd = heroX + heroW + hs * 0.02f + unitP.measureText(unit)
+        // One row: the gap after the C is a full padding, the same as round the edge.
+        val sideX = heroEnd + if (twoRows) pad else edgeE
+
+        // The forecast across the top right of the 4x2 takes the room the side lines could
+        // otherwise run into, so they are fitted against it.
+        val colW = ih * 0.36f
+        // On the 4x1 the figures take only the room they need -- their words plus one padding
+        // either side of each line -- so the side lines keep the rest rather than a fixed share.
+        val stripFigs = listOf(
+            ((if (ok) v("weather.humidity") else null) ?: "--") to "Humidity",
+            ((if (ok) v("weather.aqi") else null) ?: "--") to (if (ok) "Air · ${v("weather.aqi_label") ?: ""}" else "Air"),
+        )
+        val figStart = if (mode == "strip") {
+            val vP = paint(ih * STRIP_NUM, 500); val lP = paint(ih * STRIP_LABEL, 400)
+            val need = stripFigs.sumOf { max(vP.measureText(it.first), lP.measureText(it.second)).toDouble() }.toFloat() + 4f * pad
+            w - edgeE - need
+        } else 0f
+        val sideRight = if (mode == "wide") w - pad - colW * 3f - pad
+        else if (mode == "strip") figStart - pad else w - pad
+        // Three lines share the figure's height: first capitals to last baseline, each line
+        // 1.35 of its size below the one before.
+        if (lineC.isNotEmpty()) ds = heroCap / (2f * 1.35f + cap(paint(100f, 600)) / 100f)
+        var aP = paint(ds, 600)
+        var bP = paint(ds, 500, dim)
+        var cP = paint(ds, 500, dim)
+        val widest = maxOf(aP.measureText(lineA), bP.measureText(lineB), cP.measureText(lineC))
+        if (sideX + widest > sideRight && widest > 0f) {
+            ds *= ((sideRight - sideX) / widest).coerceIn(0.6f, 1f)
+            aP = paint(ds, 600); bP = paint(ds, 500, dim); cP = paint(ds, 500, dim)
+        }
+        fun side(t: String, p: TextPaint, base: Float) {
+            if (t.isEmpty()) return
+            c.drawText(TextUtils.ellipsize(t, p, max(0f, sideRight - sideX), TextUtils.TruncateAt.END).toString(), sideX, base, p)
+        }
+        val baseA = if (lineB.isEmpty() && lineC.isEmpty()) headTop + heroCap / 2f + cap(aP) / 2f
+        else headTop + cap(aP)
+        side(lineA, aP, baseA)
+        if (lineC.isNotEmpty()) {
+            // The middle line sits exactly halfway, so both gaps are the same.
+            side(lineB, bP, (baseA + heroBase) / 2f)
+            side(lineC, cP, heroBase)
+        } else side(lineB, bP, heroBase)
+        val sideEnd = sideX + min(sideRight - sideX, maxOf(aP.measureText(lineA), bP.measureText(lineB), cP.measureText(lineC)))
+
+        // ---- the figures: value over label, hairlines between, every gap the same ----
+        // [centreY]: the group sits on that line instead of on [base0]. [even]: the space from
+        // [fx0] to the first line is one more equal gap, so the group sits centred between
+        // what comes before it and the edge.
+        fun figures(
+            list: List<Pair<String, String>>, fx0: Float, fx1: Float, base0: Float, ns: Float, ls: Float,
+            lead: Boolean, fixedGap: Float, centreY: Float? = null, even: Boolean = false,
+        ): Float {
+            val vP = paint(ns, 500).apply { letterSpacing = -0.01f }
+            val lP = paint(ls, 400, dim)
+            val groupH = cap(vP) + ls * 0.55f + cap(lP)
+            val base = if (centreY != null) centreY + groupH / 2f else base0
+            val vBase = base - cap(lP) - ls * 0.55f
+            val topY = vBase - cap(vP)
+            val widths = list.map { max(vP.measureText(it.first), lP.measureText(it.second)) }
+            val rules = list.size - 1 + if (lead) 1 else 0
+            val items = list.size + rules
+            val sum = widths.sum()
+            val avail = fx1 - fx0
+            val gap = if (fixedGap > 0f) fixedGap
+            else if (even) max(0f, (avail - sum) / items)
+            else if (items > 1) max(0f, (avail - sum) / (items - 1)) else 0f
+            var cx = if (fixedGap > 0f) fx0 + (avail - (sum + gap * (items - 1))) / 2f
+            else if (even) fx0 + gap else fx0
+            val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x47FFFFFF; strokeWidth = px }
+            fun drawRule() { c.drawLine(cx, topY, cx, base, rule); cx += gap }
+            if (lead) drawRule()
+            list.forEachIndexed { i, (value, label) ->
+                if (i > 0) drawRule()
+                val mid = cx + widths[i] / 2f
+                c.drawText(value, mid - vP.measureText(value) / 2f, vBase, vP)
+                c.drawText(label, mid - lP.measureText(label) / 2f, base, lP)
+                cx += widths[i] + gap
+            }
+            return topY
+        }
+        fun fig(k: String) = (if (ok) v(k) else null) ?: "--"
+        val air = if (ok) "Air · ${v("weather.aqi_label") ?: ""}" else "Air"
+
+        // The sun or the moon itself, with its light: on the band, and on its own in a 4x1.
+        fun drawBody(kx: Float, ky: Float, kr: Float) {
+        val moon = v("sky.body") == "moon"
+        val morning = phaseWord == "Morning"
+        val knob = if (moon) 0xFFEEF0FF.toInt() else if (morning) 0xFFFFE7A3.toInt() else 0xFFFFF0B8.toInt()
+        val edge = if (moon) 0xFFBFC4EE.toInt() else if (morning) 0xFFFFC24D.toInt() else 0xFFFFCF5C.toInt()
+        // The glow is light, not paint. Real light around a bright disc drops fast just
+        // off its edge and then trails away for a long way, so the falloff is a bright
+        // corona (inverse-square from the rim) over a wide faint halo (exponential), pulled
+        // down to exactly nothing at the outer edge. Its colour cools as it spreads: warm
+        // white at the rim of the sun going to amber, silver-white at the moon going to a
+        // pale blue. It is laid on with SCREEN, so it brightens what is behind it the way
+        // light does instead of covering it with a flat yellow film.
+        val glowR = kr * (if (moon) 3.2f else 4.0f)
+        val peak = if (moon) 170f else 235f
+        val near = if (moon) 0xFFF4F6FF.toInt() else 0xFFFFF4D6.toInt()
+        val far = if (moon) 0xFFB8C6FF.toInt() else 0xFFFFB84D.toInt()
+        val reach = glowR / kr - 1f
+        fun light(xr: Float): Float = 0.5f / ((1f + 2.2f * xr) * (1f + 2.2f * xr)) + 0.5f * kotlin.math.exp(-0.85f * xr)
+        val atEdge = light(reach)
+        val stops = 28
+        val inner = kr / glowR
+        val glowCols = IntArray(stops + 2)
+        val glowPos = FloatArray(stops + 2)
+        glowCols[0] = ColorUtils.setAlphaComponent(near, peak.roundToInt()); glowPos[0] = 0f
+        for (i in 0..stops) {
+            val f = i / stops.toFloat()
+            val xr = f * reach
+            val k = ((light(xr) - atEdge) / (1f - atEdge)).coerceIn(0f, 1f)
+            val col = ColorUtils.blendARGB(near, far, kotlin.math.sqrt(f))
+            glowCols[i + 1] = ColorUtils.setAlphaComponent(col, (peak * k).roundToInt())
+            glowPos[i + 1] = inner + f * (1f - inner)
+        }
+        c.drawCircle(kx, ky, glowR, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(kx, ky, glowR, glowCols, glowPos, Shader.TileMode.CLAMP)
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.SCREEN)
+        })
+        c.drawCircle(kx, ky, kr, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(
+                kx - 0.24f * kr, ky - 0.36f * kr, 1.5f * kr,
+                intArrayOf(Color.WHITE, knob, edge), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP,
+            )
+            setShadowLayer(kr * 0.12f, 0f, kr * 0.12f, 0x2E000000)
+        })
+        if (moon) {
+            c.save()
+            c.clipPath(Path().apply { addCircle(kx, ky, kr, Path.Direction.CW) })
+            c.drawCircle(kx + 0.55f * kr, ky - 0.22f * kr, kr, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = ColorUtils.setAlphaComponent(top, 158)
+            })
+            val crater = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x295A5F9E }
+            c.drawCircle(kx - 0.38f * kr, ky - 0.12f * kr, 0.2f * kr, crater)
+            c.drawCircle(kx - 0.05f * kr, ky + 0.42f * kr, 0.14f * kr, crater)
+            c.drawCircle(kx - 0.5f * kr, ky + 0.36f * kr, 0.1f * kr, crater)
+            c.restore()
+        }
+        c.drawCircle(kx, ky, kr, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = px; color = if (moon) 0x99FFFFFF.toInt() else 0xCCFFFFFF.toInt()
+        })
+        }
+
+        if (!twoRows) {
+            if (mode == "strip") {
+                // Centred on the figure's middle, and evenly between the lines and the edge.
+                figures(
+                    stripFigs, sideEnd, w - edgeE, heroBase, ih * STRIP_NUM, ih * STRIP_LABEL,
+                    lead = true, fixedGap = 0f, centreY = headTop + heroCap / 2f, even = true,
+                )
+                drawBody(edgeE + orbR, h / 2f, orbR)
+            } else {
+                // 2x1 and 3x1: no lines, the figures straight after the C, one padding on,
+                // sharing what is left -- shrunk to fit where the room is short.
+                val list = listOf(fig("weather.humidity") to "Humidity", fig("weather.aqi") to "Air")
+                val room = w - edgeE - heroEnd
+                var ns = ih * MINI_NUM
+                var ls = ih * MINI_LABEL
+                // Shrunk only as far as needed to leave four gaps of at least two thirds of a padding.
+                val need = list.sumOf { max(paint(ns, 500).measureText(it.first), paint(ls, 400).measureText(it.second)).toDouble() }.toFloat()
+                val k = min(1f, (room - 4f * edgeE * 0.66f) / need)
+                ns *= k; ls *= k
+                figures(
+                    list, heroEnd, w - edgeE, heroBase, ns, ls,
+                    lead = true, fixedGap = 0f, centreY = headTop + heroCap / 2f, even = true,
+                )
+            }
+            c.restore()
+            c.restore()
+            return
+        }
+
+        val ns = ih * 0.092f
+        val ls = ih * 0.060f
+        val figs = mutableListOf(
+            fig("weather.humidity") to "Humidity",
+            fig("weather.aqi") to air,
+            fig("weather.high") to "High",
+        )
+        if (mode == "wide") figs += fig("weather.low") to "Low"
+        val figTop = figures(figs, pad, w - pad, pad + ih, ns, ls, lead = false, fixedGap = if (mode == "wide") pad * 1.5f else 0f)
+
+        // ---- the forecast, 4x2 only: the part of the day you are in is lit ----
+        if (mode == "wide") {
+            val fl = ih * 0.072f
+            val fs = ih * 0.12f
+            val parts = listOf("Morning" to "weather.morning", "Midday" to "weather.midday", "Night" to "weather.night")
+            parts.forEachIndexed { i, (label, key) ->
+                val cx = w - pad - colW * (2.5f - i)
+                val on = label == phaseWord
+                val col = if (on) Color.WHITE else 0x8CFFFFFF.toInt()
+                val lP = paint(fl, if (on) 600 else 400, col)
+                val vP = paint(fs, if (on) 500 else 400, col)
+                val value = fig(key)
+                c.drawText(label, cx - lP.measureText(label) / 2f, pad + cap(lP), lP)
+                c.drawText(value, cx - vP.measureText(value) / 2f, heroBase, vP)
+            }
+        }
+
+        // ---- the pill: the part of the day ----
+        val ps = ih * 0.058f
+        val ph = ps * 2.1f
+        val pillTop = figTop - pad - ph
+        val pP = paint(ps, 600)
+        val icon = ps * 1.15f
+        val pGap = ps * 0.38f
+        val pPad = ps * 0.8f
+        val pillW = pPad * 2 + icon + pGap + pP.measureText(phaseWord)
+        val pl = w / 2f - pillW / 2f
+        val pill = RectF(pl, pillTop, pl + pillW, pillTop + ph)
+        c.drawRoundRect(pill, ph / 2f, ph / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x29FFFFFF })
+        c.drawRoundRect(pill, ph / 2f, ph / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = px; color = 0x4DFFFFFF
+        })
+        drawSkyIcon(c, phaseWord, pl + pPad, pillTop + (ph - icon) / 2f, icon)
+        c.drawText(phaseWord, pl + pPad + icon + pGap, pillTop + ph / 2f + cap(pP) / 2f, pP)
+
+        // ---- the band: the crown of a wide ring, one padding under the heading and over the pill ----
+        val crown = heroBase + pad
+        val inner = pillTop - pad
+        val thick = inner - crown
+        if (thick > 0f) {
+            val half = w / 2f
+            val ri = w * 1.3f
+            val ro = ri + thick
+            val rm = ri + thick / 2f
+            val cy = crown + ro
+            c.drawCircle(half, cy, ri, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x0FFFFFFF })
+            c.drawCircle(half, cy, rm, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = thick
+                shader = LinearGradient(
+                    0f, 0f, w, 0f,
+                    intArrayOf(0x75FFFFFF, 0x42FFFFFF, 0x42FFFFFF, 0x75FFFFFF),
+                    floatArrayOf(0f, 0.22f, 0.78f, 1f), Shader.TileMode.CLAMP,
+                )
+            })
+            c.drawCircle(half, cy, ro, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE; strokeWidth = px; color = 0x52FFFFFF
+            })
+            // Ticks spaced evenly along the arc rather than by angle, so every size reads alike.
+            val step = (thick * 0.9f) / rm
+            val span = kotlin.math.acos(max(-1f, -half / rm))
+            val k = ((span - Math.PI.toFloat() / 2f) / step).toInt()
+            val tick = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE; strokeWidth = thick * 0.09f; strokeCap = Paint.Cap.ROUND
+            }
+            for (i in -k..k) {
+                val t = Math.PI.toFloat() / 2f + i * step
+                val r0 = rm - thick * 0.22f
+                val r2 = rm + thick * 0.22f
+                tick.color = if (i == 0) 0x80FFFFFF.toInt() else 0x42FFFFFF
+                c.drawLine(half + cos(t) * r0, cy - sin(t) * r0, half + cos(t) * r2, cy - sin(t) * r2, tick)
+            }
+
+            // The sun or the moon, riding the middle of the band, one padding in from the sides.
+            val pos = (v("sky.pos")?.toFloatOrNull() ?: 0.5f).coerceIn(0f, 1f)
+            val kr = thick * 0.46f
+            val lim = kotlin.math.acos(((pad + kr - half) / rm).coerceIn(-1f, 1f))
+            val a = lim - pos * (2 * lim - Math.PI.toFloat())
+            val kx = half + cos(a) * rm
+            val ky = cy - sin(a) * rm
+            drawBody(kx, ky, kr)
+        }
+        c.restore()
+        c.restore()
+    }
+
+    /** The pill's line icon for the part of the day, in a [s]-px square at [x],[y]. */
+    private fun drawSkyIcon(c: Canvas, phase: String, x: Float, y: Float, s: Float) {
+        val u = s / 24f
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = 2f * u; strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND; color = Color.WHITE
+        }
+        fun px(v: Float) = x + v * u
+        fun py(v: Float) = y + v * u
+        when (phase) {
+            "Night" -> {
+                // A crescent: the outer circle with a second one cut out of its upper right.
+                val path = Path().apply {
+                    addCircle(px(11.5f), py(12.5f), 8f * u, Path.Direction.CW)
+                    op(Path().apply { addCircle(px(16f), py(8.5f), 6.8f * u, Path.Direction.CW) }, Path.Op.DIFFERENCE)
+                }
+                c.drawPath(path, p)
+            }
+            "Morning" -> {
+                // The sun half over the horizon, an arrow rising from it.
+                c.drawArc(RectF(px(4f), py(10f), px(20f), py(26f)), 180f, 180f, false, p)
+                c.drawLine(px(2f), py(21f), px(22f), py(21f), p)
+                c.drawLine(px(12f), py(3f), px(12f), py(8f), p)
+                c.drawLine(px(8.5f), py(6.5f), px(12f), py(3f), p)
+                c.drawLine(px(15.5f), py(6.5f), px(12f), py(3f), p)
+            }
+            else -> {
+                c.drawCircle(px(12f), py(12f), 4.5f * u, p)
+                for (i in 0 until 8) {
+                    val a = (i * 45f) * Math.PI.toFloat() / 180f
+                    c.drawLine(px(12f + cos(a) * 8f), py(12f + sin(a) * 8f), px(12f + cos(a) * 10f), py(12f + sin(a) * 10f), p)
+                }
+            }
+        }
+    }
+
+    /** "1h 45min", "45min": the badge has room for one of these and no more. */
+    private fun duration(minutes: Int): String {
+        val hrs = minutes / 60
+        val mins = minutes % 60
+        return when {
+            hrs <= 0 -> "${mins}min"
+            mins == 0 -> "${hrs}h"
+            else -> "${hrs}h ${mins}min"
+        }
+    }
+
     private fun drawDial(
         g: Element.Graphic, c: Canvas, x: Float, y: Float, w: Float, h: Float, total: Float,
     ) {
@@ -1160,7 +1954,9 @@ internal class LayoutEngine(
                 )
             } else {
                 val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                    textSize = rr * 0.060f
+                    // As big as the band between the wedges and the bezel holds; a 2x2 is the
+                    // only size with words on its rim, and at less than this they were unreadable.
+                    textSize = rr * 0.115f
                     color = palette.fg2
                     typeface = typeface(FontStyle.DEFAULT, bold = true)
                     textAlign = Paint.Align.CENTER
@@ -1218,8 +2014,42 @@ internal class LayoutEngine(
         private const val LOW_RED = 0xFFFF453A.toInt()
         private const val DAY_MS = 86_400_000.0
         private const val HALO_DP = 2.5f
+
+        /**
+         * How dim the quietest bar of a drain ribbon may get. Standby is the floor, not
+         * nothing: below this it stops reading as a stretch of the day and starts reading as a
+         * gap in the ribbon. At 0.34 the quietest bar holds about 1.6:1 against a dark card and
+         * 1.8:1 against a white one, and the brightest is still well over twice it.
+         */
+        private const val RIBBON_FLOOR = 0.34f
+
+        /** As far down as the caption will be set to fit a narrow tile before a line is cut. */
+        private const val CAPTION_SQUEEZE = 0.78f
+
+        /**
+         * Under this there is genuinely nothing recorded yet, and the tile says so. It is low
+         * because BatteryHistory already passes over a run too short to have a shape: by the
+         * time the drawing sees one this brief, it is all the phone has.
+         */
+        private const val RIBBON_MIN_MINUTES = 10f
+
+        /** 7:20am, for the moment a battery run began. */
+        private val CLOCK: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mma", Locale.US)
         /** Catmull-Rom tension. Below 1 so a spike rounds over rather than overshooting. */
         private const val CURVE = 0.78f
+        /** How much of the Today tile's sky shows over the live blur, out of 255. */
+        /** One-row figure sizes, as shares of the row's inner height: number, then label. */
+        private const val STRIP_NUM = 0.38f
+        private const val STRIP_LABEL = 0.25f
+        private const val MINI_NUM = 0.42f
+        private const val MINI_LABEL = 0.25f
+        private const val SKY_BLUR_ALPHA = 0
+        /** The Today tile's sky, top and bottom of the gradient, for each part of the day. */
+        private val SKY_TONES = mapOf(
+            "morning" to intArrayOf(0xFFEE6B3B.toInt(), 0xFFF6AA4C.toInt()),
+            "midday" to intArrayOf(0xFF2F78FF.toInt(), 0xFF35A8FF.toInt()),
+            "night" to intArrayOf(0xFF16194A.toInt(), 0xFF363C93.toInt()),
+        )
         private val TEMPLATE = Regex("\\{([a-zA-Z0-9_.]+)\\}")
         private val typefaces = HashMap<String, Typeface>()
 
