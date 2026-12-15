@@ -170,8 +170,8 @@ enum class GraphicKind {
     LINE_CHART,
 
     /**
-     * The run since the phone came off the charger, as a ribbon of upright bars read left to
-     * right. Each bar is one stretch the phone spent in one state: how wide it is says how long
+     * The last 24 hours, charger time included (see BatteryHistory.timeline), as a ribbon of
+     * upright bars read left to right. Each bar is one stretch the phone spent in one state: how wide it is says how long
      * that stretch ran, how bright it is says how fast the battery went over it. So a thin
      * bright sliver and a broad dim slab can have cost the same, and which stretch did the
      * damage is visible without reading a number.
@@ -384,14 +384,16 @@ sealed interface Element {
 }
 
 /**
- * Whether a design shows something that moves by the second: the CPU (Cores, or a design of your
- * own that shows it, found by encoding it and looking for the keys) and the System widget, whose
- * load and heat are read through keys of their own. On the Home screen these redraw every
- * second; a preview of one keeps re-reading instead of settling on a single reading.
+ * Whether a design shows something that moves by the second: the CPU's own keys (Cores) or the
+ * system load (System). Decided by encoding the design and looking for the keys, so a design of
+ * your own, or a copy of one of these, counts too. On the Home screen these redraw every second;
+ * a preview of one keeps re-reading instead of settling on a single reading.
  */
 fun showsLiveData(design: WidgetDesign): Boolean =
-    design.id == "system_stats" ||
-        runCatching { DesignJson.encodeToString(design).contains("{cpu.") }.getOrDefault(false)
+    runCatching {
+        val json = DesignJson.encodeToString(design)
+        json.contains("{cpu.") || json.contains("{system.load")
+    }.getOrDefault(false)
 
 /**
  * Whether a design paints its own tile, sky and all (today only [GraphicKind.SKY_DIAL]). Such a

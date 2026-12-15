@@ -30,6 +30,7 @@ import com.widgetlab.app.engine.AppSettings
 import com.widgetlab.app.engine.WidgetLook
 import com.widgetlab.app.engine.data.DataRegistry
 import com.widgetlab.app.engine.model.DesignJson
+import com.widgetlab.app.engine.model.paintsOwnTile
 import com.widgetlab.app.engine.model.showsLiveData
 import com.widgetlab.app.engine.model.SizeClass
 import com.widgetlab.app.engine.model.SizedLayout
@@ -145,6 +146,8 @@ object WidgetUpdater {
             if (app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) app.getSharedPreferences("diag", Context.MODE_PRIVATE).edit()
                 .putLong("redraws_$id", app.getSharedPreferences("diag", Context.MODE_PRIVATE).getLong("redraws_$id", 0) + 1)
                 .putString("options_$id", manager.getAppWidgetOptions(id).let { o ->
+                    // A debug-only dump of whatever the launcher put in, of any type, so the untyped get.
+                    @Suppress("DEPRECATION")
                     o.keySet().sorted().joinToString("; ") { k -> "$k=${o.get(k)}" }
                 }).apply()
             drawn[id] = sig
@@ -209,7 +212,7 @@ object WidgetUpdater {
         // Live Blur alone shows the wallpaper: it takes the chosen glass material and colours
         // its content from what the blur will look like.
         val liveBlur = look == WidgetLook.LIVE_BLUR
-        val ownTile = com.widgetlab.app.engine.model.paintsOwnTile(design)
+        val ownTile = paintsOwnTile(design)
         val glass = AppSettings.glassSpec(ctx, look)
         val inert = inertIntent(ctx, id)
         // Placing views needs Android 12; before that the moon stays in the bitmap, still.
@@ -439,7 +442,9 @@ object WidgetSizes {
         val dm = ctx.resources.displayMetrics
         val columns = (dm.widthPixels / CELL_W).toInt().coerceIn(2, 5)
         return buildList {
-            for (r in 1..4) for (c in 2..columns) {
+            // Two rows at most: the launcher will not let a widget be resized taller
+            // (widget_frosted_info.xml), so a taller preview would be a size you could never place.
+            for (r in 1..2) for (c in 2..columns) {
                 val (bw, bh, _) = folderBox(ctx, c, r)
                 add(GridSize(c, r, bw, bh))
             }

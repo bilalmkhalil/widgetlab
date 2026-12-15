@@ -205,8 +205,8 @@ object BatteryProvider : DataProvider {
             out["battery.used_pct"] = tl.usedPct.toString()
 
             // How fast it actually went, over the stretches off the charger only.
-            val drainMin = tl.spans.filter { !it.charging }.sumOf { it.minutes }
-            val rate = if (drainMin > 0) tl.usedPct * 60f / drainMin else 0f
+            // Spent off the charger over time off the charger: both sides from the same stretches.
+            val rate = if (tl.drainMin > 0) tl.drainPct * 60f / tl.drainMin else 0f
             out["battery.rate"] = String.format(Locale.US, "%.1f%%/h", rate)
 
             // The one figure people actually want off a battery widget is how long it has

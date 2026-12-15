@@ -21,8 +21,9 @@ import com.widgetlab.app.engine.model.Element.Text
  * The ids of Battery and Storage still carry their first designs' names, so widgets already on
  * the home screen keep their design.
  *
- * Every design has its own layout per size: MINI (2x1), STRIP (4x1), SQUARE (2x2, the `root`),
- * WIDE (4x2) and LARGE (4x4). Each is drawn at its [SizeClass] reference size and scales with
+ * Every design has its own layout per size: MINI (2x1), STRIP (4x1), SQUARE (2x2, the `root`)
+ * and WIDE (4x2). The launcher lets a widget grow to 4x2 and no further (widget_frosted_info.xml),
+ * so there is nothing taller. Each is drawn at its [SizeClass] reference size and scales with
  * the real cell size, so it fits 4x6, 5x6 and other grids.
  */
 object Presets {
@@ -40,17 +41,6 @@ object Presets {
             label(text, size),
             trailing?.let { Spacer(weight = 1f) },
             trailing?.let { Text(it, size = size, color = "@fg2", font = FontStyle.MEDIUM) },
-        ),
-    )
-
-    /** A small card: accent icon, value, and its name under it. */
-    private fun statCard(icon: String, name: String, value: String, size: Float = 15f) = Column(
-        weight = 1f, spacing = 2f, background = "@card", padding = 10f, radius = 14f,
-        children = listOf(
-            Icon(icon, size = size, color = "@accent"),
-            Spacer(size = 4f),
-            Text(value, size = size, bold = true),
-            Text(name, size = 10.5f, color = "@fg2"),
         ),
     )
 
@@ -279,22 +269,6 @@ object Presets {
                     ),
                 ),
             ),
-            sized(
-                SizeClass.LARGE, padding = 18f,
-                root = Column(
-                    spacing = 0f,
-                    children = listOf(
-                        header("calendar", "{date.month} {date.year}", 12f),
-                        Spacer(size = 4f),
-                        figure("{progress.month_days_left}", "days left", 60f, unitSize = 16f),
-                        Text("Day {date.day} of {date.days_in_month} · week {date.week}", size = 12f, color = "@fg2"),
-                        Spacer(size = 14f),
-                        Graphic(GraphicKind.DOT_GRID, TODAY_N, total = DAYS_N, weight = 1f),
-                        Spacer(size = 10f),
-                        detail("Year", "{progress.year}% gone · {progress.year_days_left} days left"),
-                    ),
-                ),
-            ),
         ),
     )
 
@@ -394,29 +368,6 @@ object Presets {
                     ),
                 ),
             ),
-            sized(
-                SizeClass.LARGE, padding = 18f,
-                root = Column(
-                    spacing = 0f,
-                    children = listOf(
-                        header("storage", "Storage", 12f, trailing = "{storage.total}"),
-                        Spacer(size = 10f),
-                        free(64f, 18f),
-                        Text("$USED% of your storage is in use", size = 13f, color = "@fg2", font = FontStyle.MEDIUM),
-                        Spacer(size = 16f),
-                        capacity(20f),
-                        Spacer(weight = 1f),
-                        Row(
-                            spacing = 10f,
-                            children = listOf(
-                                statCard("storage", "Used", "{storage.used}"),
-                                statCard("layers", "Free", "{storage.free}"),
-                                statCard("phone", "Capacity", "{storage.total}"),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
         ),
     )
 
@@ -495,29 +446,6 @@ object Presets {
                                 Pill(RAM_PILL, size = 11f, wide = true),
                             ),
                         ),
-                    ),
-                ),
-            ),
-            sized(
-                SizeClass.LARGE, padding = 18f,
-                root = Column(
-                    spacing = 0f,
-                    children = listOf(
-                        header("memory", "Memory", 12f),
-                        Spacer(size = 4f),
-                        headline("RAM is", "{ram.state}.", 36f, firstStrong = true),
-                        Spacer(size = 4f),
-                        Text("$RAM% in use", size = 12f, color = "@fg2"),
-                        Spacer(size = 12f),
-                        Graphic(GraphicKind.TICKS, RAM, height = 40f),
-                        Spacer(weight = 1f),
-                        detail("Free", "{ram.free}"),
-                        Spacer(size = 4f),
-                        detail("Total", "{ram.total}"),
-                        Spacer(size = 4f),
-                        detail("Storage used", "{storage.used_pct}%"),
-                        Spacer(size = 12f),
-                        Pill(RAM_PILL, size = 12f, wide = true),
                     ),
                 ),
             ),
@@ -626,48 +554,6 @@ object Presets {
                                         fact("power", "Up {device.uptime}"),
                                     ),
                                 ),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-            sized(
-                SizeClass.LARGE, padding = 18f,
-                root = Column(
-                    spacing = 0f,
-                    children = listOf(
-                        Row(
-                            spacing = 12f,
-                            children = listOf(
-                                Icon("phone", size = 24f, color = "@accent", chip = true),
-                                Column(
-                                    spacing = 1f, weight = 1f, valign = VAlign.CENTER,
-                                    children = listOf(
-                                        Text(NAME, size = 20f, bold = true),
-                                        Text(OS, size = 12f, color = "@fg2"),
-                                    ),
-                                ),
-                            ),
-                        ),
-                        Spacer(weight = 1f),
-                        Column(
-                            spacing = 0f, background = "@card", padding = 14f, radius = 16f,
-                            children = listOf(
-                                spec("phone", "Model", "{device.model_code}"),
-                                Spacer(size = 9f),
-                                spec("cpu", "Processor", "{device.chip}"),
-                                Spacer(size = 9f),
-                                spec("memory", "Memory", "{ram.total}"),
-                                Spacer(size = 9f),
-                                spec("storage", "Storage", "{storage.total}"),
-                                Spacer(size = 9f),
-                                spec("display", "Display", "{device.refresh}"),
-                                Spacer(size = 9f),
-                                spec("shield", "Security update", "{device.patch}"),
-                                Spacer(size = 9f),
-                                spec("{net.icon}", "Network", "{net.operator}"),
-                                Spacer(size = 9f),
-                                spec("power", "Up for", "{device.uptime}"),
                             ),
                         ),
                     ),
@@ -897,30 +783,6 @@ object Presets {
                     ),
                 ),
             ),
-            sized(
-                SizeClass.LARGE, padding = 18f,
-                root = Column(
-                    spacing = 0f, align = HAlign.CENTER,
-                    children = listOf(
-                        Row(
-                            spacing = 6f,
-                            children = listOf(
-                                Text("Moon phase", size = 15f),
-                                Spacer(weight = 1f),
-                                Text("{moon.clock}", size = 15f, color = "@fg2"),
-                            ),
-                        ),
-                        Spacer(size = 10f),
-                        Graphic(GraphicKind.MOON_STAGE, PHASE, "1000", flag = "{moon.phase_prev},{moon.phase_next}", weight = 1f),
-                        Spacer(size = 12f),
-                        Text("{moon.name}", size = 20f, bold = true, align = HAlign.CENTER),
-                        Spacer(size = 3f),
-                        Text("{moon.next} · {moon.next_date}", size = 12f, color = "@fg2", align = HAlign.CENTER),
-                        Spacer(size = 12f),
-                        Graphic(GraphicKind.DAY_RULER, "{date.day}", height = 38f),
-                    ),
-                ),
-            ),
         ),
     )
 
@@ -950,27 +812,6 @@ object Presets {
             Text(PCT, size = size, bold = true, color = "@accent"),
             Text(after, size = afterSize, color = "@fg2", font = FontStyle.MEDIUM),
         ),
-    )
-
-    /** One core in the 4x4 grid: its ceiling, how busy it is, and its own small line. */
-    private fun coreCell(i: Int) = Column(
-        weight = 1f, spacing = 2f,
-        children = listOf(
-            Row(
-                children = listOf(
-                    Text("{cpu.cap$i}", size = 9f, color = "@fg2"),
-                    Spacer(weight = 1f),
-                    Text("{cpu.core$i}%", size = 9f, bold = true),
-                ),
-            ),
-            Graphic(GraphicKind.LINE_CHART, "{cpu.hist$i}", height = 13f),
-        ),
-    )
-
-    /** [count] cores side by side: four across the wide sizes, two down the narrow ones. */
-    private fun coreRow(from: Int, count: Int = 4) = Row(
-        spacing = 7f,
-        children = (from until from + count).map { coreCell(it) },
     )
 
     val cores = WidgetDesign(
@@ -1050,81 +891,6 @@ object Presets {
                         Text(
                             "The line is all {cpu.core_count} cores; behind it is the busiest one.",
                             size = 11f, color = "@fg2",
-                        ),
-                    ),
-                ),
-            ),
-            sized(
-                SizeClass.TALL,
-                root = Column(
-                    spacing = 0f,
-                    children = listOf(
-                        header("cpu", "Processor"),
-                        Spacer(size = 3f),
-                        reading(24f, "of {cpu.core_count} cores", 11f),
-                        Spacer(size = 8f),
-                        load(48f),
-                        Spacer(size = 10f),
-                        coreRow(0, 2),
-                        Spacer(size = 6f, weight = 1f),
-                        coreRow(2, 2),
-                        Spacer(size = 6f, weight = 1f),
-                        coreRow(4, 2),
-                        Spacer(size = 6f, weight = 1f),
-                        coreRow(6, 2),
-                        Spacer(size = 8f, weight = 1f),
-                        Text("$CLOCK · up to {cpu.clock_top}", size = 10f, color = "@fg2"),
-                    ),
-                ),
-            ),
-            sized(
-                SizeClass.PANEL,
-                root = Column(
-                    spacing = 0f,
-                    children = listOf(
-                        header("cpu", "Processor", size = 12f, trailing = "{device.chip}"),
-                        Spacer(size = 6f),
-                        reading(28f, "of {cpu.core_count} cores · $CLOCK", 12f),
-                        Spacer(size = 10f),
-                        load(62f),
-                        Spacer(size = 12f),
-                        coreRow(0),
-                        Spacer(size = 8f),
-                        coreRow(4),
-                        Spacer(weight = 1f),
-                        Text(
-                            "Real busy time per core, from how long each one stayed out of idle.",
-                            size = 11f, color = "@fg2", maxLines = 2,
-                        ),
-                    ),
-                ),
-            ),
-            sized(
-                SizeClass.LARGE,
-                root = Column(
-                    spacing = 0f,
-                    children = listOf(
-                        header("cpu", "Processor", size = 13f, trailing = "{device.chip}"),
-                        Spacer(size = 12f),
-                        reading(34f, "of {cpu.core_count} cores · $CLOCK", 13f),
-                        Spacer(size = 12f),
-                        load(100f),
-                        Spacer(size = 16f),
-                        coreRow(0),
-                        Spacer(size = 10f),
-                        coreRow(4),
-                        Spacer(weight = 1f),
-                        Text(
-                            "Real busy time per core, from how long each one stayed out of idle.",
-                            size = 11f, color = "@fg2", maxLines = 2,
-                        ),
-                        Spacer(size = 9f),
-                        Row(
-                            spacing = 8f,
-                            children = listOf(
-                                Pill("{cpu.clusters} per cluster", size = 11f),
-                                Pill("up to {cpu.clock_top}", size = 11f),
-                            ),
                         ),
                     ),
                 ),

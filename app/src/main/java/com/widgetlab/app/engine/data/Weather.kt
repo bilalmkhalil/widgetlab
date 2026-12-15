@@ -19,7 +19,6 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.doubleOrNull
-import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -32,6 +31,7 @@ import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 import kotlin.math.roundToInt
@@ -41,7 +41,7 @@ import kotlin.math.roundToInt
  * weather, humidity and air quality from Open-Meteo (open-meteo.com, free, no account).
  *
  * The weather is fetched in the background and kept, so drawing a widget never waits on the
- * network: [collect] reads what was last fetched and, when that is over half an hour old,
+ * network: [collect] reads what was last fetched and, when that is over five minutes old,
  * starts a new fetch that redraws the widgets when it lands. The only thing sent is the
  * phone's approximate location, rounded to two decimals (about a kilometre).
  *
@@ -105,6 +105,12 @@ object WeatherProvider : DataProvider {
         val humidity: Int,
         val aqi: Int? = null,
         val days: List<Day>,
+        /**
+         * The forecast place's offset from UTC. Sunrise and sunset come back in that place's
+         * own time (timezone=auto), so the clock is read in it too; the phone's zone can lag
+         * behind after a flight. Null in a reading saved before this was kept.
+         */
+        val offsetSec: Int? = null,
     )
 
     fun hasPermission(ctx: Context): Boolean =
@@ -114,7 +120,9 @@ object WeatherProvider : DataProvider {
     override fun collect(context: Context, out: MutableMap<String, String>) {
         val now = System.currentTimeMillis()
         val snap = load(context)
-        val clock = LocalDateTime.now()
+        // The same zone the sun times are in; see [Snapshot.offsetSec].
+        val clock = snap?.offsetSec?.let { LocalDateTime.now(java.time.ZoneOffset.ofTotalSeconds(it)) }
+            ?: LocalDateTime.now()
         val today = clock.toLocalDate()
 
         fun sun(date: LocalDate): Pair<LocalDateTime, LocalDateTime> {
@@ -168,7 +176,7 @@ object WeatherProvider : DataProvider {
             else -> "loading"
         }
         if (fresh) {
-            val s = snap!!
+            val s = snap
             val d = s.days.firstOrNull { it.date == today.toString() }
             fun deg(v: Double?) = v?.let { "${it.roundToInt()}°" } ?: "--"
             out["weather.temp"] = s.temp.roundToInt().toString()
@@ -235,21 +243,23 @@ object WeatherProvider : DataProvider {
         val known = lm.getProviders(true)
             .mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
             .maxByOrNull { it.time }
-        var fix: Location? = known?.takeIf { System.currentTimeMillis() - it.time < 3 * 3_600_000L }
-        if (fix == null) {
+        // Written from the executor's thread and read here; the latch only orders the two when it
+        // counts down, not when the wait times out, so the hand-over goes through an atomic.
+        val fix = AtomicReference<Location?>(known?.takeIf { System.currentTimeMillis() - it.time < 3 * 3_600_000L })
+        if (fix.get() == null) {
             val provider = listOf(LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER)
                 .firstOrNull { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
             if (provider != null) {
                 val latch = CountDownLatch(1)
                 val exec = Executors.newSingleThreadExecutor()
                 runCatching {
-                    lm.getCurrentLocation(provider, null, exec) { fix = it; latch.countDown() }
+                    lm.getCurrentLocation(provider, null, exec) { fix.set(it); latch.countDown() }
                     latch.await(20, TimeUnit.SECONDS)
                 }
                 exec.shutdown()
             }
         }
-        val got = fix ?: known
+        val got = fix.get() ?: known
         if (got != null) {
             val lat = (got.latitude * 100).roundToInt() / 100.0
             val lon = (got.longitude * 100).roundToInt() / 100.0
@@ -321,13 +331,14 @@ object WeatherProvider : DataProvider {
             humidity = cur.num("relative_humidity_2m")?.roundToInt() ?: 0,
             aqi = aqi,
             days = days,
+            offsetSec = f.num("utc_offset_seconds")?.roundToInt(),
         )
     }
 
     private fun JsonObject.obj(k: String): JsonObject? = (this[k] as? JsonObject)
     private fun JsonObject.arr(k: String): JsonArray? = (this[k] as? JsonArray)
     private fun JsonObject.num(k: String): Double? =
-        (this[k] as? JsonElement)?.let { runCatching { it.jsonPrimitive.doubleOrNull }.getOrNull() }
+        this[k]?.let { runCatching { it.jsonPrimitive.doubleOrNull }.getOrNull() }
 
     /** WMO weather codes, in one short word so it fits beside the temperature on a 2x2. */
     private fun describe(code: Int, day: Boolean): String = when (code) {

@@ -136,7 +136,7 @@ object WidgetRenderer {
             resolvePalette(context, if (night) design.palette else design.lightPalette, night)
         }
         val pad = (layout.padding ?: design.padding) * cd
-        val engine = LayoutEngine(cd, values, palette, context, pass, w.toFloat(), h.toFloat(), onBlur = blur, cornerPx = radius, litEdge = glass?.edge != null)
+        val engine = LayoutEngine(cd, values, palette, context, pass, w.toFloat(), h.toFloat(), onBlur = blur, cornerPx = radius)
         engine.draw(layout.root, canvas, pad, pad, w - 2 * pad, h - 2 * pad)
 
         // 2b. The lit line on the outline, over the content: it is about 2 dp wide and content
@@ -358,8 +358,6 @@ internal class LayoutEngine(
     private val onBlur: Boolean = false,
     /** The tile's corner in px, so a drawing with its own background can keep inside it. */
     private val cornerPx: Float = 0f,
-    /** Whether we draw a lit line on the outline ourselves; only then does a sky keep clear of it. */
-    private val litEdge: Boolean = false,
 ) {
     /**
      * The tile's own corner radius in px: the system widget background radius, which on this
@@ -1113,19 +1111,6 @@ internal class LayoutEngine(
     }
 
     /**
-     * Each reading owns an equal wedge and says its value by how far out it reaches; the rest of
-     * its quarter stays as a faint track, so what is left is as readable as what is used. Angle
-     * means nothing but which reading it is. Radii are fractions of the dial, so one set of
-     * numbers holds from a 2x2 up to a 4x4.
-     */
-    /**
-     * The run off the charger as a ribbon of upright bars, with the heading and the badge that
-     * belong to it; see [GraphicKind.DRAIN_RIBBON] for what a bar means.
-     *
-     * The proportions are fractions of the tile's own height rather than dp, so the same
-     * drawing holds its shape at any size the launcher hands over.
-     */
-    /**
      * Join neighbouring stretches until there are at most [maxBars] of them, shortest pair
      * first, so what gets lost is always the least of what there is to lose. Only stretches on
      * the same side of the charger are ever joined: averaging a climb with a fall would make a
@@ -1158,6 +1143,13 @@ internal class LayoutEngine(
         return out
     }
 
+    /**
+     * The last day as a ribbon of upright bars, with the heading and the badge that
+     * belong to it; see [GraphicKind.DRAIN_RIBBON] for what a bar means.
+     *
+     * The proportions are fractions of the tile's own height rather than dp, so the same
+     * drawing holds its shape at any size the launcher hands over.
+     */
     private fun drawDrainRibbon(
         g: Element.Graphic, c: Canvas, x: Float, y: Float, w: Float, h: Float,
     ) {
@@ -1345,14 +1337,14 @@ internal class LayoutEngine(
             val alpha = ((RIBBON_FLOOR + (1f - RIBBON_FLOOR) * (spans[i].second / peak)) * 255f)
                 .toInt().coerceIn(0, 255)
             if (spans[i].third) {
-                val inset = edge.strokeWidth / 2f
+                val half = edge.strokeWidth / 2f
                 bp.shader = LinearGradient(0f, ribbonTop, 0f, ribbonTop + ribbonH, top, bot, Shader.TileMode.CLAMP)
                 bp.alpha = (alpha * 0.22f).toInt().coerceIn(0, 255)
                 c.drawRoundRect(bx, ribbonTop, bx + bw, ribbonTop + ribbonH, r, r, bp)
                 edge.alpha = alpha
                 c.drawRoundRect(
-                    bx + inset, ribbonTop + inset, bx + bw - inset, ribbonTop + ribbonH - inset,
-                    max(r - inset, 0f), max(r - inset, 0f), edge,
+                    bx + half, ribbonTop + half, bx + bw - half, ribbonTop + ribbonH - half,
+                    max(r - half, 0f), max(r - half, 0f), edge,
                 )
             } else {
                 bp.shader = LinearGradient(0f, ribbonTop, 0f, ribbonTop + ribbonH, top, bot, Shader.TileMode.CLAMP)
@@ -1478,12 +1470,12 @@ internal class LayoutEngine(
         // An in-app Live Blur preview sits on the white card, where clear glass and white
         // text would vanish, so there the sky is drawn in full, as on the opaque looks.
         val tint = if (onBlur && palette.dark) SKY_BLUR_ALPHA else 255
-        // Everything this drawing paints stays inside the tile's outline, edge to edge. Only
-        // where we draw a lit line ourselves does it keep a hair in, so that line stays clean.
+        // Everything this drawing paints runs to the tile's outline, edge to edge, whatever the
+        // material. A material's lit line is drawn after the content (see render), so the band
+        // running under it does not hide it.
         c.save()
-        val inset = if (onBlur && tint < 255 && litEdge) d * 1.5f else 0f
         c.clipPath(Path().apply {
-            OplusSmooth.addSmoothRoundRect(this, RectF(inset, inset, bgW - inset, bgH - inset), max(0f, cornerPx - inset))
+            OplusSmooth.addSmoothRoundRect(this, RectF(0f, 0f, bgW, bgH), cornerPx)
         })
         c.drawRect(0f, 0f, bgW, bgH, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
@@ -1718,12 +1710,16 @@ internal class LayoutEngine(
                 var ls = ih * MINI_LABEL
                 // Shrunk only as far as needed to leave four gaps of at least two thirds of a padding.
                 val need = list.sumOf { max(paint(ns, 500).measureText(it.first), paint(ls, 400).measureText(it.second)).toDouble() }.toFloat()
+                // Floored like the other squeezes here: on a tile so narrow that even this much
+                // will not fit, the figures are left out rather than drawn at no size at all.
                 val k = min(1f, (room - 4f * edgeE * 0.66f) / need)
-                ns *= k; ls *= k
-                figures(
-                    list, heroEnd, w - edgeE, heroBase, ns, ls,
-                    lead = true, fixedGap = 0f, centreY = headTop + heroCap / 2f, even = true,
-                )
+                if (k >= MINI_MIN_SCALE) {
+                    ns *= k; ls *= k
+                    figures(
+                        list, heroEnd, w - edgeE, heroBase, ns, ls,
+                        lead = true, fixedGap = 0f, centreY = headTop + heroCap / 2f, even = true,
+                    )
+                }
             }
             c.restore()
             c.restore()
@@ -1873,6 +1869,12 @@ internal class LayoutEngine(
         }
     }
 
+    /**
+     * Each reading owns an equal wedge and says its value by how far out it reaches; the rest of
+     * its quarter stays as a faint track, so what is left is as readable as what is used. Angle
+     * means nothing but which reading it is. Radii are fractions of the dial, so one set of
+     * numbers holds from the small dial of a 2x1 up to a 2x2.
+     */
     private fun drawDial(
         g: Element.Graphic, c: Canvas, x: Float, y: Float, w: Float, h: Float, total: Float,
     ) {
@@ -2008,6 +2010,8 @@ internal class LayoutEngine(
         private const val DEG = 0.017453292f
         /** A full disk or a warm phone is worth noticing, so: amber, not red. */
         private const val WARN_AMBER = 0xFFD98C2B.toInt()
+        /** Below this the 2x1 sky dial's figures would be too small to read, so they are left out. */
+        private const val MINI_MIN_SCALE = 0.6f
         /** Text on a light accent disc. */
         private const val ON_LIGHT = 0xFF141413.toInt()
         private val RING_STOPS = listOf(0.25f, 0.5f, 0.75f)

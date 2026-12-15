@@ -2,6 +2,21 @@
 
 Every release of WidgetLab, newest first. How the version number is chosen: [docs/VERSIONING.md](docs/VERSIONING.md).
 
+## 0.3.2 (2026-12-15)
+
+- Fixed: with a material that draws a lit edge (Folder), the Today widget's sky band stopped short of the left and right edges; it now runs edge to edge under the lit line
+
+## 0.3.1 (2026-12-15)
+
+- Design pages no longer show 4x3, 4x4 and tall sizes, which the Home screen never let you place; their layouts are gone too
+
+## 0.3.0 (2026-12-15)
+
+- Fixed: the battery's time left read too short after using the phone while charging; the drain rate now counts only time off the charger
+- Fixed: the Today widget's sun and sky followed the phone's time zone instead of the place's, so they were off after travelling
+- Fixed: on a very narrow 2x1 the Today widget could draw its figures at no size; they are now left out instead
+- Fixed: a rare race when the phone's location arrived late
+
 ## 0.2.0 (2026-12-15)
 
 - Today widget: the day as a dial, with live weather, humidity and air quality

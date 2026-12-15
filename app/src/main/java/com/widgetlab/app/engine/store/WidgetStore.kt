@@ -68,7 +68,7 @@ object WidgetStore {
         p.edit().remove("pending").remove("pending_at").apply()
         val claimed = System.currentTimeMillis() - asked
         val fresh = pending != null && claimed >= 0L && claimed <= PENDING_WINDOW_MS
-        return WidgetInstance(designId = if (fresh) pending!! else Presets.DEFAULT_ID)
+        return WidgetInstance(designId = if (fresh) pending else Presets.DEFAULT_ID)
             .also { put(ctx, id, it) }
     }
 }

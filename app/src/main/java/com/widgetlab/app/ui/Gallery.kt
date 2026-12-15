@@ -233,14 +233,6 @@ internal fun DesignDetailPage(
         when (design.id) {
             // Too small for the moon.
             "moon_phase" -> sizes.filter { it.rows > 1 || it.columns > 2 }
-            // The battery ribbon is built for two rows, which is also as tall as the launcher
-            // will let a widget be resized. Offering a 4x3 here would be offering a size you
-            // could pick and never place.
-            "battery_zones" -> sizes.filter { it.rows <= 2 }
-            // The sky dial is drawn for one and two rows; taller, the band would float in space.
-            "day_arc" -> sizes.filter { it.rows <= 2 }
-            // Drawn up to 4x2 and no further.
-            "system_stats" -> sizes.filter { it.rows <= 2 }
             else -> sizes
         }
     }

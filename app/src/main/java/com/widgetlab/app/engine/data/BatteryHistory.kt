@@ -47,6 +47,14 @@ object BatteryHistory {
         val spans: List<Span>,
         /** Minutes of the window the screen was on: where a day's battery usually went. */
         val screenOnMin: Int,
+        /**
+         * What was spent off the charger and over how many minutes, both counted over the same
+         * unplugged stretches, so the one divides by the other into a drain rate. [usedPct]
+         * also counts drops while plugged in (heavy use can outrun a charger), which would
+         * inflate a rate taken over the unplugged minutes alone.
+         */
+        val drainPct: Int,
+        val drainMin: Int,
     )
 
     private const val PREFS = "battery_history"
@@ -127,11 +135,19 @@ object BatteryHistory {
         // a day of topping up report as a day of heavy use.
         var used = 0
         var screenOn = 0
+        var drainPct = 0
+        var drainMin = 0
         for (i in 0 until window.size - 1) {
-            used += (window[i].level - window[i + 1].level).coerceAtLeast(0)
-            if (window[i].screen) screenOn += (window[i + 1].t - window[i].t).toInt()
+            val drop = (window[i].level - window[i + 1].level).coerceAtLeast(0)
+            val min = (window[i + 1].t - window[i].t).toInt()
+            used += drop
+            if (window[i].screen) screenOn += min
+            if (!window[i].charging) {
+                drainPct += drop
+                drainMin += min
+            }
         }
-        return Timeline(window.first().t * 60_000L, used, spans, screenOn)
+        return Timeline(window.first().t * 60_000L, used, spans, screenOn, drainPct, drainMin)
     }
 
     /** A mutable stretch, while the segments are still being gathered and merged. */

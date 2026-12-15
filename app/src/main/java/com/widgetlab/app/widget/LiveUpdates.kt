@@ -198,9 +198,12 @@ class LiveUpdateService : Service() {
         private const val NOTIFICATION_ID = 1
 
         /**
-         * How often the CPU is read while a widget is showing it. Short enough that the line
-         * moves while you watch, long enough that the reading is worth taking: the idle counters
-         * are microseconds, so a shorter gap mostly measures the sampling itself.
+         * How often a live widget (Cores, System) is redrawn while it is on the Home screen, so
+         * its figures move while you watch. A second is still a long window for the CPU reading:
+         * the idle counters are microseconds, so it spans a million of them, and CpuProvider
+         * refuses any gap under 250 ms, where the sampling itself would start to show. The
+         * chart takes only every fifth or so of these readings (HISTORY_STEP_MS) so it keeps
+         * covering five minutes.
          */
         private const val FAST_TICK_MS = 1_000L
 
