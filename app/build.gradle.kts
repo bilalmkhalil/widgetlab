@@ -30,6 +30,15 @@ android {
         // Kept in version.properties so tools/bump_version.py can change it; see docs/VERSIONING.md.
         versionCode = appVersion.getProperty("versionCode").toInt()
         versionName = appVersion.getProperty("versionName")
+        // The page of WidgetLab's latest release, which says its number and has no hourly limit.
+        // Empty when -PupdateFeed points a test build somewhere else.
+        // -PupdatePage=… names another page, to try the notification with a number not used before.
+        val page = providers.gradleProperty("updatePage").orNull
+            ?: if (providers.gradleProperty("updateFeed").isPresent) ""
+            else "https://github.com/bilalmkhalil/widgetlab/releases/latest"
+        buildConfigField("String", "RELEASE_PAGE", "\"$page\"")
+        // Minutes between checks. -PupdateEvery=1 makes a build for trying the notification out.
+        buildConfigField("int", "CHECK_MINUTES", providers.gradleProperty("updateEvery").getOrElse("60"))
     }
 
     // Two apps from one codebase, and one file to install: WidgetLab carries the helper's APK in
@@ -46,6 +55,13 @@ android {
             applicationId = "com.widgetlab.app"
             targetSdk = 36
             buildConfigField("int", "HELPER_VERSION", appVersion.getProperty("helperVersionCode"))
+            // Where the app looks for a newer version of itself (update/AppUpdate). -PupdateFeed=…
+            // points a test build somewhere else.
+            val feed = providers.gradleProperty("updateFeed").orNull
+            buildConfigField(
+                "String", "RELEASE_FEED",
+                "\"${feed ?: "https://api.github.com/repos/bilalmkhalil/widgetlab/releases/latest"}\"",
+            )
         }
         create("helper") {
             dimension = "part"
@@ -149,9 +165,10 @@ dependencies {
     // The compiler plugin wants it on every variant; the helper draws no Compose.
     implementation(libs.androidx.compose.runtime)
 
-    "helperImplementation"(libs.androidx.work.runtime.ktx)
+    // The helper refreshes the widgets with it, WidgetLab looks for its own updates.
+    implementation(libs.androidx.work.runtime.ktx)
 
-    // WorkManager alone would settle for much older ones than WidgetLab's; both apps use the same.
+    // WorkManager alone would settle for much older ones in the helper than WidgetLab has.
     constraints {
         "helperImplementation"("androidx.collection:collection:1.6.0")
         "helperImplementation"("androidx.lifecycle:lifecycle-runtime:2.10.0")

@@ -1,11 +1,12 @@
 # Versioning
 
-WidgetLab's version is `MAJOR.MINOR.PATCH`, for example `0.2.0`. It lives in
-[`version.properties`](../version.properties) at the root of the repository, and
-`app/build.gradle.kts` reads it from there. Change it with the script, never by hand:
+WidgetLab's version is `MAJOR.MINOR.FEATURE`, for example `0.7.4`, with a fourth number once that
+version has had fixes: `0.7.4.1`. It lives in [`version.properties`](../version.properties) at the
+root of the repository, and `app/build.gradle.kts` reads it from there. Change it with the script,
+never by hand:
 
 ```bash
-python3 tools/bump_version.py minor "Live Blur settings preview with a real wallpaper"
+python3 tools/bump_version.py feature "WidgetLab looks for its own updates"
 ```
 
 The script raises the right number, resets the ones after it, adds one to `versionCode`, and writes
@@ -13,31 +14,18 @@ the release into [`CHANGELOG.md`](../CHANGELOG.md). Run it with `--dry-run` to s
 
 ## Which number goes up
 
-Pick the biggest kind of change in the release. Only one number goes up per release.
+| Kind of change | Examples | Bump | Adds | `0.7.4.2` becomes |
+|---|---|---|---|---|
+| **Feature** | A new widget, size, look or setting, a redesign, different update timing | `feature` | 0.0.1 | `0.7.5` |
+| **Fix or bug** | A crash, wrong figures, text cut off, a gap or colour that is off, a typo | `fix` | 0.0.0.1 | `0.7.4.3` |
 
-| Kind of change | Examples | Bump | `0.1.3` becomes |
-|---|---|---|---|
-| **Small fix** | Text cut off, a gap or radius a few dp off, a colour, a typo, a preview not matching the Home screen | `patch` | `0.1.4` |
-| **Major fix** | A widget that stopped updating, wrong figures, a crash, blur bleeding past the edges, a fix that changes what you see on every widget | `minor` | `0.2.0` |
-| **Feature or change** | A new widget, size, look or material, a redesign of a widget or screen, new settings, different update timing | `minor` | `0.2.0` |
-| **Breaking change** | A widget or size taken away, saved settings that no longer carry over, a new permission the app can't work without, a change of package name | `major` | `1.0.0` |
+Only one number goes up per release. A release with both a feature and fixes is a feature.
 
-How to decide:
+`minor` (to `0.8.0`) and `major` (to `1.0.0`) never follow from the kind of change. They are the
+owner's call, for a release meant as a milestone; `1.0.0` is the promise that the app is stable,
+and the script asks before going there.
 
-- **Patch** means nothing new and nothing gone. Someone who never noticed the bug would not notice the
-  release.
-- **Minor** means someone would notice: something new, something redrawn, or something that was
-  broken now works. A fix this big is announced like a feature, so it goes up like one.
-- **Major** means something someone relied on is gone or works differently, and they have to do
-  something about it, such as placing a widget again, choosing a setting again or granting a
-  permission.
-
-### While the version starts with 0
-
-The app is still taking shape, so a breaking change bumps `minor`, not `major`. `0.x` already says
-"things can still change". The first `major` bump, to `1.0.0`, is a deliberate choice that the app
-is finished enough to promise stability. Make it with `python3 tools/bump_version.py major`. The
-script will ask you to confirm that step.
+This holds from 0.7.4 on. Before it, features raised the second number and fixes the third.
 
 ## versionCode
 
@@ -54,11 +42,50 @@ is newer, so it goes up only when something in the helper changes: the drawing, 
 permissions or the taps. That is most of `app/src/main` and all of `app/src/helper`. Add `--helper`
 to the bump then; without it the helper keeps its version and nothing is asked.
 
+## Putting out a release
+
+WidgetLab finds its own updates in this repository's GitHub releases, so a release reaches everyone
+who has 0.7.4 or later. The app looks at the latest one, every hour and when it is opened,
+and offers it when all of this is true:
+
+1. **The tag is the version**: `v0.7.5` for `versionName=0.7.5`. Bump with the script first; the app
+   compares this number with its own.
+2. **It is a full release**, not a draft and not marked as a pre-release. Mark one as a pre-release
+   to put it up without offering it to anyone.
+3. **One `.apk` is attached**, built from that version. Until it is there, nothing is offered, so
+   attach it before publishing. Its `versionCode` must be higher than the last one's.
+4. **It is signed with the same key as the one before.** Android refuses an update signed with
+   another key, and the app says so instead of installing it. Keep a copy of the keystore: without
+   it no one's app can be updated again. A plain debug or
+   Gradle release build does not carry the proof below, so use the script.
+
+Build the file to attach with `python3 tools/make_release.py`; it ends up in `build/release/`. The
+script signs WidgetLab and the helper inside it with the release key, together with the proof that
+this key takes over from the debug key. That is what lets a phone with a debug build take the
+release as an ordinary update.
+
+While WidgetLab is closed it is the helper that looks for updates (`widget/ReleaseWatch`), as
+ColorOS freezes WidgetLab; WidgetLab sends the notification.
+
+Add `--check-every 1` for a build that looks every minute, to try the notification out. The release
+after it must be bumped with `--helper`: the helper keeps the timing it was built with until a newer
+helper replaces it.
+
+The first part of the release's text is shown in the pop-up (12 lines at most), so start with what
+is new.
+
+The About film (`about_hero*`) is not ours to share. It is kept out of git and only goes into debug
+builds (`app/src/studioDebug`); the script stops if it finds it in a release.
+
 ## The changelog
 
 Each release in `CHANGELOG.md` gets a heading with its version and date. Each line of the message
 you pass becomes one line under that heading. Write them for the person using the app: what they
 will see, not which file changed.
+
+The README's changelog section holds the latest release and the four before it. The script fills it
+in from `CHANGELOG.md` on every bump, and `tools/make_release.py` does it again before it builds, so
+edit `CHANGELOG.md` only.
 
 ## When a widget is added or redrawn
 

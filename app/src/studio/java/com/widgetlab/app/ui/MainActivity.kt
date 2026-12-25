@@ -103,6 +103,8 @@ import com.widgetlab.app.engine.store.DesignRepository
 import com.widgetlab.app.helper.HelperInstaller
 import com.widgetlab.app.helper.WidgetHelper
 import com.widgetlab.app.bridge.Bridge
+import com.widgetlab.app.update.AppUpdate
+import com.widgetlab.app.update.UpdateCheckWorker
 import com.itos.coui.icons.CouiIcons
 import kotlinx.coroutines.launch
 import com.itos.coui.button.Button as CouiButton
@@ -115,6 +117,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) fromNotification(intent)
         setContent {
             WidgetLabTheme {
                 // Counts up when the helper hands over the choices saved in it: every screen
@@ -122,8 +125,18 @@ class MainActivity : ComponentActivity() {
                 var taken by rememberSaveable { mutableIntStateOf(0) }
                 key(taken) { HomeScreen(resumeTick.intValue) }
                 HelperGate(resumeTick.intValue) { taken++ }
+                UpdateGate(resumeTick.intValue)
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        fromNotification(intent)
+    }
+
+    private fun fromNotification(intent: Intent?) {
+        if (intent?.getBooleanExtra(UpdateCheckWorker.EXTRA_UPDATE, false) == true) AppUpdate.openFromNotification(this)
     }
 
     override fun onResume() {
@@ -548,7 +561,13 @@ private fun SettingsPage(
                 trailing = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Spacer(Modifier.width(TRAILING_GAP))
-                        CouiText(text = version, kind = CouiTextKind.ItemValue, color = colors.summary)
+                        // A newer one waiting is said here too, where the way to it starts.
+                        val newer = AppUpdate.release
+                        CouiText(
+                            text = if (newer == null) version else "${newer.version} available",
+                            kind = CouiTextKind.ItemValue,
+                            color = if (newer == null) colors.summary else brandBlue(),
+                        )
                         Spacer(Modifier.width(4.dp))
                         Icon(
                             imageVector = CouiIcons.Filled.Next,

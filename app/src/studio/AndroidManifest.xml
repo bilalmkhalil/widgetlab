@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- To hand the widget helper to Android's installer, which asks before installing it. -->
+    <!-- To hand the widget helper and app updates to Android's installer, which asks before
+         installing either. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- To ask GitHub for a newer release and download it, and to say so when there is one. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <queries>
         <package android:name="com.heytap.quicksearchbox" />
@@ -29,5 +33,15 @@
         <receiver
             android:name=".helper.InstallReceiver"
             android:exported="false" />
+
+        <receiver
+            android:name=".update.UpdateReceiver"
+            android:exported="false" />
+
+        <!-- For the helper to say that a newer WidgetLab is out. It turns away everyone else. -->
+        <provider
+            android:name=".update.NewsProvider"
+            android:authorities="com.widgetlab.app.news"
+            android:exported="true" />
     </application>
 </manifest>

@@ -28,6 +28,11 @@ object Bridge {
     /** A permission was just answered: read what it opens now rather than when next due. */
     const val GRANTED = "granted"
 
+    /** The other way round, to WidgetLab: a newer release is out, its number as the argument. The
+     *  answer, under the same key, is whether the person has been told. */
+    const val NEWS = "news"
+    const val NEWS_AUTHORITY = "com.widgetlab.app.news"
+
     const val FORCE = "force"
     const val USAGE = "usage"
     const val SILENCE = "silence"

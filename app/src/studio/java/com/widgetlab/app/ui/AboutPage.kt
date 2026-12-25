@@ -96,6 +96,8 @@ internal fun AboutPage(
         Group(title = "App", colors = colors) {
             Item(title = { TitleText("Version", colors) }, trailing = { Value("$version ($build)", colors) })
             Divider()
+            UpdateRow(colors)
+            Divider()
             Item(title = { TitleText("Built on", colors) }, trailing = { Value("COUI-Kit · ColorOS 17", colors) })
             Divider()
             LinkRow("Source code", "github.com/bilalmkhalil/widgetlab", colors) { open(SOURCE) }
@@ -114,7 +116,8 @@ internal fun AboutPage(
         Group(
             title = "Credits",
             footer = "Widgets are drawn on your phone from its own data. Only Today and Rain and hours " +
-                "reach out: they send your approximate location to Open-Meteo for the weather.",
+                "reach out: they send your approximate location to Open-Meteo for the weather. WidgetLab " +
+                "itself asks GitHub every hour whether there is a newer version, and sends nothing about you.",
             colors = colors,
         ) {
             LinkRow("Weather", "Open-Meteo", colors) { open("https://open-meteo.com") }
@@ -343,9 +346,16 @@ private fun Value(text: String, colors: CouiPageColors) = Row(verticalAlignment 
 
 /** A row that opens a link: its label, where it goes, and COUI's own arrow. */
 @Composable
-internal fun LinkRow(title: String, value: String, colors: CouiPageColors, onClick: () -> Unit) = Item(
+internal fun LinkRow(
+    title: String,
+    value: String,
+    colors: CouiPageColors,
+    summary: String? = null,
+    onClick: () -> Unit,
+) = Item(
     onClick = onClick,
     title = { TitleText(title, colors) },
+    summary = summary?.let { { SummaryText(it, colors) } },
     trailing = {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.width(TRAILING_GAP))

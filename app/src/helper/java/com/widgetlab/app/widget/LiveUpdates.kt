@@ -60,6 +60,7 @@ class LiveUpdateService : Service() {
             // Every one of these is a moment worth a battery reading, the minute tick most of
             // all. The call is cheap and usually writes nothing; it decides that for itself.
             BatteryHistory.record(context)
+            ReleaseWatch.tick(context, scope)
             when (intent.action) {
                 // Unlocked, screen on, clock changed: bring everything up to date.
                 Intent.ACTION_USER_PRESENT, Intent.ACTION_SCREEN_ON, Intent.ACTION_TIME_CHANGED,

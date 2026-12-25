@@ -2,6 +2,14 @@
 
 Every release of WidgetLab, newest first. How the version number is chosen: [docs/VERSIONING.md](docs/VERSIONING.md).
 
+## 0.7.4 (2026-12-25)
+
+- WidgetLab keeps itself up to date: it looks for a new release while it is closed and when you open it, and tells you with a notification and a pop-up
+- The pop-up shows what's new, downloads the update and hands it to Android to install, so there is no need to go to GitHub
+- The widget helper does the looking while WidgetLab is closed, so it asks to be updated once
+- About WidgetLab has Check for updates
+- This first version looks every minute, to try it out; the next one goes over to every hour
+
 ## 0.7.3 (2026-12-25)
 
 - The Add to Home screen button on a widget's page is now ColorOS's own: hold it and move your finger, and it follows and springs back

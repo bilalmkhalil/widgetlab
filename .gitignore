@@ -19,6 +19,6 @@ keystore.properties
 # The About hero video and its first and last frames, from the COUI-Kit demo (a ColorOS asset,
 # not under COUI-Kit's MPL licence). Kept locally at the owner's request, not published; the
 # About page falls back to its painted background without them.
-app/src/studio/res/raw/about_hero.mp4
-app/src/studio/res/drawable-nodpi/about_hero_first_frame.webp
-app/src/studio/res/drawable-nodpi/about_hero_last_frame.webp
+app/src/studioDebug/res/raw/about_hero.mp4
+app/src/studioDebug/res/drawable-nodpi/about_hero_first_frame.webp
+app/src/studioDebug/res/drawable-nodpi/about_hero_last_frame.webp

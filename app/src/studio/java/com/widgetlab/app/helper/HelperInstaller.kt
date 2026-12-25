@@ -63,7 +63,8 @@ object HelperInstaller {
     private fun hand(ctx: Context) {
         val installer = ctx.packageManager.packageInstaller
         // One left over from a question that was never answered would only pile up.
-        installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
+        installer.mySessions.filter { it.appPackageName == Bridge.HELPER }
+            .forEach { runCatching { installer.abandonSession(it.sessionId) } }
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         params.setAppPackageName(Bridge.HELPER)
         val id = installer.createSession(params)
