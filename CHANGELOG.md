@@ -2,6 +2,10 @@
 
 Every release of WidgetLab, newest first. How the version number is chosen: [docs/VERSIONING.md](docs/VERSIONING.md).
 
+## 0.7.2 (2026-12-25)
+
+- The screens use the newest ColorOS components (COUI-Kit 17.0.3-alpha2): dragging a button no longer scrolls the page behind it, and floating bars keep the theme's colour in dark mode
+
 ## 0.7.1 (2026-12-25)
 
 - The Add to Home screen pop-up shows the widget you picked, at the size you picked, and adds it at that size
