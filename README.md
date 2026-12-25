@@ -100,8 +100,10 @@ move like ColorOS 17.
 |:--:|:--:|:--:|
 | <img src="docs/screenshots/app-list.webp" width="250"> | <img src="docs/screenshots/app-canvas.webp" width="250"> | <img src="docs/screenshots/app-slider.webp" width="250"> |
 | **List** | **Canvas**: drag any way, pinch to zoom | **Slider**: one widget at a time |
-| <img src="docs/screenshots/app-widget-page.webp" width="250"> | <img src="docs/screenshots/app-settings.webp" width="250"> | |
-| A widget's page | Settings, with the glass types | |
+| <img src="docs/screenshots/app-widget-page.webp" width="250"> | <img src="docs/screenshots/app-settings.webp" width="250"> | <img src="docs/screenshots/app-permissions.webp" width="250"> |
+| A widget's page | Settings, with the glass types | Permissions, on the first run |
+| <img src="docs/screenshots/app-whats-new.webp" width="250"> | | |
+| What's new, once after an update | | |
 
 <sub>Taken in a simulator, which has no location or battery history to show.</sub>
 
@@ -110,7 +112,10 @@ move like ColorOS 17.
 - **A page for each widget.** Swipe through its sizes, preview it in each look, set its options, and
   add it to the Home screen at the size you picked. If a widget needs access to something, its page
   asks for it and says why.
-- **Settings** has the look of all widgets, the glass, the helper, and About WidgetLab.
+- **Permissions on the first run.** One page lists what the widgets need access to and why, and
+  Android asks about each in turn. It stays in Settings for later.
+- **What's new.** The first opening after an update shows its changes, once. Swipe it down to close it.
+- **Settings** has the look of all widgets, the glass, the helper, the permissions, and About WidgetLab.
 - **Updates itself.** See [Updates](#updates).
 
 ## Widgets
@@ -190,7 +195,10 @@ Read the package-name warning above first — it is the one thing that can go wr
    Store one, so Android will want you to allow installation from wherever you downloaded it.
 2. Open WidgetLab. It asks to install its helper; Android will want the same permission once for
    WidgetLab itself.
-3. Pick a widget and tap **Add to Home screen**.
+3. WidgetLab then shows what the widgets need access to and why, and Android asks about each. You can
+   say no to any of them; only the widget it is for goes without. The page stays in Settings, under
+   Permissions.
+4. Pick a widget and tap **Add to Home screen**.
 
 Uninstalling it means removing both apps, under Settings → Apps.
 
@@ -199,13 +207,17 @@ Uninstalling it means removing both apps, under Settings → Apps.
 From 0.7.4 on, WidgetLab updates itself from the releases here:
 
 - **While it is closed**, the helper looks every hour, as long as you have a widget on the Home
-  screen. When there is a new release, WidgetLab sends a notification; tap it to open the update.
+  screen. When there is a new release and its file is ready, WidgetLab sends a notification; tap it to
+  open the update.
 - **When you open it**, it looks again, and shows a pop-up only if there is something new.
 - **Any time**, under Settings → About WidgetLab → Check for updates.
 
 The pop-up shows what is new, downloads the file, checks it, and hands it to Android to install. If
 the helper has changed too, WidgetLab asks to update it next. A copy older than 0.7.4 has to be
 updated by hand once.
+
+The first time WidgetLab opens after an update, it shows what has changed. Swipe it down and it stays
+away until the next update.
 
 ## Build
 
@@ -231,7 +243,7 @@ which is what the Toggles widget does. Raising it breaks both buttons.
 
 WidgetLab itself asks to install the helper and its own updates, and to send a notification when an
 update is out. The helper's permissions: network and Wi-Fi state, foreground service (for live updates) and
-boot-completed. These are asked for only on the page of the widget that needs them: approximate
+boot-completed. These are asked for on the first run, and on the page of the widget that needs them: approximate
 location (Today, Rain and hours), calendar (Next up), physical activity (Steps), usage access (Data
 usage), and Bluetooth and Do Not Disturb access (Toggles). The approximate location goes to
 Open-Meteo for the weather. WidgetLab and the helper ask GitHub whether there is a newer release. Nothing else
@@ -241,16 +253,24 @@ leaves the phone.
 
 <!-- changelog:start (filled in from CHANGELOG.md by tools/bump_version.py; edit it there) -->
 
-### Latest: 0.7.4 (2026-12-25)
+### Latest: 0.7.5 (2026-12-25)
+
+- What's new: the first time WidgetLab opens after an update, it shows what has changed, once. Swipe it down to put it away
+- On a new install WidgetLab asks for the permissions the widgets need, one after the other, and says what each is for. You can say no to any of them
+- Settings has a Permissions page that shows what is allowed
+- New versions are looked for every hour, no longer every minute
+- Fixed: a new version could be announced before its file was on GitHub, and tapping the notification then said there was nothing new
+
+<details>
+<summary>Earlier releases</summary>
+
+### 0.7.4 (2026-12-25)
 
 - WidgetLab keeps itself up to date: it looks for a new release while it is closed and when you open it, and tells you with a notification and a pop-up
 - The pop-up shows what's new, downloads the update and hands it to Android to install, so there is no need to go to GitHub
 - The widget helper does the looking while WidgetLab is closed, so it asks to be updated once
 - About WidgetLab has Check for updates
 - This first version looks every minute, to try it out; the next one goes over to every hour
-
-<details>
-<summary>Earlier releases</summary>
 
 ### 0.7.3 (2026-12-25)
 
@@ -267,11 +287,6 @@ leaves the phone.
 
 - The Add to Home screen pop-up shows the widget you picked, at the size you picked, and adds it at that size
 - Settings shows whether WidgetLab Helper is installed, what it is for, and installs it if you skipped it
-
-### 0.7.0 (2026-12-25)
-
-- WidgetLab is now two apps in one file, so it has its own icon and shows in recent apps. The widgets are drawn by a small helper with no icon of its own, which WidgetLab asks to install the first time it opens
-- Your widgets, settings and options carry over from 0.6.1
 
 </details>
 

@@ -52,8 +52,9 @@ and offers it when all of this is true:
    compares this number with its own.
 2. **It is a full release**, not a draft and not marked as a pre-release. Mark one as a pre-release
    to put it up without offering it to anyone.
-3. **One `.apk` is attached**, built from that version. Until it is there, nothing is offered, so
-   attach it before publishing. Its `versionCode` must be higher than the last one's.
+3. **One `.apk` is attached**, built from that version. Until it is there, nothing is offered.
+   Attach it before publishing: 0.7.4 announces a release without its file, and then has nothing to
+   install. Its `versionCode` must be higher than the last one's.
 4. **It is signed with the same key as the one before.** Android refuses an update signed with
    another key, and the app says so instead of installing it. Keep a copy of the keystore: without
    it no one's app can be updated again. A plain debug or
@@ -81,7 +82,8 @@ builds (`app/src/studioDebug`); the script stops if it finds it in a release.
 
 Each release in `CHANGELOG.md` gets a heading with its version and date. Each line of the message
 you pass becomes one line under that heading. Write them for the person using the app: what they
-will see, not which file changed.
+will see, not which file changed. The app carries this file and shows the new lines once after an
+update (`ui/WhatsNewSheet`), so what is written here is what people read on their phone.
 
 The README's changelog section holds the latest release and the four before it. The script fills it
 in from `CHANGELOG.md` on every bump, and `tools/make_release.py` does it again before it builds, so

@@ -162,7 +162,12 @@ private fun Permission(permission: String, button: String, colors: CouiPageColor
     }
 }
 
-private fun openUsageAccess(ctx: Context) {
+internal fun openSilenceAccess(ctx: Context) {
+    runCatching { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
+        .onFailure { toast(ctx, "Settings → Do Not Disturb access → WidgetLab Helper") }
+}
+
+internal fun openUsageAccess(ctx: Context) {
     // Straight to this app's own switch where the phone supports it, else the list of apps.
     val own = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:${Bridge.HELPER}"))
     if (runCatching { ctx.startActivity(own) }.isFailure) {
@@ -347,8 +352,7 @@ private fun ToggleOptions(ctx: Context, resumeTick: Int, colors: CouiPageColors,
     if (!canSilence) {
         Note("Sound can switch to silent only with Do Not Disturb access, which you allow once in Settings.", colors)
         GroupButton("Allow Do Not Disturb access") {
-            runCatching { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
-                .onFailure { toast(ctx, "Settings → Do Not Disturb access → WidgetLab Helper") }
+            openSilenceAccess(ctx)
         }
         Divider()
     }

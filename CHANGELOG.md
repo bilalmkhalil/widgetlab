@@ -2,6 +2,14 @@
 
 Every release of WidgetLab, newest first. How the version number is chosen: [docs/VERSIONING.md](docs/VERSIONING.md).
 
+## 0.7.5 (2026-12-25)
+
+- What's new: the first time WidgetLab opens after an update, it shows what has changed, once. Swipe it down to put it away
+- On a new install WidgetLab asks for the permissions the widgets need, one after the other, and says what each is for. You can say no to any of them
+- Settings has a Permissions page that shows what is allowed
+- New versions are looked for every hour, no longer every minute
+- Fixed: a new version could be announced before its file was on GitHub, and tapping the notification then said there was nothing new
+
 ## 0.7.4 (2026-12-25)
 
 - WidgetLab keeps itself up to date: it looks for a new release while it is closed and when you open it, and tells you with a notification and a pop-up

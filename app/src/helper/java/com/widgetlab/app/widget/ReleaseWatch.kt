@@ -53,6 +53,10 @@ object ReleaseWatch {
             Log.i(TAG, "checked: ${if (news) "$newest, already told" else "nothing newer"}")
             return
         }
+        if (!ReleasePage.hasFile(newest)) {
+            Log.i(TAG, "checked: $newest, its file is not there yet")
+            return
+        }
         // Unstable on purpose, as WidgetLab's own is: updating the one must not close the other.
         val told = ctx.contentResolver.acquireUnstableContentProviderClient(Bridge.NEWS_AUTHORITY)
             ?.use { it.call(Bridge.NEWS, newest, null) }?.getBoolean(Bridge.NEWS) == true

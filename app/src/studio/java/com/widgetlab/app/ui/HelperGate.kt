@@ -26,10 +26,10 @@ import com.itos.coui.text.Text as CouiText
 /**
  * The pop-up that gets the widget helper onto the phone: over the catalog the first time WidgetLab
  * opens, when an update brings a newer helper, and whenever something needs one that is not there.
- * [onReady] is called when the helper has just come in with choices saved in it.
+ * [hold] keeps it back while something else is in front. [onReady] is called when the helper has just come in with choices saved in it.
  */
 @Composable
-internal fun HelperGate(resumeTick: Int, onReady: () -> Unit) {
+internal fun HelperGate(resumeTick: Int, hold: Boolean, onReady: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val colors = CouiPageDefaults.themeColors()
@@ -73,7 +73,7 @@ internal fun HelperGate(resumeTick: Int, onReady: () -> Unit) {
     val update = state == State.OUTDATED
     val allowed = remember(resumeTick) { HelperInstaller.allowed(ctx) }
     Dialog(
-        visible = state != State.READY && !put,
+        visible = !hold && state != State.READY && !put,
         onDismissRequest = { put = true },
         title = when (state) {
             State.OUTDATED -> "Update the widget helper"

@@ -48,6 +48,9 @@ object AppUpdate {
     /** The release that is newer than this app, if the last check found one. */
     var release by mutableStateOf<Release?>(null)
         private set
+    /** A newer release that is out without its APK, so there is nothing to install yet. */
+    var pending by mutableStateOf<String?>(null)
+        private set
     /** Whether the pop-up should be up. */
     var showing by mutableStateOf(false)
         private set
@@ -132,6 +135,7 @@ object AppUpdate {
             when {
                 release != null -> show()
                 checkFailed -> notice = "GitHub can't be reached right now. Check your connection and try again."
+                pending != null -> notice = "WidgetLab $pending is out, but its file isn't on GitHub yet. Try again in a few minutes."
                 else -> notice = "You already have the newest version, ${BuildConfig.VERSION_NAME}."
             }
         }
@@ -185,6 +189,7 @@ object AppUpdate {
                 }
             }
             val found = body?.let { parse(it) }?.takeIf { isNewer(it.version) }
+            pending = if (found != null || body == null) null else tag(body).takeIf(::isNewer)
             // A download under way belongs to the release it was started for.
             if (stage == Stage.IDLE) {
                 if (found != release) { problem = null; unusable = false }
@@ -193,7 +198,7 @@ object AppUpdate {
             }
             checkedAt = System.currentTimeMillis()
             prefs(ctx).edit().putLong(CHECKED, checkedAt).putString(RELEASE, body.takeIf { found != null }).apply()
-            Log.i(TAG, "checked: ${found?.version ?: "nothing newer"}")
+            Log.i(TAG, "checked: ${found?.version ?: pending?.let { "$it, no file yet" } ?: "nothing newer"}")
             return true
         } catch (e: Exception) {
             Log.w(TAG, "check failed: $e", e)
@@ -224,13 +229,15 @@ object AppUpdate {
         }
     }
 
+    private fun tag(body: String) = json.parseToJsonElement(body).jsonObject.text("tag_name").orEmpty().removePrefix("v")
+
     /** Null when the release has no APK attached, so an unfinished one is not offered. */
     internal fun parse(body: String): Release? {
         val o = json.parseToJsonElement(body).jsonObject
         val apk = o["assets"]?.jsonArray?.map { it.jsonObject }
             ?.firstOrNull { it.text("name").orEmpty().endsWith(".apk", ignoreCase = true) } ?: return null
         return Release(
-            version = o.text("tag_name").orEmpty().removePrefix("v"),
+            version = tag(body),
             notes = plain(o.text("body").orEmpty()),
             url = apk.text("browser_download_url") ?: return null,
             size = apk["size"]?.jsonPrimitive?.longOrNull ?: 0L,

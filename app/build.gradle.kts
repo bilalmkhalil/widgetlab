@@ -30,6 +30,13 @@ android {
         // Kept in version.properties so tools/bump_version.py can change it; see docs/VERSIONING.md.
         versionCode = appVersion.getProperty("versionCode").toInt()
         versionName = appVersion.getProperty("versionName")
+        // Where both apps look for a newer WidgetLab (update/). -PupdateFeed=… points a test build
+        // somewhere else.
+        val feed = providers.gradleProperty("updateFeed").orNull
+        buildConfigField(
+            "String", "RELEASE_FEED",
+            "\"${feed ?: "https://api.github.com/repos/bilalmkhalil/widgetlab/releases/latest"}\"",
+        )
         // The page of WidgetLab's latest release, which says its number and has no hourly limit.
         // Empty when -PupdateFeed points a test build somewhere else.
         // -PupdatePage=… names another page, to try the notification with a number not used before.
@@ -55,13 +62,6 @@ android {
             applicationId = "com.widgetlab.app"
             targetSdk = 36
             buildConfigField("int", "HELPER_VERSION", appVersion.getProperty("helperVersionCode"))
-            // Where the app looks for a newer version of itself (update/AppUpdate). -PupdateFeed=…
-            // points a test build somewhere else.
-            val feed = providers.gradleProperty("updateFeed").orNull
-            buildConfigField(
-                "String", "RELEASE_FEED",
-                "\"${feed ?: "https://api.github.com/repos/bilalmkhalil/widgetlab/releases/latest"}\"",
-            )
         }
         create("helper") {
             dimension = "part"
@@ -127,11 +127,15 @@ android {
     }
 }
 
-/** Puts the helper's APK into WidgetLab's assets as helper.apk. */
+/** Puts the helper's APK into WidgetLab's assets as helper.apk, and the changelog beside it. */
 abstract class PackHelper : DefaultTask() {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val apk: DirectoryProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val changelog: RegularFileProperty
 
     @get:OutputDirectory
     abstract val out: DirectoryProperty
@@ -140,6 +144,7 @@ abstract class PackHelper : DefaultTask() {
     fun pack() {
         val file = apk.get().asFile.listFiles().orEmpty().single { it.extension == "apk" }
         file.copyTo(out.get().asFile.resolve("helper.apk"), overwrite = true)
+        changelog.get().asFile.copyTo(out.get().asFile.resolve("changelog.md"), overwrite = true)
     }
 }
 
@@ -154,6 +159,7 @@ androidComponents {
     onVariants(selector().withFlavor("part" to "studio")) { v ->
         val pack = tasks.register<PackHelper>("packHelper${v.name.replaceFirstChar(Char::uppercase)}") {
             apk.set(helperApk(v.buildType!!))
+            changelog.set(rootProject.layout.projectDirectory.file("CHANGELOG.md"))
         }
         v.sources.assets?.addGeneratedSourceDirectory(pack, PackHelper::out)
     }

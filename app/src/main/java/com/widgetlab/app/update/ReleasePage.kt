@@ -1,6 +1,8 @@
 package com.widgetlab.app.update
 
 import com.widgetlab.app.BuildConfig
+import org.json.JSONObject
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -23,6 +25,28 @@ object ReleasePage {
             if (conn.responseCode !in 300..399) return null
             val to = conn.getHeaderField("Location") ?: return null
             return to.substringAfter("/releases/tag/", "").removePrefix("v")
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /**
+     * Whether the APK of [version] is there to download. A release can be put up before its file
+     * is, and until then there is nothing to announce. This does ask the API, so only for a
+     * release that is news.
+     */
+    fun hasFile(version: String): Boolean {
+        val conn = URL(BuildConfig.RELEASE_FEED).openConnection() as HttpURLConnection
+        try {
+            conn.connectTimeout = 15_000
+            conn.readTimeout = 15_000
+            conn.setRequestProperty("User-Agent", "WidgetLab")
+            conn.setRequestProperty("Accept", "application/vnd.github+json")
+            if (conn.responseCode != 200) throw IOException("HTTP ${conn.responseCode}")
+            val release = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+            if (release.optString("tag_name").removePrefix("v") != version) return false
+            val files = release.optJSONArray("assets") ?: return false
+            return (0 until files.length()).any { files.getJSONObject(it).optString("name").endsWith(".apk", ignoreCase = true) }
         } finally {
             conn.disconnect()
         }

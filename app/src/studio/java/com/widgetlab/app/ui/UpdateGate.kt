@@ -40,9 +40,10 @@ internal const val RELEASES = "https://github.com/bilalmkhalil/widgetlab/release
 /**
  * The pop-up that a newer WidgetLab is out: by itself when the app opens, from the notification,
  * and from "Check for updates". It downloads the update and hands it to Android's own question.
+ * [hold] keeps it back while something else is in front.
  */
 @Composable
-internal fun UpdateGate(resumeTick: Int) {
+internal fun UpdateGate(resumeTick: Int, hold: Boolean) {
     val ctx = LocalContext.current
     val colors = CouiPageDefaults.themeColors()
     val release = AppUpdate.release
@@ -66,14 +67,14 @@ internal fun UpdateGate(resumeTick: Int) {
     }
 
     // The helper's pop-up goes first, so this one waits for it unless it was asked for.
-    val visible = release != null && AppUpdate.showing && (ready || AppUpdate.requests > 0)
+    val visible = !hold && release != null && AppUpdate.showing && (ready || AppUpdate.requests > 0)
     LaunchedEffect(visible, release) { if (visible && release != null) UpdateCheckWorker.seen(ctx, release.version) }
 
     // Asked once, when nothing else is in front: without it the notification can't be shown.
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-    LaunchedEffect(ready, visible) {
+    LaunchedEffect(ready, visible, hold) {
         val flags = flags(ctx)
-        if (Build.VERSION.SDK_INT >= 33 && ready && !visible && !UpdateCheckWorker.mayNotify(ctx) && !flags.getBoolean("asked_notify", false)) {
+        if (Build.VERSION.SDK_INT >= 33 && !hold && ready && !visible && !UpdateCheckWorker.mayNotify(ctx) && !flags.getBoolean("asked_notify", false)) {
             flags.edit().putBoolean("asked_notify", true).apply()
             runCatching { ask.launch(Manifest.permission.POST_NOTIFICATIONS) }
         }
@@ -85,7 +86,7 @@ internal fun UpdateGate(resumeTick: Int) {
     val looking = AppUpdate.looking
     val failed = AppUpdate.checkFailed && !looking
     Dialog(
-        visible = (looking || notice != null) && !visible,
+        visible = !hold && (looking || notice != null) && !visible,
         onDismissRequest = { AppUpdate.dismissNotice() },
         title = "Update WidgetLab",
         confirmAction = if (failed) CouiDialogAction("Try again", { AppUpdate.openFromNotification(ctx) })
@@ -182,6 +183,7 @@ internal fun UpdateRow(colors: CouiPageColors) {
         AppUpdate.stage == Stage.DOWNLOADING -> "${(AppUpdate.progress * 100).toInt()}%"
         release != null -> "${release.version} available"
         AppUpdate.checkFailed -> "Couldn't check"
+        AppUpdate.pending != null -> "${AppUpdate.pending} coming soon"
         AppUpdate.checkedAt > 0 -> "Up to date"
         else -> ""
     }

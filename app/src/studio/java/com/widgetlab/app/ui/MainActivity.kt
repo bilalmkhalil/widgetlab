@@ -124,8 +124,11 @@ class MainActivity : ComponentActivity() {
                 // reads its settings once, so they start again on the ones that just came.
                 var taken by rememberSaveable { mutableIntStateOf(0) }
                 key(taken) { HomeScreen(resumeTick.intValue) }
-                HelperGate(resumeTick.intValue) { taken++ }
-                UpdateGate(resumeTick.intValue)
+                // One at a time: what this update brought, the helper, the permissions, an update.
+                val reading = whatsNewSheet()
+                HelperGate(resumeTick.intValue, hold = reading) { taken++ }
+                val permitting = permissionsSheet(resumeTick.intValue, hold = reading)
+                UpdateGate(resumeTick.intValue, hold = reading || permitting)
             }
         }
     }
@@ -171,6 +174,12 @@ private val CARD_LIGHT = Color(0xFFFFFFFF)
 private val PAGE_DARK = Color(0xFF000000)
 private val CARD_DARK = Color(0xFF1A1A1A)
 
+@Composable
+internal fun pageColors(): CouiPageColors = CouiPageDefaults.themeColors().let {
+    if (isSystemInDarkTheme()) it.copy(background = PAGE_DARK, card = CARD_DARK, title = INK_DARK)
+    else it.copy(background = PAGE_LIGHT, card = CARD_LIGHT, title = INK_LIGHT)
+}
+
 /**
  * The app in a COUI `Scaffold`: a large title that collapses as the page scrolls, and ColorOS's
  * floating navigation bar at the bottom. The Scaffold records the body so the bars can blur it,
@@ -197,10 +206,7 @@ private fun HomeScreen(resumeTick: Int) {
     // Page and card surfaces taken from this ROM's own Settings app rather than from COUI,
     // whose defaults are blue-tinted (#17191F dark, #EDEDF6 light) and read washed out next to
     // a real ColorOS page. See PAGE_* / CARD_* below.
-    val colors = CouiPageDefaults.themeColors().let {
-        if (isSystemInDarkTheme()) it.copy(background = PAGE_DARK, card = CARD_DARK, title = INK_DARK)
-        else it.copy(background = PAGE_LIGHT, card = CARD_LIGHT, title = INK_LIGHT)
-    }
+    val colors = pageColors()
     val density = LocalDensity.current
 
     // One scroll state per destination, so each keeps its place and its own collapsed title.
@@ -739,6 +745,23 @@ private fun HelperGroup(state: WidgetHelper.State, colors: CouiPageColors) {
                 }
             },
         )
+        if (ready) {
+            Divider()
+            Item(
+                onClick = { Permissions.open() },
+                title = { TitleText("Permissions", colors) },
+                summary = { SummaryText("What the widgets and WidgetLab may use, and why.", colors) },
+                trailing = {
+                    Spacer(Modifier.width(TRAILING_GAP))
+                    Icon(
+                        imageVector = CouiIcons.Filled.Next,
+                        contentDescription = null,
+                        tint = colors.summary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                },
+            )
+        }
     }
 }
 
