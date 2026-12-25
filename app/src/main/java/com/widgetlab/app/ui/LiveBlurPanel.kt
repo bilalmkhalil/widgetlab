@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.ContentScale
@@ -93,7 +94,7 @@ import com.itos.coui.text.Text as CouiText
  */
 
 /** Height over width of the bundled wallpaper (909 × 2000). */
-private const val WALL_ASPECT = 2000f / 909f
+internal const val WALL_ASPECT = 2000f / 909f
 
 /** How far down the wallpaper the preview starts, as a share of its width: the peak and clouds. */
 private const val STAGE_DROP = 0.70f
@@ -340,12 +341,27 @@ internal fun WallpaperUnderGlass(mask: ImageBitmap, modifier: Modifier = Modifie
             .drawBehind {
                 val w = view.rootView.width.toFloat().coerceAtLeast(size.width)
                 val h = w * WALL_ASPECT
-                drawImage(
-                    wall,
-                    dstOffset = IntOffset(-origin.x.roundToInt(), -origin.y.roundToInt()),
-                    dstSize = IntSize(w.roundToInt(), h.roundToInt()),
-                    filterQuality = FilterQuality.Medium,
-                )
+                // The picture fills the window, and a tile that runs past the window's edge (on
+                // the canvas, a tile half off screen) would blur that empty side into a white
+                // haze. So the picture continues past every edge, mirrored, the way a blur
+                // treats an edge: the colours just carry on.
+                for (i in -1..1) for (j in -1..1) {
+                    val left = -origin.x + i * w
+                    val top = -origin.y + j * h
+                    if (left > size.width || left + w < 0f || top > size.height || top + h < 0f) continue
+                    scale(
+                        scaleX = if (i == 0) 1f else -1f,
+                        scaleY = if (j == 0) 1f else -1f,
+                        pivot = Offset(left + w / 2f, top + h / 2f),
+                    ) {
+                        drawImage(
+                            wall,
+                            dstOffset = IntOffset(left.roundToInt(), top.roundToInt()),
+                            dstSize = IntSize(w.roundToInt(), h.roundToInt()),
+                            filterQuality = FilterQuality.Medium,
+                        )
+                    }
+                }
             },
     )
 }

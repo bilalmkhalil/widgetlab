@@ -126,13 +126,16 @@ private fun PickerScreen(widgetId: Int, onSave: (WidgetInstance) -> Unit, onCanc
                     .padding(horizontal = CouiPageDefaults.horizontalMargin, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                CouiButton(modifier = Modifier.weight(1f), text = "Cancel", onClick = onCancel)
+                CouiButton(modifier = Modifier.weight(1f), onClick = onCancel) {
+                    CouiText(text = "Cancel", kind = CouiTextKind.Button)
+                }
                 CouiButton(
                     modifier = Modifier.weight(1f),
-                    text = "Save",
                     onClick = { onSave(WidgetInstance(designId)) },
                     style = CouiButtonStyle.Primary,
-                )
+                ) {
+                    CouiText(text = "Save", kind = CouiTextKind.Button)
+                }
             }
         },
     ) { inner ->

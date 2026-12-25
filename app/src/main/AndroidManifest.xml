@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- The Today widget's weather: the approximate location goes to Open-Meteo, a free weather
@@ -7,6 +8,26 @@
          sent anywhere. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Next up: today's and tomorrow's events, read on the phone and never sent anywhere. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- Steps: the phone's own step counter. -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <!-- Data usage: mobile data totals. Switched on by hand in Settings, under Usage access. -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+    <!-- Toggles: reading and switching Wi-Fi and Bluetooth, and silencing the
+         ringer (which Android counts as Do Not Disturb). The flashlight needs none. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <!-- The first two are what an app built for Android 9 holds; the third is their name now. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <uses-feature android:name="android.hardware.wifi" android:required="false" />
     <!-- Live widget updates: a small service that redraws the widgets as things change. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
@@ -57,6 +78,16 @@
         <receiver
             android:name=".widget.PinCallbackReceiver"
             android:exported="false" />
+
+        <receiver
+            android:name=".widget.ToggleReceiver"
+            android:exported="false" />
+        <activity
+            android:name=".widget.ToggleActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <service
             android:name=".widget.LiveUpdateService"

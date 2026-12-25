@@ -42,7 +42,8 @@ interface DataProvider {
 }
 
 object DataRegistry {
-    val providers: List<DataProvider> = listOf(TimeProvider, ProgressProvider, BatteryProvider, DeviceProvider, SystemProvider, CpuProvider, MoonProvider, WeatherProvider)
+    val providers: List<DataProvider> = listOf(TimeProvider, ProgressProvider, BatteryProvider, DeviceProvider, SystemProvider, CpuProvider, MoonProvider, WeatherProvider,
+        CountdownProvider, CalendarProvider, UsageProvider, SpeedProvider, StepsProvider, WorldClockProvider, TogglesProvider)
 
     /** All available keys with descriptions. */
     val catalog: Map<String, String> get() = providers.fold(emptyMap()) { acc, p -> acc + p.keys }

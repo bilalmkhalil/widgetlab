@@ -1,5 +1,6 @@
 package com.widgetlab.app.ui
 
+import android.content.Context
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.graphics.RectF
@@ -47,7 +48,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
+import com.itos.coui.icon.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -100,10 +101,16 @@ import com.itos.coui.layout.Item
 import com.itos.coui.layout.Scaffold
 import com.itos.coui.navigation.CouiNavigationItem
 import com.itos.coui.navigation.NavigationBar
+import com.itos.coui.navigation.CouiNavigationBarAction
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
 import com.itos.coui.switch.Switch
 import com.itos.coui.scroll.couiVerticalScroll
 import com.itos.coui.shape.CouiCapsuleShape
+import com.itos.coui.menu.CouiMenuItem
+import com.itos.coui.menu.Menu
+import com.itos.coui.menu.couiMenuAnchor
+import com.itos.coui.menu.rememberCouiMenuAnchor
+import com.itos.coui.navigation.CouiNavigationBarDefaults
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.theme.CouiTheme
 import com.itos.coui.search.SearchBar
@@ -164,7 +171,7 @@ internal val BOTTOM_CLEARANCE = 16.dp
 
 /** Item sets the text column against the trailing slot; the phone's own rows keep the control
  *  clear of the summary by this much. */
-private val TRAILING_GAP = 12.dp
+internal val TRAILING_GAP = 12.dp
 
 /**
  * Page and card surfaces, measured off this ROM's own Settings app rather than taken from COUI,
@@ -193,6 +200,16 @@ private fun HomeScreen(resumeTick: Int) {
     val ctx = LocalContext.current
     var page by rememberSaveable { mutableStateOf(Page.WIDGETS) }
     var openDesign by rememberSaveable { mutableStateOf<String?>(null) }
+    // The About page, opened from Settings.
+    var aboutOpen by rememberSaveable { mutableStateOf(false) }
+    // Whether the view menu is open, and where it opens from: the point the button was tapped.
+    var pickingView by remember { mutableStateOf(false) }
+    val viewAnchor = rememberCouiMenuAnchor()
+    // List, Canvas or Slider, kept across launches: it is how you like to browse, not a passing state.
+    val viewPrefs = remember { ctx.getSharedPreferences("view", Context.MODE_PRIVATE) }
+    var viewMode by remember {
+        mutableStateOf(runCatching { ViewMode.valueOf(viewPrefs.getString("mode", null) ?: "") }.getOrDefault(ViewMode.LIST))
+    }
     // Page and card surfaces taken from this ROM's own Settings app rather than from COUI,
     // whose defaults are blue-tinted (#17191F dark, #EDEDF6 light) and read washed out next to
     // a real ColorOS page. See PAGE_* / CARD_* below.
@@ -206,17 +223,21 @@ private fun HomeScreen(resumeTick: Int) {
     val galleryScroll = rememberLazyGridState()
     val detailScroll = rememberLazyListState()
     val settingsScroll = rememberScrollState()
+    val aboutScroll = rememberScrollState()
     // 17.0.0 only ships the canScroll overload; the one that binds a ScrollableState is newer.
     // The bar follows the page through the nested-scroll connection below either way.
     val galleryBar = CouiTopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val detailBar = CouiTopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val settingsBar = CouiTopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val aboutBar = CouiTopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val behavior = when {
         openDesign != null -> detailBar
+        aboutOpen && page == Page.SETTINGS -> aboutBar
         page == Page.WIDGETS -> galleryBar
         else -> settingsBar
     }
-    val title = openDesign?.let { id -> remember(id) { DesignRepository.find(ctx, id).name } } ?: page.title
+    val title = openDesign?.let { id -> remember(id) { DesignRepository.find(ctx, id).name } }
+        ?: if (aboutOpen && page == Page.SETTINGS) "About WidgetLab" else page.title
 
     // The bar's bodies are one renderer, held for the whole screen and never shared.
     val rendering = remember { if (Build.VERSION.SDK_INT >= 34) runCatching { CouiFloatingRenderer() } else null }
@@ -238,6 +259,7 @@ private fun HomeScreen(resumeTick: Int) {
                 query = ""
             }
             openDesign != null -> openDesign = null
+            aboutOpen -> aboutOpen = false
             else -> page = Page.WIDGETS
         }
     }
@@ -247,11 +269,17 @@ private fun HomeScreen(resumeTick: Int) {
         containerColor = colors.background,
         topBar = {
             when {
-                // A design's sizes: the title is the design, and the way back is a button on the
+                // A design's page: the title is the design, and the way back is a button on the
                 // bar as well as the system gesture.
                 openDesign != null -> LargeTopAppBar(
                     title = { Text(title, maxLines = 1) },
                     navigationIcon = { BackButton(colors) { openDesign = null } },
+                    scrollBehavior = behavior,
+                    colors = CouiTopAppBarDefaults.colors(titleColor = colors.title),
+                )
+                aboutOpen && page == Page.SETTINGS -> LargeTopAppBar(
+                    title = { Text(title, maxLines = 1) },
+                    navigationIcon = { BackButton(colors) { aboutOpen = false } },
                     scrollBehavior = behavior,
                     colors = CouiTopAppBarDefaults.colors(titleColor = colors.title),
                 )
@@ -286,22 +314,55 @@ private fun HomeScreen(resumeTick: Int) {
             }
         },
         bottomBar = {
-            BottomBar(page, rendering?.getOrNull()) {
-                openDesign = null
-                page = it
+            // A design's page has its own Add button at the foot instead.
+            if (openDesign != null) return@Scaffold
+            // The anchor notes where the bar is touched, so the menu grows out of the view button.
+            Box(Modifier.couiMenuAnchor(viewAnchor)) {
+                BottomBar(
+                    page, rendering?.getOrNull(),
+                    // The view button belongs to the widget list, so it shows only there.
+                    viewMode = viewMode.takeIf { page == Page.WIDGETS && openDesign == null },
+                    onToggleView = { viewAnchor.open { pickingView = true } },
+                ) {
+                    openDesign = null
+                    aboutOpen = false
+                    page = it
+                }
+                // The views, as COUI's own pop-up menu: an icon and a name each, the current one
+                // ticked. Choosing one switches straight away and closes it.
+                Menu(
+                    anchor = viewAnchor,
+                    expanded = pickingView,
+                    onDismissRequest = { pickingView = false },
+                    items = ViewMode.entries.map {
+                        CouiMenuItem(value = it, text = it.label, icon = viewIcon(it), selected = it == viewMode)
+                    },
+                    onItemClick = {
+                        pickingView = false
+                        viewMode = it.value
+                        viewPrefs.edit().putString("mode", it.value.name).apply()
+                    },
+                    showSelectionCheckmark = true,
+                )
             }
         },
     ) { inner ->
         val content = remember(behavior.state, inner, density) { behavior.state.contentPadding(inner, density) }
-        pageState.SaveableStateProvider(openDesign ?: page.name) {
+        pageState.SaveableStateProvider(openDesign ?: if (aboutOpen && page == Page.SETTINGS) "about" else page.name) {
             val design = openDesign
             when {
                 design != null ->
-                    DesignDetailPage(design, resumeTick, detailScroll, content, inner, colors)
+                    DesignDetailPage(design, resumeTick, content, inner, colors)
+                page == Page.WIDGETS && viewMode == ViewMode.SLIDER ->
+                    WidgetSliderPage(resumeTick, content, inner, colors, query) { openDesign = it }
+                page == Page.WIDGETS && viewMode == ViewMode.CANVAS ->
+                    WidgetCanvasPage(resumeTick, content, inner, colors, query, { behavior.state.collapsedFraction }) { openDesign = it }
                 page == Page.WIDGETS ->
                     WidgetGalleryPage(resumeTick, galleryScroll, content, inner, colors, query) { openDesign = it }
+                aboutOpen && page == Page.SETTINGS ->
+                    AboutPage(aboutScroll, content, inner, colors)
                 else ->
-                    SettingsPage(resumeTick, settingsScroll, content, inner, colors)
+                    SettingsPage(resumeTick, settingsScroll, content, inner, colors) { aboutOpen = true }
             }
         }
     }
@@ -313,7 +374,7 @@ private fun BackButton(colors: CouiPageColors, onBack: () -> Unit) {
     val icon = CouiIcons.Outlined.Back
     if (Build.VERSION.SDK_INT >= 34) {
         TopAppBarButton(onClick = onBack) {
-            Icon(icon, contentDescription = "Back", tint = colors.title)
+            Icon(imageVector = icon, contentDescription = "Back", tint = colors.title)
         }
     } else {
         Box(
@@ -323,13 +384,33 @@ private fun BackButton(colors: CouiPageColors, onBack: () -> Unit) {
                 .clickable(onClick = onBack),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = "Back", tint = colors.title)
+            Icon(imageVector = icon, contentDescription = "Back", tint = colors.title)
         }
     }
 }
 
+/**
+ * The floating bar, with the view button as COUI's own separate round action on its right.
+ * [viewMode] is null where the button has nothing to switch, and it hides; a tap opens the picker.
+ */
 @Composable
-private fun BottomBar(page: Page, renderer: CouiFloatingRenderer?, onSelect: (Page) -> Unit) {
+private fun BottomBar(
+    page: Page,
+    renderer: CouiFloatingRenderer?,
+    viewMode: ViewMode?,
+    onToggleView: () -> Unit,
+    onSelect: (Page) -> Unit,
+) {
+    // The face is the current view's icon, from COUI's own set like the rest of the bar, on the
+    // brand blue so it reads as a control of its own rather than a third destination. A tap
+    // opens the view menu.
+    val toggle = CouiNavigationBarAction(
+        icon = viewIcon(viewMode ?: ViewMode.LIST),
+        contentDescription = "Preview mode",
+        onClick = onToggleView,
+        style = CouiNavigationBarDefaults.coloredActionStyle(BrandBlue, isSystemInDarkTheme()),
+        visible = viewMode != null,
+    )
     // CouiIcons entries are @Composable properties, so they are read here rather than in remember.
     val grid = CouiIcons.Filled.Grid
     val setting = CouiIcons.Outlined.Setting
@@ -347,22 +428,34 @@ private fun BottomBar(page: Page, renderer: CouiFloatingRenderer?, onSelect: (Pa
             renderer = renderer,
             items = items,
             selectedIndex = page.ordinal,
+            rightAction = toggle,
             onSelection = { onSelect(Page.entries[it]) },
         )
     } else {
-        PlainBottomBar(items, page.ordinal) { onSelect(Page.entries[it]) }
+        PlainBottomBar(items, page.ordinal, toggle) { onSelect(Page.entries[it]) }
     }
 }
 
 /** The fallback bar: the same two destinations, drawn flat on a card. */
 @Composable
-private fun PlainBottomBar(items: List<CouiNavigationItem>, selected: Int, onSelect: (Int) -> Unit) {
+private fun PlainBottomBar(
+    items: List<CouiNavigationItem>,
+    selected: Int,
+    action: CouiNavigationBarAction,
+    onSelect: (Int) -> Unit,
+) {
     val dark = isSystemInDarkTheme()
     Row(
         Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = CouiPageDefaults.rowPadding, vertical = 8.dp)
+            .padding(horizontal = CouiPageDefaults.rowPadding, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+    Row(
+        Modifier
+            .weight(1f)
             .clip(CouiCapsuleShape)
             .background(MaterialTheme.colorScheme.surfaceBright)
             .selectableGroup(),
@@ -395,6 +488,20 @@ private fun PlainBottomBar(items: List<CouiNavigationItem>, selected: Int, onSel
             }
         }
     }
+    // The view button, as its own circle beside the bar, like COUI's floating one.
+    if (action.visible) {
+        Box(
+            Modifier
+                .size(56.dp)
+                .clip(CouiCapsuleShape)
+                .background(BrandBlue)
+                .clickable(onClickLabel = action.contentDescription) { action.onClick?.invoke() },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(imageVector = action.icon, contentDescription = action.contentDescription, tint = Color.White)
+        }
+    }
+    }
 }
 
 /** A list row's padding: the group's ends get a little more room than the rows between them. */
@@ -409,11 +516,11 @@ private fun rowPadding(first: Boolean, last: Boolean) = PaddingValues(
 private fun rowMinHeight(first: Boolean, last: Boolean): Dp = if (first || last) 68.dp else 64.dp
 
 @Composable
-private fun TitleText(text: String, colors: CouiPageColors, enabled: Boolean = true) =
+internal fun TitleText(text: String, colors: CouiPageColors, enabled: Boolean = true) =
     CouiText(text = text, kind = CouiTextKind.ItemTitle, color = if (enabled) colors.title else colors.disabled)
 
 @Composable
-private fun SummaryText(text: String, colors: CouiPageColors, color: Color = colors.summary) =
+internal fun SummaryText(text: String, colors: CouiPageColors, color: Color = colors.summary) =
     CouiText(text = text, kind = CouiTextKind.ItemSummary, color = color)
 
 /**
@@ -477,6 +584,7 @@ private fun SettingsPage(
     content: PaddingValues,
     inner: PaddingValues,
     colors: CouiPageColors,
+    onAbout: () -> Unit,
 ) {
     val ctx = LocalContext.current
     Column(
@@ -492,14 +600,24 @@ private fun SettingsPage(
             runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: ""
         }
         GroupHeader("About", colors)
-        Group(
-            footer = "Moon imagery: NASA's Scientific Visualization Studio, from Lunar " +
-                "Reconnaissance Orbiter data (public domain).",
-            colors = colors,
-        ) {
+        Group(colors = colors) {
+            // Opens the About page: version, who made it, links and credits.
             Item(
-                title = { TitleText("WidgetLab $version", colors) },
-                summary = { SummaryText("Widgets drawn on your phone from its own data. Only the Today widget reaches out: it sends your approximate location to Open-Meteo for the weather.", colors) },
+                onClick = onAbout,
+                title = { TitleText("About WidgetLab", colors) },
+                trailing = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Spacer(Modifier.width(TRAILING_GAP))
+                        CouiText(text = version, kind = CouiTextKind.ItemValue, color = colors.summary)
+                        Spacer(Modifier.width(4.dp))
+                        Icon(
+                            imageVector = CouiIcons.Filled.Next,
+                            contentDescription = null,
+                            tint = colors.summary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                },
             )
         }
         Spacer(Modifier.height(BOTTOM_CLEARANCE))
@@ -522,7 +640,7 @@ private fun SettingsPage(
  * changing the space the header takes, which is the only way down from outside the component.
  */
 @Composable
-private fun GroupHeader(text: String, colors: CouiPageColors) = CouiText(
+internal fun GroupHeader(text: String, colors: CouiPageColors) = CouiText(
     text = text,
     kind = CouiTextKind.ItemValue,
     color = colors.summary,
@@ -668,7 +786,7 @@ private fun UpdatesGroup(resumeTick: Int, colors: CouiPageColors) {
                     )
                     Spacer(Modifier.width(4.dp))
                     Icon(
-                        CouiIcons.Filled.Next,
+                        imageVector = CouiIcons.Filled.Next,
                         contentDescription = null,
                         tint = colors.summary,
                         modifier = Modifier.size(16.dp),
@@ -677,4 +795,15 @@ private fun UpdatesGroup(resumeTick: Int, colors: CouiPageColors) {
             },
         )
     }
+}
+
+/** The brand blue the view button wears. */
+private val BrandBlue = Color(android.graphics.Color.parseColor(com.widgetlab.app.engine.model.Brand.BLUE))
+
+/** Each view's icon, all from COUI's outlined set. */
+@Composable
+private fun viewIcon(mode: ViewMode) = when (mode) {
+    ViewMode.LIST -> CouiIcons.Outlined.ListFilter
+    ViewMode.CANVAS -> CouiIcons.Outlined.LayoutSpliced
+    ViewMode.SLIDER -> CouiIcons.Outlined.SliderCustom
 }

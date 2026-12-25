@@ -21,12 +21,16 @@
     (89.6, 179.2] dp, and 150 sits inside it with room for whatever padding the launcher adds
     to the numerator. A grid with more rows makes each shorter, and 150 still rounds to two
     down to about 75 dp a row.
+
+    minResizeHeight is two rows as well, so 2x1 and 3x1 cannot be reached, and with them 4x1. The
+    launcher takes one smallest and one largest span for the whole provider and every step between
+    them, so 3x2 cannot be left out while a widget still drags from 2x2 to 4x2.
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="110dp"
     android:minHeight="110dp"
     android:minResizeWidth="110dp"
-    android:minResizeHeight="50dp"
+    android:minResizeHeight="110dp"
     android:maxResizeWidth="300dp"
     android:maxResizeHeight="150dp"
     android:targetCellWidth="2"

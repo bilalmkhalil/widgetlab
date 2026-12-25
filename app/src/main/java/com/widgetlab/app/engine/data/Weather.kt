@@ -67,6 +67,7 @@ object WeatherProvider : DataProvider {
         "weather.morning" to "Temperature at 9am (11°)",
         "weather.midday" to "Temperature at 1pm (18°)",
         "weather.night" to "Temperature at 9pm (9°)",
+        "hours.data" to "The next twelve hours: temperature and chance of rain",
     )
 
     private const val PREFS = "weather"
@@ -96,6 +97,10 @@ object WeatherProvider : DataProvider {
         val night: Double? = null,
     )
 
+    /** One hour ahead: when (2026-12-25T14:00), how warm, the chance of rain, and if it is snow. */
+    @Serializable
+    private data class Hour(val at: String, val temp: Double, val rain: Int, val snow: Boolean = false)
+
     @Serializable
     private data class Snapshot(
         val fetched: Long,
@@ -111,6 +116,8 @@ object WeatherProvider : DataProvider {
          * behind after a flight. Null in a reading saved before this was kept.
          */
         val offsetSec: Int? = null,
+        /** Empty in a reading saved before the Hours widget. */
+        val hours: List<Hour> = emptyList(),
     )
 
     fun hasPermission(ctx: Context): Boolean =
@@ -192,10 +199,48 @@ object WeatherProvider : DataProvider {
             out["weather.night"] = deg(d?.night)
         }
 
+        out["hours.data"] = BoardJson.encodeToString(hours(context, snap.takeIf { fresh }, clock, permitted))
+
         if (permitted && (snap == null || now - snap.fetched > STALE_MS) && now - lastTry > RETRY_MS) {
             refresh(context.applicationContext)
         }
     }
+
+    /**
+     * The next twelve hours, and in words the thing worth knowing: when rain starts, or when it
+     * stops. Rain counts from an even chance and is over once it falls under four in ten, so a
+     * forecast hovering around half does not start and stop every hour.
+     */
+    private fun hours(ctx: Context, snap: Snapshot?, clock: LocalDateTime, permitted: Boolean): HoursData {
+        if (snap == null && !permitted) return HoursData(ask = Ask("Rain", "Allow location in WidgetLab"))
+        val from = clock.withMinute(0).withSecond(0).withNano(0)
+        val start = snap?.hours?.indexOfFirst { it.at == from.toString() } ?: -1
+        val next = if (start < 0) emptyList() else snap!!.hours.drop(start).take(12)
+        if (snap == null || next.size < 12) return HoursData(ask = Ask("Rain", "Getting the forecast"))
+        val h24 = android.text.format.DateFormat.is24HourFormat(ctx)
+        fun at(i: Int) = hourLabel(h24, from.hour + i)
+        val wet = next.map { it.rain }
+        val falling = snap.code in 51..99
+        val first = if (falling) 0 else wet.indexOfFirst { it >= RAIN_FROM }
+        val word = if (first >= 0 && next[first].snow) "Snow" else "Rain"
+        val stop = if (first < 0) -1 else (first + 1 until 12).firstOrNull { wet[it] < RAIN_UNTIL } ?: -1
+        val (a, b) = when {
+            falling -> (if (word == "Snow") "Snowing" else "Raining") to
+                if (stop < 0) "Past ${at(11)}" else "Stops at ${at(stop)}"
+            first == 0 -> "$word likely" to if (stop < 0) "Past ${at(11)}" else "Until ${at(stop)}"
+            first > 0 -> "$word from ${at(first)}" to if (stop < 0) "Past ${at(11)}" else "Dry by ${at(stop)}"
+            wet.max() >= RAIN_MAYBE -> "Rain possible" to "Around ${at(wet.indexOf(wet.max()))}"
+            else -> "No rain" to "until ${at(12)}"
+        }
+        return HoursData(
+            temps = listOf(snap.temp.roundToInt()) + next.drop(1).map { it.temp.roundToInt() },
+            rain = wet, labels = listOf("Now") + (1 until 12).map { at(it) }, a = a, b = b,
+        )
+    }
+
+    private const val RAIN_FROM = 50
+    private const val RAIN_UNTIL = 40
+    private const val RAIN_MAYBE = 30
 
     /** Fetches now if nothing has been fetched yet, for right after location access is given. */
     fun refreshIfEmpty(context: Context) {
@@ -225,10 +270,14 @@ object WeatherProvider : DataProvider {
         }
     }
 
-    private fun load(ctx: Context): Snapshot? =
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("snapshot", null)?.let {
-            runCatching { json.decodeFromString<Snapshot>(it) }.getOrNull()
-        }
+    /** The last snapshot decoded, with the text it came from: this is asked for every second. */
+    @Volatile private var decoded: Pair<String, Snapshot?>? = null
+
+    private fun load(ctx: Context): Snapshot? {
+        val text = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("snapshot", null) ?: return null
+        decoded?.let { if (it.first == text) return it.second }
+        return runCatching { json.decodeFromString<Snapshot>(text) }.getOrNull().also { decoded = text to it }
+    }
 
     /**
      * The phone's approximate position, rounded to two decimals. A recent last-known fix is
@@ -292,7 +341,7 @@ object WeatherProvider : DataProvider {
         val f = get(
             "https://api.open-meteo.com/v1/forecast?$at" +
                 "&current=temperature_2m,relative_humidity_2m,weather_code" +
-                "&hourly=temperature_2m&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset" +
+                "&hourly=temperature_2m,precipitation_probability,weather_code&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset" +
                 "&timezone=auto&forecast_days=3&past_days=1" +
                 "&temperature_unit=" + if (fahrenheit) "fahrenheit" else "celsius",
         )
@@ -308,6 +357,12 @@ object WeatherProvider : DataProvider {
         fun hour(date: String, h: Int): Double? {
             val i = hTimes.indexOf("%sT%02d:00".format(Locale.US, date, h))
             return if (i >= 0) hTemps.getOrNull(i) else null
+        }
+        val hRain = hourly?.arr("precipitation_probability")?.map { it.jsonPrimitive.doubleOrNull } ?: emptyList()
+        val hCode = hourly?.arr("weather_code")?.map { it.jsonPrimitive.doubleOrNull } ?: emptyList()
+        val hours = hTimes.mapIndexedNotNull { i, at ->
+            val code = hCode.getOrNull(i)?.roundToInt() ?: 0
+            Hour(at, hTemps.getOrNull(i) ?: return@mapIndexedNotNull null, hRain.getOrNull(i)?.roundToInt() ?: 0, code in 71..77 || code in 85..86)
         }
         val daily = f.obj("daily") ?: return null
         val dates = daily.arr("time")?.map { it.jsonPrimitive.content } ?: return null
@@ -332,6 +387,7 @@ object WeatherProvider : DataProvider {
             aqi = aqi,
             days = days,
             offsetSec = f.num("utc_offset_seconds")?.roundToInt(),
+            hours = hours,
         )
     }
 

@@ -7,6 +7,18 @@
             android:name=".debug.RenderDumpReceiver"
             android:exported="true" />
         <receiver
+            android:name=".debug.BoardCheckReceiver"
+            android:exported="true" />
+        <receiver
+            android:name=".debug.BoardSheetReceiver"
+            android:exported="true" />
+        <receiver
+            android:name=".debug.BoardSvgReceiver"
+            android:exported="true" />
+        <activity
+            android:name=".debug.HomeStandInActivity"
+            android:exported="true" />
+        <receiver
             android:name=".debug.CalibrateReceiver"
             android:exported="true" />
     </application>

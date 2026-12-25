@@ -216,6 +216,12 @@ enum class GraphicKind {
      * [Element.Graphic.flag] is the size it lays out for: square, wide, strip or mini.
      */
     SKY_DIAL,
+
+    /**
+     * The boards drawn whole by BoardPainter, each from its one JSON value (see Boards.kt) in
+     * [Element.Graphic.value]. [Element.Graphic.flag] is "row" at the one-row sizes.
+     */
+    HOURS, COUNTDOWN, NEXT_UP, DATA_USAGE, NET_SPEED, STEPS, WORLD_CLOCK, TOGGLES,
 }
 
 @Serializable
@@ -385,23 +391,25 @@ sealed interface Element {
 
 /**
  * Whether a design shows something that moves by the second: the CPU's own keys (Cores) or the
- * system load (System). Decided by encoding the design and looking for the keys, so a design of
+ * system load (System), and Network speed. Decided by encoding the design and looking for the keys, so a design of
  * your own, or a copy of one of these, counts too. On the Home screen these redraw every second;
  * a preview of one keeps re-reading instead of settling on a single reading.
  */
 fun showsLiveData(design: WidgetDesign): Boolean =
     runCatching {
         val json = DesignJson.encodeToString(design)
-        json.contains("{cpu.") || json.contains("{system.load")
+        json.contains("{cpu.") || json.contains("{system.load") || json.contains("{speed.")
     }.getOrDefault(false)
 
 /**
- * Whether a design paints its own tile, sky and all (today only [GraphicKind.SKY_DIAL]). Such a
+ * Whether a design paints its own tile, sky and all: Today and World clock. Such a
  * design is laid on no tile of the look's own: one underneath would show as a pale rim round
  * the corners, where both outlines are only partly covered.
  */
 fun paintsOwnTile(design: WidgetDesign): Boolean =
-    runCatching { DesignJson.encodeToString(design).contains("\"SKY_DIAL\"") }.getOrDefault(false)
+    runCatching {
+        DesignJson.encodeToString(design).let { it.contains("\"SKY_DIAL\"") || it.contains("\"WORLD_CLOCK\"") }
+    }.getOrDefault(false)
 
 val DesignJson = Json {
     classDiscriminator = "type"

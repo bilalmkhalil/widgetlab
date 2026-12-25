@@ -28,13 +28,18 @@ import com.heytap.quicksearchbox.ui.appwidgets.DesktopSearchWidgetProvider
 import com.widgetlab.app.R
 import com.widgetlab.app.engine.AppSettings
 import com.widgetlab.app.engine.WidgetLook
+import com.widgetlab.app.engine.data.BoardJson
 import com.widgetlab.app.engine.data.DataRegistry
+import com.widgetlab.app.engine.data.TogglesData
 import com.widgetlab.app.engine.model.DesignJson
+import com.widgetlab.app.engine.model.Presets
 import com.widgetlab.app.engine.model.paintsOwnTile
 import com.widgetlab.app.engine.model.showsLiveData
 import com.widgetlab.app.engine.model.SizeClass
 import com.widgetlab.app.engine.model.SizedLayout
 import com.widgetlab.app.engine.model.WidgetDesign
+import com.widgetlab.app.engine.render.BoardPainter
+import com.widgetlab.app.engine.render.ToggleLayout
 import com.widgetlab.app.engine.render.WallpaperAccent
 import com.widgetlab.app.engine.render.WidgetRenderer
 import com.widgetlab.app.engine.store.DesignRepository
@@ -202,8 +207,15 @@ object WidgetUpdater {
      * that turns into place each time the widget comes into view (widget_moon_spin) under the
      * phase shadow sweeping in from full moon (widget_moon_shade), both placed over the moon's spot.
      */
-    private fun buildViews(ctx: Context, id: Int, design: WidgetDesign, values: Map<String, String>): RemoteViews {
-        val (reportedW, reportedH) = WidgetSizes.sizeDp(ctx, id)
+    internal fun buildViews(
+        ctx: Context,
+        id: Int,
+        design: WidgetDesign,
+        values: Map<String, String>,
+        /** The size the launcher reported. Named only by the debug stand-in for a Home screen. */
+        reported: Pair<Float, Float> = WidgetSizes.sizeDp(ctx, id),
+    ): RemoteViews {
+        val (reportedW, reportedH) = reported
         val box = WidgetSizes.box(ctx, reportedW, reportedH)
         // Content is drawn at the size it will be shown at (the predicted box).
         val (w, h) = box.render
@@ -235,6 +247,8 @@ object WidgetUpdater {
             else -> null // Dynamic Color: set from resources below, resolved by the launcher
         }
 
+        val buttons = buttons(ctx, id, design, values, w, h, oneRow = SizeClass.of(w, h).let { it == SizeClass.MINI || it == SizeClass.STRIP })
+
         val debug = ctx.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         fun views(boxW: Float?, boxH: Float?) = RemoteViews(ctx.packageName, layout).apply {
             if (boxW != null && boxH != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -249,6 +263,20 @@ object WidgetUpdater {
                 // Debug builds name the size the launcher picked, for measuring (uiautomator).
                 setContentDescription(view, if (debug && boxW != null) "${design.name} @${boxW}x$boxH" else design.name)
                 setOnClickPendingIntent(view, inert)
+            }
+            for ((i, view) in TAP_VIEWS.withIndex()) {
+                val b = buttons.getOrNull(i)
+                if (b == null || boxW == null) {
+                    setViewVisibility(view, View.GONE)
+                    continue
+                }
+                setViewVisibility(view, View.VISIBLE)
+                setViewLayoutWidth(view, b.rect.width(), TypedValue.COMPLEX_UNIT_DIP)
+                setViewLayoutHeight(view, b.rect.height(), TypedValue.COMPLEX_UNIT_DIP)
+                setViewLayoutMargin(view, RemoteViews.MARGIN_LEFT, b.rect.left, TypedValue.COMPLEX_UNIT_DIP)
+                setViewLayoutMargin(view, RemoteViews.MARGIN_TOP, b.rect.top, TypedValue.COMPLEX_UNIT_DIP)
+                setContentDescription(view, b.label)
+                setOnClickPendingIntent(view, b.tap)
             }
             if (spot != null && shade != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 // The bitmap is fitted (centred) into the box; the moon goes where it lands.
@@ -304,6 +332,30 @@ object WidgetUpdater {
         return views(box.size.first, box.size.second)
     }
 
+    private val TAP_VIEWS = intArrayOf(R.id.widget_tap_0, R.id.widget_tap_1, R.id.widget_tap_2, R.id.widget_tap_3)
+
+    /** A button on the widget: where it is in the box, in dp, and what a tap on it does. */
+    private class Button(val rect: android.graphics.RectF, val label: String, val tap: PendingIntent)
+
+    /** The Toggles widget's buttons, in the same places the drawing puts them. */
+    private fun buttons(
+        ctx: Context, id: Int, design: WidgetDesign, values: Map<String, String>, w: Float, h: Float, oneRow: Boolean,
+    ): List<Button> {
+        if (design.id != Presets.TOGGLES_ID) return emptyList()
+        val data = values["toggles.data"]?.let {
+            runCatching { BoardJson.decodeFromString(TogglesData.serializer(), it) }.getOrNull()
+        } ?: return emptyList()
+        val bh = if (oneRow) BoardPainter.ONE else BoardPainter.TWO
+        val k = h / bh
+        return ToggleLayout.spots(data, w / k, bh).mapNotNull { s ->
+            val item = data.items.firstOrNull { it.key == s.key } ?: return@mapNotNull null
+            Button(
+                android.graphics.RectF(s.x * k, s.y * k, (s.x + s.w) * k, (s.y + s.h) * k),
+                "${item.label}, ${item.state}", ToggleTaps.intent(ctx, id, s.key, data.canSilence),
+            )
+        }
+    }
+
     /** layout/moon_shade_NNN for [phase] (0 new, 0.5 full). */
     @SuppressLint("DiscouragedApi")
     private fun moonShadeLayout(ctx: Context, phase: Float): Int {
@@ -318,7 +370,8 @@ object WidgetUpdater {
         try { android.graphics.Color.parseColor(s) } catch (_: IllegalArgumentException) { fallback }
 
     /**
-     * A tap on a widget does nothing, on purpose: a widget is for reading, and a stray tap on
+     * A tap on a widget does nothing, on purpose (the Toggles widget's buttons are the exception,
+     * and they lie on top of this): a widget is for reading, and a stray tap on
      * the home screen should not throw an activity up. Leaving the handler off is not enough --
      * with no PendingIntent on the view the host opens the app that owns the widget instead,
      * which is the very thing being removed. So the tap is given somewhere to go that goes
@@ -436,18 +489,13 @@ object WidgetSizes {
     data class GridSize(val columns: Int, val rows: Int, val widthDp: Float, val heightDp: Float)
 
     /**
-     * Every span the widget can be put at on this phone, as the launcher would draw it.
+     * The sizes offered: 2x2 and 4x2, on any screen. One row and three columns are
+     * not, by choice; the launcher can still be dragged to 3x2 on the way (widget_frosted_info.xml).
      */
     fun gallery(ctx: Context): List<GridSize> {
-        val dm = ctx.resources.displayMetrics
-        val columns = (dm.widthPixels / CELL_W).toInt().coerceIn(2, 5)
-        return buildList {
-            // Two rows at most: the launcher will not let a widget be resized taller
-            // (widget_frosted_info.xml), so a taller preview would be a size you could never place.
-            for (r in 1..2) for (c in 2..columns) {
-                val (bw, bh, _) = folderBox(ctx, c, r)
-                add(GridSize(c, r, bw, bh))
-            }
+        return listOf(2, 4).map { c ->
+            val (bw, bh, _) = folderBox(ctx, c, 2)
+            GridSize(c, 2, bw, bh)
         }
     }
 

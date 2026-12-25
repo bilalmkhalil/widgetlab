@@ -6,12 +6,15 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.bluetooth.BluetoothAdapter
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.content.res.Configuration
+import android.media.AudioManager
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -38,7 +41,8 @@ import kotlinx.coroutines.launch
  * - the minute ticking (day progress, time left, charge time),
  * - the battery changing (level, charging),
  * - the phone being unlocked, the date, time or time zone changing,
- * - the phone switching between light and dark mode.
+ * - the phone switching between light and dark mode,
+ * - Wi-Fi, Bluetooth and the ringer being switched.
  * This mirrors what the launcher itself does: it only takes in widget updates while the home
  * screen is showing (Android keeps just the latest one for it otherwise). So nothing is drawn
  * while the screen is off or locked, and a widget is only redrawn when something it shows has
@@ -67,6 +71,10 @@ class LiveUpdateService : Service() {
         }
     }
 
+    private val switchReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = refresh(force = false, delayMs = 150)
+    }
+
     override fun onCreate() {
         super.onCreate()
         lastNight = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
@@ -86,6 +94,15 @@ class LiveUpdateService : Service() {
         }
         // System broadcasts only; nothing outside the system can send these.
         ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        // For the Toggles widget. Exported, because Android's Bluetooth sends its own under a
+        // uid that is not the system's; all four are broadcasts only Android itself may send.
+        val switches = IntentFilter().apply {
+            addAction(WifiManager.WIFI_STATE_CHANGED_ACTION)
+            addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
+            addAction(AudioManager.RINGER_MODE_CHANGED_ACTION)
+            addAction(NotificationManager.ACTION_NOTIFICATION_POLICY_ACCESS_GRANTED_CHANGED)
+        }
+        ContextCompat.registerReceiver(this, switchReceiver, switches, ContextCompat.RECEIVER_EXPORTED)
         startTicker()
     }
 
@@ -187,6 +204,7 @@ class LiveUpdateService : Service() {
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(receiver) }
+        runCatching { unregisterReceiver(switchReceiver) }
         scope.cancel()
         super.onDestroy()
     }

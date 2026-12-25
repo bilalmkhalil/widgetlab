@@ -225,6 +225,16 @@ object WidgetRenderer {
         return ColorUtils.HSLToColor(hsl)
     }
 
+    /** The colours a board is drawn in, for the debug build's export to the design canvas. */
+    internal fun boardPalette(ctx: Context, designId: String, mode: String): ResolvedPalette {
+        val design = com.widgetlab.app.engine.model.Presets.all.first { it.id == designId }
+        return when (mode) {
+            "blur" -> blurPalette(ctx, design.palette)
+            "light" -> resolvePalette(ctx, design.lightPalette, false)
+            else -> resolvePalette(ctx, design.palette, true)
+        }
+    }
+
     private fun resolvePalette(ctx: Context, p: Palette, dark: Boolean): ResolvedPalette {
         val auto = WallpaperAccent.accent(ctx, dark)
         return ResolvedPalette(
@@ -651,6 +661,13 @@ internal class LayoutEngine(
             GraphicKind.DIAL -> drawDial(g, c, x, y, w, h, total)
             GraphicKind.DRAIN_RIBBON -> drawDrainRibbon(g, c, x, y, w, h)
             GraphicKind.SKY_DIAL -> drawSkyDial(g, c, x, y, w, h)
+            GraphicKind.HOURS, GraphicKind.COUNTDOWN, GraphicKind.NEXT_UP, GraphicKind.DATA_USAGE,
+            GraphicKind.NET_SPEED, GraphicKind.STEPS, GraphicKind.WORLD_CLOCK, GraphicKind.TOGGLES -> {
+                c.save()
+                c.translate(x, y)
+                BoardPainter(c, w, h, palette, onBlur, oneRow = g.flag == "row").draw(g.kind, resolve(g.value))
+                c.restore()
+            }
             GraphicKind.LINE_CHART -> {
                 // Bleeding reaches for the widget's own edges rather than this box's, but stops
                 // short on the right so the dot on the newest reading is a whole dot. Measuring

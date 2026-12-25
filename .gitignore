@@ -15,3 +15,10 @@ __pycache__/
 # Signing. The key lives outside the repo; this only points at it.
 keystore.properties
 *.jks
+
+# The About hero video and its first and last frames, from the COUI-Kit demo (a ColorOS asset,
+# not under COUI-Kit's MPL licence). Kept locally at the owner's request, not published; the
+# About page falls back to its painted background without them.
+app/src/main/res/raw/about_hero.mp4
+app/src/main/res/drawable-nodpi/about_hero_first_frame.webp
+app/src/main/res/drawable-nodpi/about_hero_last_frame.webp

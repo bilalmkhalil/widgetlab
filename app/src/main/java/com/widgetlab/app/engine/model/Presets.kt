@@ -171,6 +171,9 @@ object Presets {
         ),
     )
 
+    /** The one design with buttons on it. */
+    const val TOGGLES_ID = "toggles"
+
     // ---------------------------------------------------------------- today (sky dial)
 
     private fun skyDial(size: SizeClass, flag: String) = sized(
@@ -898,5 +901,61 @@ object Presets {
         ),
     )
 
-    val all: List<WidgetDesign> = listOf(battery, today, month, storage, memory, phone, system, cores, moon)
+    // ---------------------------------------------------------------- the drawn boards
+
+    /** A design that is one drawing from edge to edge, told only whether it has one row or two. */
+    private fun board(id: String, name: String, kind: GraphicKind, value: String, description: String): WidgetDesign {
+        fun drawing(flag: String) = Column(
+            spacing = 0f, children = listOf(Graphic(kind, value, total = "1", flag = flag, weight = 1f)),
+        )
+        return WidgetDesign(
+            id = id, name = name, description = description, padding = 0f, root = drawing(""),
+            layouts = listOf(
+                sized(SizeClass.SQUARE, padding = 0f, root = drawing("")),
+                sized(SizeClass.WIDE, padding = 0f, root = drawing("")),
+                sized(SizeClass.STRIP, padding = 0f, root = drawing("row")),
+                sized(SizeClass.MINI, padding = 0f, root = drawing("row")),
+            ),
+        )
+    }
+
+    private val hours = board(
+        "hours", "Rain and hours", GraphicKind.HOURS, "{hours.data}",
+        "The next twelve hours: the line is the temperature and each bar an hour's chance of rain. " +
+            "The words say when it starts and when it stops.",
+    )
+    private val countdown = board(
+        "countdown", "Countdown", GraphicKind.COUNTDOWN, "{countdown.data}",
+        "The days to a date you choose. Every lit tick is a day still to come, and one goes out each night.",
+    )
+    private val nextUp = board(
+        "next_up", "Next up", GraphicKind.NEXT_UP, "{nextup.data}",
+        "Your next event and how long you have, over the rest of the day. The gaps are your free time.",
+    )
+    private val usage = board(
+        "data_usage", "Data usage", GraphicKind.DATA_USAGE, "{usage.data}",
+        "Mobile data used this month. The dots carry the line on at your usual rate; if they cross " +
+            "the dashed line, you will run out.",
+    )
+    private val speed = board(
+        "net_speed", "Network speed", GraphicKind.NET_SPEED, "{speed.data}",
+        "What the connection is being used for right now: download above the middle, upload below it.",
+    )
+    private val steps = board(
+        "steps", "Steps", GraphicKind.STEPS, "{steps.data}",
+        "Today's steps and the week behind them, each day filling up to your goal.",
+    )
+    private val worldClock = board(
+        "world_clock", "World clock", GraphicKind.WORLD_CLOCK, "{clock.data}",
+        "Each city under its own sky, with the sun or moon where it is along that city's day or night.",
+    )
+    private val toggles = board(
+        TOGGLES_ID, "Toggles", GraphicKind.TOGGLES, "{toggles.data}",
+        "Wi-Fi, Bluetooth, sound and the flashlight. Tap a circle to switch it on or off.",
+    )
+
+    val all: List<WidgetDesign> = listOf(
+        battery, today, month, storage, memory, phone, system, cores, moon,
+        hours, countdown, nextUp, usage, speed, worldClock, steps, toggles,
+    )
 }

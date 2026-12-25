@@ -80,12 +80,19 @@ launcher on the author's own device; those binaries are deliberately not in this
 | **Memory** | How busy memory is, in a word and a row of ticks |
 | **Storage** | Free space, and how full the phone is, on a capacity bar |
 | **Today** | How far through the day you are, as the sun crossing the sky |
+| **Rain and hours** | The next twelve hours: temperature as a line, chance of rain as bars, and when it starts or stops |
+| **Countdown** | Days to a date you choose, one lit tick for each |
+| **Next up** | The next calendar event, how long until it, and the rest of the day |
+| **Data usage** | Mobile data this month, and where it is heading |
+| **Network speed** | Download and upload over the last minute |
+| **World clock** | Up to four cities, each under its own sky |
+| **Steps** | Today's steps and the week, each day filling up to your goal |
+| **Toggles** | Wi-Fi, Bluetooth, sound and flashlight buttons |
 | **Month** | Every day of the month as a dot: gone, today, still to come |
 | **Phone** | Your phone at a glance: name, system, chip, memory, screen and uptime |
 
-Each one is a single design that carries a different layout at every size, from 2×1 up to 4×4 —
-not one layout scaled up and down. A 2×1 System widget is a figure and a bar; the 4×4 is the full
-dial with curved labels around the rim.
+Each one is a single design with its own layout for 2×2 and for 4×2, not one layout scaled up and
+down. You drag between the two on the Home screen.
 
 The System dial is a polar-area chart rather than a pie: the four readings share no whole, so
 each quarter gets an equal slice of the circle and the radius carries the value. Dotted rings mark
@@ -112,9 +119,10 @@ arbitrary drawing, real typography, and one description that answers at seven si
 
 ```
 engine/model/     Design, Element, SizeClass — the document and its vocabulary
-engine/model/     Presets.kt — the nine designs
+engine/model/     Presets.kt — the seventeen designs
 engine/render/    WidgetRenderer — measure, then draw to a Canvas
 engine/render/    GlassMaterial — the launcher's own glass numbers
+engine/render/    BoardPainter — the eight widgets drawn as one piece
 engine/data/      Battery, memory, storage, CPU, moon maths
 widget/           AppWidget plumbing, live updates, blur target
 ui/               The app itself, in Compose
@@ -149,10 +157,16 @@ For a signed release build, put a `keystore.properties` in the repo root pointin
 keystore (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`); without one the release build
 still assembles, just unsigned. Both that file and `*.jks` are gitignored.
 
-AGP 9.4.1, Kotlin 2.4.20, Compose 1.13, `compileSdk` 37.2, `minSdk` 31, `targetSdk` 36.
+AGP 9.4.1, Kotlin 2.4.20, Compose 1.13, `compileSdk` 37.2, `minSdk` 31, `targetSdk` 28.
+The low target is deliberate: Android lets only apps built for Android 9 or older switch Wi-Fi without
+asking, and Android 12 or older for Bluetooth, which is what the Toggles widget does. Raising it breaks
+both buttons.
 
-Permissions requested: network state, foreground service (for live updates) and boot-completed.
-Nothing is uploaded anywhere; every reading is local.
+Permissions requested: network and Wi-Fi state, foreground service (for live updates) and
+boot-completed. These are asked for only on the page of the widget that needs them: approximate
+location (Today, Rain and hours), calendar (Next up), physical activity (Steps), usage access (Data
+usage), and Bluetooth and Do Not Disturb access (Toggles). The approximate location goes to
+Open-Meteo for the weather; nothing else leaves the phone.
 
 ## Versions
 

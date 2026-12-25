@@ -1,5 +1,50 @@
 package com.widgetlab.app.ui
 
+import android.os.Build
+import com.itos.coui.backdrop.couiBackdrop
+import com.itos.coui.backdrop.rememberCouiBackdrop
+import com.itos.coui.effect.CouiFloatingRenderer
+import com.itos.coui.segmentbutton.SegmentedControl
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerSnapDistance
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.sp
+import com.itos.coui.scroll.couiVerticalScroll
+import com.itos.coui.shape.CouiCapsuleShape
+import com.itos.coui.shape.CouiShape
+import com.itos.coui.icon.Icon
+import com.itos.coui.icons.CouiIcons
+import com.widgetlab.app.R
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -10,6 +55,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.widgetlab.app.engine.data.WeatherProvider
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -92,7 +138,7 @@ private val TOP_GAP = 18.dp
  * square tiles then one wide one gives the page the rhythm of a Home screen rather than a plain
  * two-column list, and it shows each design at both shapes as you scroll.
  */
-private fun isWide(index: Int) = index % 3 == 2
+internal fun isWide(index: Int) = index % 3 == 2
 
 /**
  * The home page: the whole gallery as tiles, each one the real widget drawn by the engine over a
@@ -103,7 +149,7 @@ private fun isWide(index: Int) = index % 3 == 2
  * only fills in if somebody keeps asking. One second is the preview's own beat; a placed widget
  * is slower, since this only runs while the page is actually on screen.
  */
-private suspend fun liveValues(ctx: Context, live: Boolean, onValues: (Map<String, String>) -> Unit) {
+internal suspend fun liveValues(ctx: Context, live: Boolean, onValues: (Map<String, String>) -> Unit) {
     while (true) {
         onValues(withContext(Dispatchers.Default) { DataRegistry.collect(ctx) })
         if (!live) return
@@ -171,7 +217,7 @@ internal fun WidgetGalleryPage(
 }
 
 @Composable
-private fun GalleryTile(
+internal fun GalleryTile(
     design: WidgetDesign,
     values: Map<String, String>,
     size: WidgetSizes.GridSize,
@@ -206,16 +252,18 @@ private fun GalleryTile(
 }
 
 /**
- * One design at every size it can be put at -- what you get after tapping a tile.
+ * One design, in the layout of a store's item page: the widget large at the top on the wallpaper,
+ * a slider through every size it comes in, a picker to try it in each widget look, and below, on a
+ * card that overlaps the picture, its name, what it shows, its sizes and the Add button pinned to
+ * the foot of the screen.
  *
- * The launcher, not the app, decides how big a pinned widget lands, so these are previews rather
- * than choices: they show what the design does with each shape before you add it.
+ * The launcher, not the app, decides how big a pinned widget lands, so the sizes are previews
+ * rather than choices: they show what the design does with each shape before you add it.
  */
 @Composable
 internal fun DesignDetailPage(
     designId: String,
     resumeTick: Int,
-    scroll: LazyListState,
     content: PaddingValues,
     inner: PaddingValues,
     colors: CouiPageColors,
@@ -229,21 +277,25 @@ internal fun DesignDetailPage(
         liveValues(ctx, live) { value = it }
     }
     val sizes = remember { WidgetSizes.gallery(ctx) }
-    val own = remember(design, sizes) {
-        when (design.id) {
-            // Too small for the moon.
-            "moon_phase" -> sizes.filter { it.rows > 1 || it.columns > 2 }
-            else -> sizes
-        }
-    }
-    val look = remember(resumeTick) { AppSettings.look(ctx) }
+    val own = remember(design, sizes) { sizesFor(design, sizes) }
+    val saved = remember(resumeTick) { AppSettings.look(ctx) }
+    // The look tried on this page: starts at the one in Settings, and changes only the preview,
+    // never the saved choice.
+    var look by rememberSaveable(saved) { mutableStateOf(saved) }
     val variation = remember(resumeTick) { AppSettings.variation(ctx) }
-    // The widest size this design offers sets the ruler for the whole page.
-    val widest = remember(own) { own.maxOf { it.widthDp } }
+    // Opens on the 2x2, the shape the gallery shows.
+    val start = remember(own) { own.indexOfFirst { it.columns == 2 && it.rows == 2 }.coerceAtLeast(0) }
+    val pager = rememberPagerState(initialPage = start) { own.size }
+    val scope = rememberCoroutineScope()
+    val blue = remember { Color(android.graphics.Color.parseColor(com.widgetlab.app.engine.model.Brand.BLUE)) }
+    val settle = spring<Float>(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow)
+    val heroBackdrop = rememberCouiBackdrop()
+    // Its own renderer: COUI renderers are never shared between surfaces.
+    val switchRenderer = remember { if (Build.VERSION.SDK_INT >= 34) runCatching { CouiFloatingRenderer.standalone() }.getOrNull() else null }
 
     // Today's weather needs the phone's approximate location; asked for here, on its own page,
     // where it is plain what it is for.
-    val wantsLocation = design.id == "day_arc"
+    val wantsLocation = design.id == "day_arc" || design.id == "hours"
     var located by remember(resumeTick) { mutableStateOf(WeatherProvider.hasPermission(ctx)) }
     val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         located = granted
@@ -256,93 +308,231 @@ internal fun DesignDetailPage(
         }
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().consumeWindowInsets(inner),
-        state = scroll,
-        contentPadding = PaddingValues(
-            start = CouiPageDefaults.rowPadding,
-            end = CouiPageDefaults.rowPadding,
-            top = content.calculateTopPadding() + TOP_GAP,
-            bottom = content.calculateBottomPadding() + BOTTOM_CLEARANCE,
-        ),
-        verticalArrangement = Arrangement.spacedBy(ROW_GAP),
-        overscrollEffect = rememberCouiOverscrollEffect(),
-    ) {
-        item(key = "about") {
-            Column {
-                CouiText(text = design.description, kind = CouiTextKind.ItemSummary, color = colors.summary)
-                Spacer(Modifier.height(CAPTION_GAP + 8.dp))
-                CouiButton(
-                    modifier = Modifier.fillMaxWidth(),
-                    text = "Add to Home screen",
-                    onClick = { add() },
-                    style = CouiButtonStyle.Primary,
-                )
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .consumeWindowInsets(inner)
+                .couiVerticalScroll(rememberScrollState())
+                .padding(top = content.calculateTopPadding() + 4.dp)
+                .padding(horizontal = CouiPageDefaults.rowPadding),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            // The picture, under the page's own header: the widget on the wallpaper, one size
+            // per slide, on a rounded panel like the slider's.
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(HERO_HEIGHT)
+                    .clip(CouiShape(28.dp, 3f)),
+            ) {
+                // The wallpaper on its own layer, recorded so the look switch over it can blur
+                // and refract what lies under it.
+                Box(Modifier.matchParentSize().couiBackdrop(heroBackdrop).wallpaperBehind())
+                HorizontalPager(
+                    state = pager,
+                    flingBehavior = PagerDefaults.flingBehavior(
+                        state = pager,
+                        pagerSnapDistance = PagerSnapDistance.atMost(1),
+                        snapAnimationSpec = settle,
+                    ),
+                    key = { "${own[it].columns}x${own[it].rows}" },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = 20.dp, bottom = 76.dp),
+                ) { index ->
+                    val size = own[index]
+                    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        // Life size where it fits; a wide one on a narrow screen shrinks to the margins.
+                        val fit = minOf(1f, (maxWidth.value - 32f) / size.widthDp, maxHeight.value / size.heightDp)
+                        Box(
+                            Modifier
+                                .width((size.widthDp * fit).dp)
+                                .graphicsLayer {
+                                    // The slide out shrinks and fades a little as the next comes in.
+                                    val away = abs((index - pager.currentPage) - pager.currentPageOffsetFraction).coerceIn(0f, 1f)
+                                    val k = 1f - 0.12f * away
+                                    scaleX = k
+                                    scaleY = k
+                                    alpha = 1f - 0.5f * away
+                                }
+                                .clickable(onClickLabel = "Add ${design.name}") { add() },
+                        ) {
+                            WidgetOnField(
+                                design, values, size, look, variation, size.widthDp, colors.card.toArgb(),
+                                Modifier.fillMaxWidth(),
+                                onWallpaper = true,
+                            )
+                        }
+                    }
+                }
+                // Try it in each widget look, on the wallpaper as on the Home screen.
+                val pickerAt = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)
+                if (Build.VERSION.SDK_INT >= 34) {
+                    // COUI's segmented switch, as glass on the wallpaper; filled if the glass
+                    // renderer could not start.
+                    SegmentedControl(
+                        modifier = pickerAt.padding(horizontal = 16.dp).fillMaxWidth(),
+                        labels = WidgetLook.entries.map { it.title },
+                        selectedIndex = look.ordinal,
+                        onSelected = { look = WidgetLook.entries[it] },
+                        backdrop = if (switchRenderer != null) heroBackdrop else null,
+                        renderer = switchRenderer,
+                    )
+                } else {
+                    LookPicker(look, { look = it }, pickerAt)
+                }
             }
-        }
-        if (wantsLocation && !located) {
-            item(key = "location") {
-                Column {
+
+            // The card: what it shows and the sizes it comes in. Its name is the page's title.
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(CouiShape(24.dp, 3f))
+                    .background(colors.card)
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                androidx.compose.material3.Text(
+                    design.description,
+                    color = colors.summary,
+                    fontSize = 16.sp,
+                    lineHeight = 23.sp,
+                )
+                // The sizes, in step with the slider: tap one to slide to it.
+                // One line always, the chips sharing the card's width evenly; a chip never breaks.
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    own.forEachIndexed { i, size ->
+                        val on = i == pager.currentPage
+                        val bg by animateColorAsState(if (on) blue else colors.background, label = "sizeBg")
+                        val fg by animateColorAsState(if (on) Color.White else colors.title, label = "sizeFg")
+                        androidx.compose.material3.Text(
+                            "${size.columns}×${size.rows}",
+                            color = fg,
+                            fontSize = 14.sp,
+                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 1,
+                            softWrap = false,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(CouiCapsuleShape)
+                                .background(bg)
+                                .clickable(onClickLabel = "Show ${size.columns} by ${size.rows}") {
+                                    scope.launch { pager.animateScrollToPage(i, animationSpec = settle) }
+                                }
+                                .padding(horizontal = 2.dp, vertical = 8.dp),
+                        )
+                    }
+                }
+                if (wantsLocation && !located) {
                     CouiText(
-                        text = "The weather, humidity, air quality and real sunrise and sunset need your " +
+                        text = (if (design.id == "hours") "The forecast needs your " else
+                            "The weather, humidity, air quality and real sunrise and sunset need your ") +
                             "approximate location. It goes to Open-Meteo, a free weather service, about " +
-                            "every half hour, rounded to about a kilometre. Nothing else is sent.",
+                            "every five minutes while the screen is on, rounded to about a kilometre. " +
+                            "Nothing else is sent.",
                         kind = CouiTextKind.ItemSummary,
                         color = colors.summary,
+                        modifier = Modifier.padding(top = 8.dp),
                     )
-                    Spacer(Modifier.height(CAPTION_GAP + 8.dp))
                     CouiButton(
                         modifier = Modifier.fillMaxWidth(),
-                        text = "Allow approximate location",
                         onClick = { askLocation.launch(Manifest.permission.ACCESS_COARSE_LOCATION) },
                         style = CouiButtonStyle.Secondary,
-                    )
+                    ) {
+                        CouiText(text = "Allow approximate location", kind = CouiTextKind.Button)
+                    }
+                }
+                if (design.id == "day_arc") {
+                    Column(Modifier.padding(top = 8.dp)) {
+                        CouiText(
+                            text = "Design inspired by a post from @visualexplr on X.",
+                            kind = CouiTextKind.ItemSummary,
+                            color = colors.summary,
+                        )
+                        CouiText(
+                            text = TODAY_CREDIT_URL.removePrefix("https://"),
+                            kind = CouiTextKind.ItemSummary,
+                            color = blue,
+                            modifier = Modifier
+                                .padding(top = 2.dp)
+                                .clickable(onClickLabel = "Open the post on X") {
+                                    runCatching {
+                                        ctx.startActivity(
+                                            Intent(Intent.ACTION_VIEW, Uri.parse(TODAY_CREDIT_URL))
+                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                        )
+                                    }
+                                },
+                        )
+                    }
                 }
             }
+            BoardOptionsCard(design.id, resumeTick, colors, blue)
+            // Room under the card for the Add button, which floats over the page.
+            Spacer(Modifier.height(inner.calculateBottomPadding() + 76.dp))
         }
-        items(own, key = { "${it.columns}x${it.rows}" }) { size ->
-            Column(Modifier.clickable(onClickLabel = "Add ${design.name}") { add() }) {
-                WidgetOnField(design, values, size, look, variation, widest, colors.card.toArgb(), Modifier.fillMaxWidth(), onWallpaper = true)
-                Spacer(Modifier.height(CAPTION_GAP))
-                CouiText(
-                    text = "${size.columns} × ${size.rows}",
-                    kind = CouiTextKind.ItemTitle,
-                    color = colors.title,
-                )
-            }
-        }
-        if (design.id == "day_arc") {
-            item(key = "credit") {
-                // Titled like the sizes above it; the link alone is the tap target, in the
-                // brand blue so it reads as one.
-                Column {
-                    CouiText(text = "Credit", kind = CouiTextKind.ItemTitle, color = colors.title)
-                    Spacer(Modifier.height(CAPTION_GAP))
-                    CouiText(
-                        text = "Design inspired by a post from @visualexplr on X.",
-                        kind = CouiTextKind.ItemSummary,
-                        color = colors.summary,
-                    )
-                    CouiText(
-                        text = TODAY_CREDIT_URL.removePrefix("https://"),
-                        kind = CouiTextKind.ItemSummary,
-                        color = androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(com.widgetlab.app.engine.model.Brand.BLUE)),
-                        modifier = Modifier
-                            .padding(top = 2.dp)
-                            .clickable(onClickLabel = "Open the post on X") {
-                                runCatching {
-                                    ctx.startActivity(
-                                        Intent(Intent.ACTION_VIEW, Uri.parse(TODAY_CREDIT_URL))
-                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                                    )
-                                }
-                            },
-                    )
-                }
-            }
+
+        // Add, pinned to the foot of the screen.
+        Row(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = inner.calculateBottomPadding() + 20.dp)
+                .height(56.dp)
+                .shadow(14.dp, CouiCapsuleShape, ambientColor = blue, spotColor = blue)
+                .clip(CouiCapsuleShape)
+                .background(blue)
+                .clickable(onClickLabel = "Add ${design.name} to the Home screen") { add() }
+                .padding(horizontal = 30.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(imageVector = CouiIcons.Filled.AddCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+            androidx.compose.material3.Text("Add to Home screen", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
+
+/**
+ * Below Android 14, where COUI's segmented switch is not available: the three widget looks in a
+ * frosted capsule: the one shown is a white pill, the others plain
+ * text. Only the preview changes; Settings keeps the look the widgets really wear.
+ */
+@Composable
+private fun LookPicker(current: WidgetLook, onPick: (WidgetLook) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .clip(CouiCapsuleShape)
+            .background(Color.White.copy(alpha = 0.30f))
+            .padding(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for (l in WidgetLook.entries) {
+            val on = l == current
+            val bg by animateColorAsState(if (on) Color.White else Color.Transparent, label = "lookBg")
+            val fg by animateColorAsState(if (on) Color(0xFF141416) else Color.White, label = "lookFg")
+            androidx.compose.material3.Text(
+                l.title,
+                color = fg,
+                fontSize = 14.sp,
+                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
+                maxLines = 1,
+                modifier = Modifier
+                    .clip(CouiCapsuleShape)
+                    .background(bg)
+                    .clickable(onClickLabel = "Show it as ${l.title}") { onPick(l) }
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+            )
+        }
+    }
+}
+
+/** The picture panel's height. */
+private val HERO_HEIGHT = 340.dp
 
 /**
  * A widget at life size, on the page's own background.
@@ -353,7 +543,7 @@ internal fun DesignDetailPage(
  * colour.
  */
 @Composable
-private fun WidgetOnField(
+internal fun WidgetOnField(
     design: WidgetDesign,
     values: Map<String, String>,
     size: WidgetSizes.GridSize,
@@ -421,3 +611,11 @@ private fun WidgetOnField(
 
 /** Where the Today widget's sky-dial design came from, credited at the foot of its page. */
 private const val TODAY_CREDIT_URL = "https://x.com/visualexplr/status/2130292268028641687"
+
+/** The sizes a design is shown at: every size there is, less any it has no drawing for. */
+internal fun sizesFor(design: WidgetDesign, sizes: List<WidgetSizes.GridSize>): List<WidgetSizes.GridSize> =
+    when (design.id) {
+        // Too small for the moon.
+        "moon_phase" -> sizes.filter { it.rows > 1 || it.columns > 2 }
+        else -> sizes
+    }

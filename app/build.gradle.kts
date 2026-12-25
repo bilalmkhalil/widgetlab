@@ -41,7 +41,13 @@ android {
         applicationId = "com.heytap.quicksearchbox"
         // 31, not 29: COUI-Kit is minSdk 31 and says not to work around it with overrideLibrary.
         minSdk = 31
-        targetSdk = 36
+        // 28, on purpose. The Toggles widget switches Wi-Fi and Bluetooth with one tap and no
+        // question, and Android allows that only to apps built for Android 9 or older (Wi-Fi)
+        // and Android 12 or older (Bluetooth). Read in this phone's own services: ColorOS 17's
+        // WifiServiceImpl.setWifiEnabled and bluetooth/PermissionChecker.enforceCompatChange.
+        // 28 is also the oldest Android 17 runs without a warning. Raise it and both taps fail.
+        // Google Play would refuse it, but this app is not on Play.
+        targetSdk = 28
         // Kept in version.properties so tools/bump_version.py can change it; see docs/VERSIONING.md.
         versionCode = appVersion.getProperty("versionCode").toInt()
         versionName = appVersion.getProperty("versionName")
@@ -70,6 +76,11 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    lint {
+        // See targetSdk above.
+        disable += "ExpiredTargetSdkVersion"
     }
 
     buildFeatures {

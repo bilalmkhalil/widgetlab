@@ -58,5 +58,33 @@
             android:layout_gravity="top|start"
             android:importantForAccessibility="no"
             android:visibility="gone" />
+
+        <!-- The Toggles widget's buttons: empty views laid over the drawn ones to take the tap
+             (see WidgetUpdater.buildViews). Hidden on every other widget. Last, so nothing is
+             put in front of the view the launcher blurs. -->
+        <FrameLayout
+            android:id="@+id/widget_tap_0"
+            android:layout_width="1dp"
+            android:layout_height="1dp"
+            android:layout_gravity="top|start"
+            android:visibility="gone" />
+        <FrameLayout
+            android:id="@+id/widget_tap_1"
+            android:layout_width="1dp"
+            android:layout_height="1dp"
+            android:layout_gravity="top|start"
+            android:visibility="gone" />
+        <FrameLayout
+            android:id="@+id/widget_tap_2"
+            android:layout_width="1dp"
+            android:layout_height="1dp"
+            android:layout_gravity="top|start"
+            android:visibility="gone" />
+        <FrameLayout
+            android:id="@+id/widget_tap_3"
+            android:layout_width="1dp"
+            android:layout_height="1dp"
+            android:layout_gravity="top|start"
+            android:visibility="gone" />
     </FrameLayout>
 </FrameLayout>
