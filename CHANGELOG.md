@@ -2,6 +2,13 @@
 
 Every release of WidgetLab, newest first. How the version number is chosen: [docs/VERSIONING.md](docs/VERSIONING.md).
 
+## 0.7.3 (2026-12-25)
+
+- The Add to Home screen button on a widget's page is now ColorOS's own: hold it and move your finger, and it follows and springs back
+- The app's other hand-made controls are COUI-Kit's too: size switch, cards and rows, chips, plus and minus, section titles, the picker's selection
+- Fixed: searching in slider view while on a later widget could close the app
+- The picker's Cancel button is readable over the pictures
+
 ## 0.7.2 (2026-12-25)
 
 - The screens use the newest ColorOS components (COUI-Kit 17.0.3-alpha2): dragging a button no longer scrolls the page behind it, and floating bars keep the theme's colour in dark mode

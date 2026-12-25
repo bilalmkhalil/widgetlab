@@ -6,10 +6,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -37,10 +34,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.text.style.TextOverflow
+import com.itos.coui.theme.CouiTheme
+import com.itos.coui.radiobutton.RadioButton
+import com.itos.coui.effect.couiButtonFeedback
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.layout.Footer
 import com.itos.coui.layout.Scaffold
@@ -104,6 +105,8 @@ private fun PickerScreen(current: String, onSave: (String) -> Unit, onCancel: ()
             Row(
                 Modifier
                     .fillMaxWidth()
+                    // Solid: the grid scrolls under it, and Cancel is see-through.
+                    .background(colors.background)
                     .navigationBarsPadding()
                     .padding(horizontal = CouiPageDefaults.horizontalMargin, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -143,17 +146,13 @@ private fun PickerScreen(current: String, onSave: (String) -> Unit, onCancel: ()
             }
             items(designs, key = { it.id }) { d ->
                 val selected = d.id == designId
-                val ring by animateColorAsState(
-                    if (selected) colors.accent else Color.Transparent, tween(180), label = "ring",
-                )
+                val source = remember { MutableInteractionSource() }
                 Column(
                     Modifier
                         .clip(CouiPageDefaults.shape)
-                        .background(ring)
-                        .padding(2.dp)
-                        .clip(CouiPageDefaults.shape)
                         .background(colors.card)
-                        .selectable(selected = selected, role = Role.RadioButton) { designId = d.id }
+                        .couiButtonFeedback(CouiTheme.isDark, source, true, list = true)
+                        .selectable(selected, source, null, true, Role.RadioButton) { designId = d.id }
                         .padding(10.dp),
                 ) {
                     BoxWithConstraints(
@@ -167,12 +166,17 @@ private fun PickerScreen(current: String, onSave: (String) -> Unit, onCancel: ()
                         val scale = maxWidth.value / TILE_DP
                         WidgetImage(rememberWidgetBitmap(d, TILE_DP, TILE_H_DP, values, scale), TILE_DP, TILE_H_DP, scale)
                     }
-                    CouiText(
-                        modifier = Modifier.padding(start = 4.dp, top = 10.dp, bottom = 2.dp),
-                        text = d.name,
-                        kind = CouiTextKind.ItemTitle,
-                        color = if (selected) colors.accent else colors.title,
-                    )
+                    Row(Modifier.padding(start = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CouiText(
+                            modifier = Modifier.weight(1f),
+                            text = d.name,
+                            kind = CouiTextKind.ItemTitle,
+                            color = if (selected) colors.accent else colors.title,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        RadioButton(selected = selected)
+                    }
                 }
             }
         }

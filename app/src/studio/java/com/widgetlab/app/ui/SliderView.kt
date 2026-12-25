@@ -6,14 +6,12 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,12 +47,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.imageResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
+import androidx.compose.foundation.text.BasicText
+import com.itos.coui.text.rememberCouiTextStyle
+import com.itos.coui.layout.Item
+import com.itos.coui.layout.Group
+import com.itos.coui.chip.Chip
+import com.itos.coui.button.CouiButtonDefaults
 import com.itos.coui.button.CouiButtonStyle
 import com.itos.coui.layout.CouiPageColors
 import com.itos.coui.layout.CouiPageDefaults
@@ -73,7 +75,6 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sign
-import com.itos.coui.button.Button as CouiButton
 import com.itos.coui.text.Text as CouiText
 
 /**
@@ -120,15 +121,14 @@ internal fun WidgetSliderPage(
             .fillMaxSize()
             .consumeWindowInsets(inner)
             .couiVerticalScroll(rememberScrollState())
-            .padding(top = content.calculateTopPadding() + 4.dp, bottom = content.calculateBottomPadding() + BOTTOM_CLEARANCE)
-            .padding(horizontal = CouiPageDefaults.rowPadding),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .padding(top = content.calculateTopPadding() + 4.dp, bottom = content.calculateBottomPadding() + BOTTOM_CLEARANCE),
     ) {
         if (designs.isEmpty()) return@Column
         // The stage: the wallpaper, pinned to the window as the glass previews read it, so each
         // widget's blur matches the picture around it.
         BoxWithConstraints(
             Modifier
+                .padding(horizontal = CouiPageDefaults.horizontalMargin)
                 .fillMaxWidth()
                 .height(square.heightDp.dp + STAGE_EXTRA)
                 .clip(CouiShape(28.dp, 3f))
@@ -148,11 +148,12 @@ internal fun WidgetSliderPage(
                     pagerSnapDistance = PagerSnapDistance.atMost(1),
                     snapAnimationSpec = settle,
                 ),
-                key = { designs[it].id },
+                // A search can shorten the list while the pager still asks after its old slides.
+                key = { designs.getOrNull(it)?.id ?: it },
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxSize().padding(bottom = DOTS_ROOM),
             ) { index ->
-                val design = designs[index]
+                val design = designs.getOrNull(index) ?: return@HorizontalPager
                 Box(
                     Modifier
                         .width(square.widthDp.dp)
@@ -188,67 +189,47 @@ internal fun WidgetSliderPage(
 
         val active = designs.getOrNull(pager.currentPage) ?: designs.first()
         val sizes = remember(active, gallery) { sizesFor(active, gallery) }
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(CouiShape(24.dp, 3f))
-                .background(colors.card)
-                .padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.Text(
-                    active.name,
-                    color = colors.title,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1,
-                )
-                if (showsLiveData(active)) LiveMark()
-                CouiText(
-                    text = "${pager.currentPage + 1} of ${designs.size}",
-                    kind = CouiTextKind.ItemSummary,
-                    color = colors.summary,
-                )
-            }
+        val blue = remember { Color(android.graphics.Color.parseColor(Brand.BLUE)) }
+        Group(colors = colors) {
+            Item(
+                title = {
+                    CouiText(text = active.name, kind = CouiTextKind.TopBar, color = colors.title, maxLines = 1)
+                },
+                trailing = {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (showsLiveData(active)) LiveMark()
+                        CouiText(
+                            text = "${pager.currentPage + 1} of ${designs.size}",
+                            kind = CouiTextKind.ItemValue,
+                            color = colors.summary,
+                        )
+                    }
+                },
+            )
             // Two lines whatever the text, ending in an ellipsis, so the card does not jump
-            // between widgets and a long description is not cut through a line.
-            androidx.compose.material3.Text(
+            // between widgets and a long description is not cut through a line. COUI's Text has
+            // no least number of lines, so this is its style on the plain one.
+            BasicText(
                 active.description,
-                color = colors.summary,
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
+                style = rememberCouiTextStyle(CouiTextKind.ItemSummary).copy(color = colors.summary),
                 minLines = 2,
                 maxLines = 2,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = CouiPageDefaults.rowPadding),
             )
-            // One line always: a chip never breaks, and a long list scrolls rather than wraps.
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (size in sizes) {
-                    androidx.compose.material3.Text(
-                        "${size.columns}×${size.rows}",
-                        color = colors.title,
-                        fontSize = 13.sp,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier
-                            .clip(CouiCapsuleShape)
-                            .background(colors.background)
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                    )
+            // The sizes it comes in; one opens the widget's own page, where they are shown.
+            Row(
+                Modifier.padding(start = CouiPageDefaults.rowPadding, end = CouiPageDefaults.rowPadding, top = 12.dp, bottom = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                for (size in sizes) Chip(onClick = { onOpen(active.id) }) {
+                    CouiText(text = "${size.columns}×${size.rows}", kind = CouiTextKind.Chip)
                 }
             }
-            CouiButton(
-                modifier = Modifier.fillMaxWidth(),
-                onClick = {
-                    if (!WidgetHelper.requestPin(ctx, active.id, square.columns)) {
-                        toast(ctx, "Long-press your Home screen → Widgets → WidgetLab Helper")
-                    }
-                },
-                style = CouiButtonStyle.Primary,
-            ) {
-                CouiText(text = "Add to Home screen", kind = CouiTextKind.Button)
+            GroupButton("Add to Home screen", CouiButtonStyle.Primary, CouiButtonDefaults.primaryColors(blue)) {
+                if (!WidgetHelper.requestPin(ctx, active.id, square.columns)) {
+                    toast(ctx, "Long-press your Home screen → Widgets → WidgetLab Helper")
+                }
             }
         }
     }
@@ -267,7 +248,7 @@ private fun LiveMark() {
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Box(Modifier.size(6.dp).background(blue, CouiCapsuleShape))
-        androidx.compose.material3.Text("Live", color = blue, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        CouiText(text = "Live", kind = CouiTextKind.GroupTitle, color = blue)
     }
 }
 

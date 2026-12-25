@@ -33,7 +33,6 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.res.imageResource
@@ -49,10 +48,8 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -63,11 +60,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.asImageBitmap
+import com.itos.coui.layout.Item
+import com.itos.coui.icons.CouiIcons
+import com.itos.coui.icon.Icon
 import com.itos.coui.layout.CouiPageColors
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.layout.Divider
@@ -119,7 +118,7 @@ internal fun LiveBlurPanel(selected: GlassVariation, colors: CouiPageColors, onP
     val dark = CouiTheme.isDark
     Divider()
     Column(
-        Modifier.padding(start = CouiPageDefaults.rowPadding, end = CouiPageDefaults.rowPadding, top = 14.dp, bottom = 16.dp),
+        Modifier.padding(start = CouiPageDefaults.rowPadding, end = CouiPageDefaults.rowPadding, top = 14.dp, bottom = 4.dp),
     ) {
         Stage(selected)
         Spacer(Modifier.height(16.dp))
@@ -133,37 +132,18 @@ internal fun LiveBlurPanel(selected: GlassVariation, colors: CouiPageColors, onP
                 for (v in GlassVariation.entries) Lens(v, v == selected, colors, outer, slot) { onPick(v) }
             }
         }
-        Spacer(Modifier.height(14.dp))
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(if (dark) Color(0xFF2A2A2D) else Color(0xFFF2F2F5))
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CouiText(text = selected.title, kind = CouiTextKind.ItemTitle, color = colors.title, maxLines = 1)
-            Spacer(Modifier.weight(1f))
-            CouiText(
-                text = selected.summary,
-                kind = CouiTextKind.ItemSummary,
-                color = colors.summary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.Top) {
-            InfoMark(colors.summary, Modifier.padding(top = 2.dp))
-            Spacer(Modifier.width(10.dp))
-            CouiText(
-                text = "On the Home screen the launcher blurs your wallpaper and draws the edge. " +
-                    "A material sets the tint and the glow.",
-                kind = CouiTextKind.ItemSummary,
-                color = colors.summary,
-            )
-        }
     }
+    Item(title = { TitleText(selected.title, colors) }, summary = { SummaryText(selected.summary, colors) })
+    Item(
+        icon = { Icon(imageVector = CouiIcons.Outlined.Info, contentDescription = null, tint = colors.summary) },
+        title = {
+            SummaryText(
+                "On the Home screen the launcher blurs your wallpaper and draws the edge. " +
+                    "A material sets the tint and the glow.",
+                colors,
+            )
+        },
+    )
 }
 
 /** The wallpaper with the Today 2 × 2 on it, the wallpaper blurred under the tile. */
@@ -282,18 +262,6 @@ private fun Wallpaper(width: Dp, dx: Dp, dy: Dp, modifier: Modifier) {
             layout(c.maxWidth, c.maxHeight) { p.place(dx.roundToPx(), dy.roundToPx()) }
         },
     )
-}
-
-/** A small "i" in a ring, for the note. */
-@Composable
-private fun InfoMark(color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(16.dp)) {
-        val s = size.minDimension
-        val stroke = 1.6.dp.toPx()
-        drawCircle(color, radius = s / 2 - stroke / 2, style = Stroke(stroke))
-        drawLine(color, Offset(s / 2, s * 0.45f), Offset(s / 2, s * 0.72f), stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-        drawCircle(color, radius = stroke * 0.65f, center = Offset(s / 2, s * 0.29f))
-    }
 }
 
 /**

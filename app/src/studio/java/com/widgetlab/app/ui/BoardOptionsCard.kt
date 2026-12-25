@@ -6,11 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,17 +23,25 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
+import com.itos.coui.theme.CouiTheme
+import com.itos.coui.layout.Item
+import com.itos.coui.layout.Group
+import com.itos.coui.layout.Divider
+import com.itos.coui.layout.CouiPageDefaults
+import com.itos.coui.effect.couiButtonFeedback
+import com.itos.coui.chip.Chip
+import com.itos.coui.button.CouiButtonColors
+import com.itos.coui.button.CouiButtonDefaults
 import com.itos.coui.button.CouiButtonStyle
 import com.itos.coui.dialog.CouiDialogAction
 import com.itos.coui.dialog.CouiSingleChoiceItem
@@ -45,8 +49,6 @@ import com.itos.coui.dialog.Dialog
 import com.itos.coui.dialog.SingleChoiceDialog
 import com.itos.coui.layout.CouiPageColors
 import com.itos.coui.picker.CalendarPicker
-import com.itos.coui.shape.CouiCapsuleShape
-import com.itos.coui.shape.CouiShape
 import com.itos.coui.switch.Switch
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.textfield.UnderlinedTextField
@@ -68,31 +70,28 @@ import com.itos.coui.text.Text as CouiText
  * for, and its options. Nothing at all for a widget that needs neither.
  */
 @Composable
-internal fun BoardOptionsCard(designId: String, resumeTick: Int, colors: CouiPageColors, blue: Color) {
+internal fun BoardOptionsCard(designId: String, resumeTick: Int, colors: CouiPageColors) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     /** The placed widgets follow every change at once; the preview above re-reads by itself. */
     val changed: () -> Unit = { scope.launch { WidgetHelper.updateAll(ctx, force = false) } }
     when (designId) {
-        "countdown" -> OptionsCard(colors) { CountdownOptions(ctx, colors, blue, changed) }
+        "countdown" -> Group(colors = colors) { CountdownOptions(ctx, colors, changed) }
         "next_up" -> {
             var allowed by remember(resumeTick) { mutableStateOf(WidgetHelper.holds(ctx, Manifest.permission.READ_CALENDAR)) }
-            if (!allowed) OptionsCard(colors) {
+            if (!allowed) Group(colors = colors) {
                 Permission(
                     Manifest.permission.READ_CALENDAR, "Allow calendar access", colors,
                     "Needs to read your calendar. Events are read on this phone for the widget and are never sent anywhere.",
                 ) { allowed = it; if (it) scope.launch { WidgetHelper.granted(ctx) } }
             }
         }
-        "data_usage" -> OptionsCard(colors) {
+        "data_usage" -> Group(colors = colors) {
             val allowed = remember(resumeTick) { WidgetHelper.hasUsageAccess(ctx) }
             if (!allowed) {
                 Note("Android keeps the mobile data totals behind Usage access, which you switch on in its Settings. The widget reads only the totals.", colors)
-                CouiButton(
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = { openUsageAccess(ctx) },
-                    style = CouiButtonStyle.Secondary,
-                ) { CouiText(text = "Open Usage access", kind = CouiTextKind.Button) }
+                GroupButton("Open Usage access") { openUsageAccess(ctx) }
+                Divider()
             }
             var limit by remember { mutableStateOf(BoardOptions.dataLimitGb(ctx)) }
             var day by remember { mutableStateOf(BoardOptions.dataResetDay(ctx)) }
@@ -105,12 +104,13 @@ internal fun BoardOptionsCard(designId: String, resumeTick: Int, colors: CouiPag
                 }
                 BoardOptions.setDataLimitGb(ctx, limit); changed()
             })
+            Divider()
             Stepper("Starts again on day", "$day", colors, day > 1, day < 31, { by ->
                 day += by
                 BoardOptions.setDataResetDay(ctx, day); changed()
             })
         }
-        "steps" -> OptionsCard(colors) {
+        "steps" -> Group(colors = colors) {
             var allowed by remember(resumeTick) { mutableStateOf(WidgetHelper.holds(ctx, Manifest.permission.ACTIVITY_RECOGNITION)) }
             if (!allowed) Permission(
                 Manifest.permission.ACTIVITY_RECOGNITION, "Allow physical activity", colors,
@@ -122,24 +122,30 @@ internal fun BoardOptionsCard(designId: String, resumeTick: Int, colors: CouiPag
                 BoardOptions.setStepGoal(ctx, goal); changed()
             })
         }
-        "world_clock" -> OptionsCard(colors) { ClockOptions(ctx, colors, blue, changed) }
-        Presets.TOGGLES_ID -> OptionsCard(colors) { ToggleOptions(ctx, resumeTick, colors, blue, changed) }
+        "world_clock" -> Group(colors = colors) { ClockOptions(ctx, colors, changed) }
+        Presets.TOGGLES_ID -> Group(colors = colors) { ToggleOptions(ctx, resumeTick, colors, changed) }
     }
 }
 
+/** A line of explanation, as a row of its own. */
 @Composable
-private fun OptionsCard(colors: CouiPageColors, content: @Composable () -> Unit) = Column(
-    Modifier
-        .fillMaxWidth()
-        .clip(CouiShape(24.dp, 3f))
-        .background(colors.card)
-        .padding(18.dp),
-    verticalArrangement = Arrangement.spacedBy(14.dp),
-) { content() }
+internal fun Note(text: String, colors: CouiPageColors) = Item { SummaryText(text, colors) }
 
+/** A button as wide as its group, on the rows' own margins. */
 @Composable
-private fun Note(text: String, colors: CouiPageColors) =
-    CouiText(text = text, kind = CouiTextKind.ItemSummary, color = colors.summary)
+internal fun GroupButton(
+    text: String,
+    style: CouiButtonStyle = CouiButtonStyle.Secondary,
+    colors: CouiButtonColors = CouiButtonDefaults.secondaryColors(),
+    onClick: () -> Unit,
+) = CouiButton(
+    modifier = Modifier
+        .fillMaxWidth()
+        .padding(start = CouiPageDefaults.rowPadding, end = CouiPageDefaults.rowPadding, top = 6.dp, bottom = 16.dp),
+    onClick = onClick,
+    style = style,
+    colors = colors,
+) { CouiText(text = text, kind = CouiTextKind.Button) }
 
 @Composable
 private fun Permission(permission: String, button: String, colors: CouiPageColors, why: String, onAnswer: (Boolean) -> Unit) {
@@ -150,15 +156,9 @@ private fun Permission(permission: String, button: String, colors: CouiPageColor
         onAnswer(it)
     }
     Note(if (refused) "$why If Android no longer asks, switch it on in the helper's settings." else why, colors)
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        CouiButton(modifier = Modifier.weight(1f), onClick = { ask.launch(permission) }, style = CouiButtonStyle.Secondary) {
-            CouiText(text = button, kind = CouiTextKind.Button)
-        }
-        if (refused) CouiButton(modifier = Modifier.weight(1f), onClick = {
-            runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${Bridge.HELPER}"))) }
-        }, style = CouiButtonStyle.Secondary) {
-            CouiText(text = "App settings", kind = CouiTextKind.Button)
-        }
+    GroupButton(button) { ask.launch(permission) }
+    if (refused) GroupButton("App settings") {
+        runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${Bridge.HELPER}"))) }
     }
 }
 
@@ -175,53 +175,56 @@ private fun openUsageAccess(ctx: Context) {
 @Composable
 private fun Stepper(
     label: String, value: String, colors: CouiPageColors, canLess: Boolean, canMore: Boolean, onStep: (Int) -> Unit,
-) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-    CouiText(text = label, kind = CouiTextKind.ItemTitle, color = colors.title, modifier = Modifier.weight(1f))
-    Round("−", "Less, $label", colors, canLess) { onStep(-1) }
-    androidx.compose.material3.Text(
-        value, color = colors.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
-        maxLines = 1, modifier = Modifier.widthIn(min = 76.dp).padding(horizontal = 8.dp),
-    )
-    Round("+", "More, $label", colors, canMore) { onStep(1) }
-}
-
-@Composable
-private fun Round(sign: String, says: String, colors: CouiPageColors, enabled: Boolean, onClick: () -> Unit) = Box(
-    Modifier
-        .size(44.dp)
-        .clip(CouiCapsuleShape)
-        .background(colors.background)
-        .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-        .semantics { contentDescription = says },
-    contentAlignment = Alignment.Center,
-) {
-    androidx.compose.material3.Text(sign, color = if (enabled) colors.title else colors.disabled, fontSize = 22.sp)
-}
-
-@Composable
-private fun SwitchRow(label: String, note: String, colors: CouiPageColors, on: Boolean, onChange: (Boolean) -> Unit) =
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(end = TRAILING_GAP)) {
-            CouiText(text = label, kind = CouiTextKind.ItemTitle, color = colors.title)
-            CouiText(text = note, kind = CouiTextKind.ItemSummary, color = colors.summary)
+) = Item(
+    title = { TitleText(label, colors) },
+    trailing = {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Round("−", "Less, $label", canLess) { onStep(-1) }
+            CouiText(
+                text = value, kind = CouiTextKind.ItemTitle, color = colors.title, textAlign = TextAlign.Center,
+                maxLines = 1, modifier = Modifier.widthIn(min = 76.dp).padding(horizontal = 8.dp),
+            )
+            Round("+", "More, $label", canMore) { onStep(1) }
         }
-        Switch(checked = on, onCheckedChange = onChange, modifier = Modifier.semantics { contentDescription = label })
-    }
-
-/** A text button in the brand blue, for a small action inside a row. */
-@Composable
-private fun Action(text: String, says: String, blue: Color, onClick: () -> Unit) = androidx.compose.material3.Text(
-    text, color = blue, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1,
-    modifier = Modifier
-        .clip(CouiCapsuleShape)
-        .clickable(role = Role.Button, onClickLabel = says, onClick = onClick)
-        .padding(horizontal = 12.dp, vertical = 12.dp),
+    },
 )
+
+/** COUI's button as a circle, holding one sign. */
+@Composable
+private fun Round(sign: String, says: String, enabled: Boolean, onClick: () -> Unit) = CouiButton(
+    modifier = Modifier.size(44.dp).semantics { contentDescription = says },
+    onClick = onClick,
+    enabled = enabled,
+    contentPadding = PaddingValues(0.dp),
+) { CouiText(text = sign, kind = CouiTextKind.TopBar) }
+
+/** An option with COUI's switch; the whole row turns it. */
+@Composable
+private fun SwitchRow(label: String, note: String, colors: CouiPageColors, on: Boolean, onChange: (Boolean) -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    Item(
+        modifier = Modifier
+            .couiButtonFeedback(CouiTheme.isDark, source, true, list = true)
+            .toggleable(on, source, null, true, Role.Switch, onChange),
+        title = { TitleText(label, colors) },
+        summary = { SummaryText(note, colors) },
+        trailing = {
+            Spacer(Modifier.width(TRAILING_GAP))
+            Switch(checked = on, onCheckedChange = null, onDragCheckedChange = onChange, interactionSource = source)
+        },
+    )
+}
+
+/** A small action inside a row, as COUI's chip. */
+@Composable
+private fun Action(text: String, says: String, onClick: () -> Unit) = Chip(
+    modifier = Modifier.semantics { contentDescription = says }, onClick = onClick,
+) { CouiText(text = text, kind = CouiTextKind.Chip) }
 
 // ---------------------------------------------------------------- countdown
 
 @Composable
-private fun CountdownOptions(ctx: Context, colors: CouiPageColors, blue: Color, changed: () -> Unit) {
+private fun CountdownOptions(ctx: Context, colors: CouiPageColors, changed: () -> Unit) {
     var list by remember { mutableStateOf(BoardOptions.countdowns(ctx).sortedBy { it.date }) }
     var adding by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
@@ -233,23 +236,32 @@ private fun CountdownOptions(ctx: Context, colors: CouiPageColors, blue: Color, 
         changed()
     }
     if (list.isEmpty()) Note("No dates yet, so it counts to New Year. Add your own and the nearest one goes on the ring; the 4×2 shows the next two as well.", colors)
-    for (c in list) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    for (c in list) {
         val day = remember(c.date) { runCatching { LocalDate.parse(c.date) }.getOrNull() }
-        Column(Modifier.weight(1f)) {
-            CouiText(text = c.name, kind = CouiTextKind.ItemTitle, color = colors.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            CouiText(
-                text = (day?.format(DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.getDefault())) ?: c.date) +
-                    if (day != null && day.isBefore(today)) " · passed" else "",
-                kind = CouiTextKind.ItemSummary, color = colors.summary,
-            )
-        }
-        Action("Remove", "Remove ${c.name}", blue) { save(list - c) }
+        Item(
+            title = {
+                CouiText(text = c.name, kind = CouiTextKind.ItemTitle, color = colors.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            },
+            summary = {
+                SummaryText(
+                    (day?.format(DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.getDefault())) ?: c.date) +
+                        if (day != null && day.isBefore(today)) " · passed" else "",
+                    colors,
+                )
+            },
+            trailing = {
+                Spacer(Modifier.width(TRAILING_GAP))
+                Action("Remove", "Remove ${c.name}") { save(list - c) }
+            },
+        )
+        Divider()
     }
-    CouiButton(modifier = Modifier.fillMaxWidth(), onClick = {
+    if (list.isNotEmpty()) Spacer(Modifier.height(10.dp))
+    GroupButton("Add a date") {
         name = ""
         date = today.plusDays(1)
         adding = true
-    }, style = CouiButtonStyle.Secondary) { CouiText(text = "Add a date", kind = CouiTextKind.Button) }
+    }
 
     Dialog(
         visible = adding, onDismissRequest = { adding = false }, title = "Add a date",
@@ -274,7 +286,7 @@ private fun CountdownOptions(ctx: Context, colors: CouiPageColors, blue: Color, 
 // ---------------------------------------------------------------- world clock
 
 @Composable
-private fun ClockOptions(ctx: Context, colors: CouiPageColors, blue: Color, changed: () -> Unit) {
+private fun ClockOptions(ctx: Context, colors: CouiPageColors, changed: () -> Unit) {
     var cities by remember { mutableStateOf(BoardOptions.cities(ctx).filter { Cities.find(it) != null }.take(4)) }
     var four by remember { mutableStateOf(BoardOptions.clockFour(ctx)) }
     var picking by remember { mutableStateOf(-1) }
@@ -285,18 +297,24 @@ private fun ClockOptions(ctx: Context, colors: CouiPageColors, blue: Color, chan
     }
     Note("The first two are the ones the smaller sizes show.", colors)
     cities.forEachIndexed { i, id ->
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                CouiText(text = Cities.find(id)?.name ?: id, kind = CouiTextKind.ItemTitle, color = colors.title)
-                if (id == "home") CouiText(text = "Where the phone is", kind = CouiTextKind.ItemSummary, color = colors.summary)
-            }
-            Action("Change", "Change ${Cities.find(id)?.name}", blue) { picking = i }
-            if (cities.size > 2) Action("Remove", "Remove ${Cities.find(id)?.name}", blue) { save(cities.filterIndexed { k, _ -> k != i }) }
-        }
+        Divider()
+        Item(
+            title = { TitleText(Cities.find(id)?.name ?: id, colors) },
+            summary = if (id == "home") ({ SummaryText("Where the phone is", colors) }) else null,
+            trailing = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Action("Change", "Change ${Cities.find(id)?.name}") { picking = i }
+                    if (cities.size > 2) Action("Remove", "Remove ${Cities.find(id)?.name}") { save(cities.filterIndexed { k, _ -> k != i }) }
+                }
+            },
+        )
     }
-    if (cities.size < 4) CouiButton(
-        modifier = Modifier.fillMaxWidth(), onClick = { picking = cities.size }, style = CouiButtonStyle.Secondary,
-    ) { CouiText(text = "Add a city", kind = CouiTextKind.Button) }
+    Divider()
+    if (cities.size < 4) {
+        Spacer(Modifier.height(10.dp))
+        GroupButton("Add a city") { picking = cities.size }
+        Divider()
+    }
     SwitchRow("Four cities on the 2×2", "Off, it shows two with their skies.", colors, four) {
         four = it
         BoardOptions.setClockFour(ctx, it)
@@ -324,14 +342,15 @@ private fun ClockOptions(ctx: Context, colors: CouiPageColors, blue: Color, chan
 // ---------------------------------------------------------------- toggles
 
 @Composable
-private fun ToggleOptions(ctx: Context, resumeTick: Int, colors: CouiPageColors, blue: Color, changed: () -> Unit) {
+private fun ToggleOptions(ctx: Context, resumeTick: Int, colors: CouiPageColors, changed: () -> Unit) {
     val canSilence = remember(resumeTick) { WidgetHelper.canSilence(ctx) }
     if (!canSilence) {
         Note("Sound can switch to silent only with Do Not Disturb access, which you allow once in Settings.", colors)
-        CouiButton(modifier = Modifier.fillMaxWidth(), onClick = {
+        GroupButton("Allow Do Not Disturb access") {
             runCatching { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
                 .onFailure { toast(ctx, "Settings → Do Not Disturb access → WidgetLab Helper") }
-        }, style = CouiButtonStyle.Secondary) { CouiText(text = "Allow Do Not Disturb access", kind = CouiTextKind.Button) }
+        }
+        Divider()
     }
     var names by remember { mutableStateOf(BoardOptions.toggleNames(ctx)) }
     SwitchRow("Names on the 2×2", "A small name under each button.", colors, names) {

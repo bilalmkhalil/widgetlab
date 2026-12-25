@@ -11,7 +11,6 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.compose.ui.viewinterop.AndroidView
 import android.net.Uri
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,9 +45,7 @@ import kotlin.math.cos
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.itos.coui.icon.Icon
 import com.itos.coui.icons.CouiIcons
 import com.itos.coui.layout.CouiPageColors
@@ -58,7 +55,6 @@ import com.itos.coui.layout.Item
 import com.itos.coui.scroll.couiVerticalScroll
 import com.itos.coui.shape.CouiShape
 import com.itos.coui.text.CouiTextKind
-import com.widgetlab.app.engine.model.Brand
 import com.itos.coui.text.Text as CouiText
 
 /** Who made WidgetLab, and where to find them. */
@@ -97,8 +93,7 @@ internal fun AboutPage(
     ) {
         AboutHero(version)
 
-        GroupHeader("App", colors)
-        Group(colors = colors) {
+        Group(title = "App", colors = colors) {
             Item(title = { TitleText("Version", colors) }, trailing = { Value("$version ($build)", colors) })
             Divider()
             Item(title = { TitleText("Built on", colors) }, trailing = { Value("COUI-Kit · ColorOS 17", colors) })
@@ -106,8 +101,7 @@ internal fun AboutPage(
             LinkRow("Source code", "github.com/bilalmkhalil/widgetlab", colors) { open(SOURCE) }
         }
 
-        GroupHeader("Made by", colors)
-        Group(colors = colors) {
+        Group(title = "Made by", colors = colors) {
             Item(title = { TitleText("Developer", colors) }, trailing = { Value(AUTHOR, colors) })
             WEBSITE?.let { site ->
                 Divider()
@@ -117,8 +111,8 @@ internal fun AboutPage(
             LinkRow("GitHub", "github.com/bilalmkhalil", colors) { open(GITHUB) }
         }
 
-        GroupHeader("Credits", colors)
         Group(
+            title = "Credits",
             footer = "Widgets are drawn on your phone from its own data. Only Today and Rain and hours " +
                 "reach out: they send your approximate location to Open-Meteo for the weather.",
             colors = colors,
@@ -164,19 +158,8 @@ private fun AboutHero(version: String) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            androidx.compose.material3.Text(
-                "WidgetLab",
-                color = Color.White,
-                fontSize = 40.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.8).sp,
-            )
-            androidx.compose.material3.Text(
-                "Version $version",
-                color = Color.White.copy(alpha = 0.85f),
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium,
-            )
+            CouiText(text = "WidgetLab", kind = CouiTextKind.HomeTitle, color = Color.White)
+            CouiText(text = "Version $version", kind = CouiTextKind.ItemTitle, color = Color.White.copy(alpha = 0.85f))
         }
     }
 }
@@ -360,7 +343,7 @@ private fun Value(text: String, colors: CouiPageColors) = Row(verticalAlignment 
 
 /** A row that opens a link: its label, where it goes, and COUI's own arrow. */
 @Composable
-private fun LinkRow(title: String, value: String, colors: CouiPageColors, onClick: () -> Unit) = Item(
+internal fun LinkRow(title: String, value: String, colors: CouiPageColors, onClick: () -> Unit) = Item(
     onClick = onClick,
     title = { TitleText(title, colors) },
     trailing = {

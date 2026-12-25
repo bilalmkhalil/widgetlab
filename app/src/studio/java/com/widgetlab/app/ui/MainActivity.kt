@@ -1,9 +1,7 @@
 package com.widgetlab.app.ui
 
 import android.content.Context
-import android.appwidget.AppWidgetManager
 import android.content.Intent
-import android.graphics.RectF
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -13,17 +11,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -37,17 +32,14 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.itos.coui.segmentbutton.SegmentedControl
+import com.itos.coui.button.CouiButtonDefaults
 import com.itos.coui.icon.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -56,7 +48,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -64,36 +55,22 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.lifecycleScope
 import com.itos.coui.effect.CouiFloatingRenderer
 import com.itos.coui.effect.couiButtonFeedback
 import com.itos.coui.input.CouiHapticFeedback
 import com.itos.coui.input.performCouiHapticFeedback
-import com.itos.coui.backdrop.couiBackdrop
-import com.itos.coui.backdrop.drawCouiBackdrop
-import com.itos.coui.backdrop.rememberCouiBackdrop
-import com.itos.coui.chip.ChipTabRow
-import com.itos.coui.chip.CouiChipTabItem
-import androidx.compose.foundation.layout.offset
 import com.itos.coui.layout.CouiPageColors
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.layout.Divider
@@ -103,10 +80,8 @@ import com.itos.coui.layout.Scaffold
 import com.itos.coui.navigation.CouiNavigationItem
 import com.itos.coui.navigation.NavigationBar
 import com.itos.coui.navigation.CouiNavigationBarAction
-import com.itos.coui.scroll.rememberCouiOverscrollEffect
 import com.itos.coui.switch.Switch
 import com.itos.coui.scroll.couiVerticalScroll
-import com.itos.coui.shape.CouiCapsuleShape
 import com.itos.coui.menu.CouiMenuItem
 import com.itos.coui.menu.Menu
 import com.itos.coui.menu.couiMenuAnchor
@@ -121,25 +96,15 @@ import com.itos.coui.topappbar.CouiTopAppBarDefaults
 import com.itos.coui.topappbar.TopAppBarButton
 import com.itos.coui.topappbar.LargeTopAppBar
 import com.widgetlab.app.engine.AppSettings
-import com.widgetlab.app.engine.GlassVariation
 import com.widgetlab.app.engine.SystemMaterial
 import com.widgetlab.app.engine.WidgetLook
-import com.widgetlab.app.engine.model.WidgetDesign
-import com.widgetlab.app.engine.render.GlassMaterial
-import com.widgetlab.app.engine.render.LAUNCHER_BLUR_CORNER_DP
 import com.widgetlab.app.engine.render.WallpaperAccent
-import com.widgetlab.app.engine.render.systemCornerRadiusDp
-import com.widgetlab.app.engine.render.WidgetRenderer
 import com.widgetlab.app.engine.store.DesignRepository
-import com.widgetlab.app.widget.WidgetSizes
 import com.widgetlab.app.helper.HelperInstaller
 import com.widgetlab.app.helper.WidgetHelper
 import com.widgetlab.app.bridge.Bridge
 import com.itos.coui.icons.CouiIcons
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlin.math.min
 import com.itos.coui.button.Button as CouiButton
 import com.itos.coui.button.CouiButtonStyle
 import com.itos.coui.text.Text as CouiText
@@ -383,12 +348,11 @@ private fun BackButton(colors: CouiPageColors, onBack: () -> Unit) {
             Icon(imageVector = icon, contentDescription = "Back", tint = colors.title)
         }
     } else {
-        Box(
-            Modifier
-                .size(40.dp)
-                .clip(CouiCapsuleShape)
-                .clickable(onClick = onBack),
-            contentAlignment = Alignment.Center,
+        CouiButton(
+            modifier = Modifier.size(44.dp),
+            onClick = onBack,
+            style = CouiButtonStyle.Transparent,
+            contentPadding = PaddingValues(0.dp),
         ) {
             Icon(imageVector = icon, contentDescription = "Back", tint = colors.title)
         }
@@ -442,72 +406,37 @@ private fun BottomBar(
     }
 }
 
-/** The fallback bar: the same two destinations, drawn flat on a card. */
+/** The fallback bar: the same two destinations on COUI's filled switch, and its button beside it. */
 @Composable
 private fun PlainBottomBar(
     items: List<CouiNavigationItem>,
     selected: Int,
     action: CouiNavigationBarAction,
     onSelect: (Int) -> Unit,
+) = Row(
+    Modifier
+        .fillMaxWidth()
+        .navigationBarsPadding()
+        .padding(horizontal = CouiPageDefaults.rowPadding, vertical = 8.dp),
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
+    verticalAlignment = Alignment.CenterVertically,
 ) {
-    val dark = isSystemInDarkTheme()
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = CouiPageDefaults.rowPadding, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-    Row(
-        Modifier
-            .weight(1f)
-            .clip(CouiCapsuleShape)
-            .background(MaterialTheme.colorScheme.surfaceBright)
-            .selectableGroup(),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        items.forEachIndexed { i, item ->
-            val on = i == selected
-            val tint by animateColorAsState(
-                if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                label = "bar tint",
-            )
-            val source = remember { MutableInteractionSource() }
-            Column(
-                Modifier
-                    .weight(1f)
-                    .couiButtonFeedback(dark, source, true)
-                    .selectable(on, source, null, true, Role.Tab) { onSelect(i) }
-                    .padding(vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Icon(
-                    imageVector = if (on) item.selectedIcon else item.icon,
-                    contentDescription = null,
-                    tint = tint,
-                    modifier = Modifier.size(24.dp),
-                )
-                Spacer(Modifier.height(2.dp))
-                CouiText(text = item.title, kind = CouiTextKind.GroupTitle, color = tint)
-            }
-        }
-    }
-    // The view button, as its own circle beside the bar, like COUI's floating one.
-    if (action.visible) {
-        Box(
-            Modifier
-                .size(56.dp)
-                .clip(CouiCapsuleShape)
-                .background(BrandBlue)
-                .clickable(onClickLabel = action.contentDescription) { action.onClick?.invoke() },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(imageVector = action.icon, contentDescription = action.contentDescription, tint = Color.White)
-        }
-    }
-    }
+    SegmentedControl(
+        modifier = Modifier.weight(1f).height(56.dp),
+        labels = items.map { it.title },
+        selectedIndex = selected,
+        onSelected = onSelect,
+        // Solid, as pages scroll under it, so the pill needs a colour of its own to show.
+        containerColor = MaterialTheme.colorScheme.surfaceBright,
+        indicatorColor = BrandBlue.copy(alpha = 0.2f),
+    )
+    if (action.visible) CouiButton(
+        modifier = Modifier.size(56.dp),
+        onClick = { action.onClick?.invoke() },
+        style = CouiButtonStyle.Primary,
+        colors = CouiButtonDefaults.primaryColors(BrandBlue),
+        contentPadding = PaddingValues(0.dp),
+    ) { Icon(imageVector = action.icon, contentDescription = action.contentDescription) }
 }
 
 /** A list row's padding: the group's ends get a little more room than the rows between them. */
@@ -611,8 +540,7 @@ private fun SettingsPage(
         val version = remember {
             runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: ""
         }
-        GroupHeader("About", colors)
-        Group(colors = colors) {
+        Group(title = "About", colors = colors) {
             // Opens the About page: version, who made it, links and credits.
             Item(
                 onClick = onAbout,
@@ -637,31 +565,6 @@ private fun SettingsPage(
 }
 
 /**
- * A section header above a [Group].
- *
- * COUI draws `Group(title = ...)` at its `GroupTitle` kind, which is 12sp -- smaller than the 13sp
- * summary text inside the card, so the heading ended up lighter than the body it introduces. The
- * title slot takes a plain String with no style to override, so the only way up is to draw the
- * header here and leave Group's own title unset.
- *
- * Placement is measured off COUI's own, so the swap is invisible apart from the size: 16dp inside
- * the card's edge, which is 32dp from the screen, and about 9dp of air above the card.
- *
- * Group keeps a top margin of its own whether or not it draws a title, which left the header
- * stranded 26dp above the card instead of 9. The offset drops the text into that margin without
- * changing the space the header takes, which is the only way down from outside the component.
- */
-@Composable
-internal fun GroupHeader(text: String, colors: CouiPageColors) = CouiText(
-    text = text,
-    kind = CouiTextKind.ItemValue,
-    color = colors.summary,
-    modifier = Modifier
-        .padding(start = 32.dp, end = 32.dp, top = 14.dp)
-        .offset(y = 8.dp),
-)
-
-/**
  * Live Blur, Dynamic Color or Solid: a switch per look, turning one on turns the others off. The
  * glass materials belong to Live Blur, so they unfold under its row when it is on, with a preview.
  */
@@ -675,8 +578,7 @@ private fun LookSettings(resumeTick: Int, colors: CouiPageColors) {
     var variation by remember { mutableStateOf(AppSettings.variation(ctx)) }
     val blur = remember(resumeTick) { SystemMaterial.blurState(ctx) }
     val last = WidgetLook.entries.size - 1
-    GroupHeader("Widget look", colors)
-    Group(colors = colors) {
+    Group(title = "Widget look", colors = colors) {
         Column(Modifier.selectableGroup().animateContentSize(tween(220))) {
             for ((i, option) in WidgetLook.entries.withIndex()) {
                 if (i > 0) Divider()
@@ -769,8 +671,7 @@ private fun HelperGroup(state: WidgetHelper.State, colors: CouiPageColors) {
         runCatching { ctx.packageManager.getPackageInfo(Bridge.HELPER, 0).versionName }.getOrNull()
     }
     val fixable = state == WidgetHelper.State.MISSING || state == WidgetHelper.State.OUTDATED
-    GroupHeader("Widget helper", colors)
-    Group(colors = colors) {
+    Group(title = "Widget helper", colors = colors) {
         Item(
             // The same pop-up as on the first run, which walks through the install.
             onClick = if (fixable) ({ HelperInstaller.nudge() }) else null,
@@ -828,8 +729,7 @@ private fun UpdatesGroup(resumeTick: Int, colors: CouiPageColors) {
     val unrestricted = remember(resumeTick) {
         ctx.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(Bridge.HELPER)
     }
-    GroupHeader("Updates", colors)
-    Group(colors = colors) {
+    Group(title = "Updates", colors = colors) {
         Item(
             onClick = {
                 // ColorOS keeps "Allow background activity" and "Allow auto launch" under
