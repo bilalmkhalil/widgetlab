@@ -50,6 +50,12 @@ draws its real folder material on that view: live blur, frost and the hairline o
 The `applicationId` is `com.heytap.quicksearchbox` for a second reason — it is what makes the
 launcher round the blur at the folder's corner radius rather than the widget's.
 
+**Two apps, one file.** ColorOS takes any app by that name for its own search app: it draws the
+search icon over the app's own and leaves it out of recent apps. So the name is worn by a helper
+with no icon and no screens, which draws the widgets, reads their data and holds the permissions.
+WidgetLab itself is an ordinary app, `com.widgetlab.app`, with the catalog and the settings. The
+helper's APK is packed inside WidgetLab's, and WidgetLab asks to install it the first time it opens.
+
 **What this costs.** The same identity is on the launcher's widget-optimisation *disable* list, so
 these widgets cannot be stacked, and no name appears under them on the home screen
 (`WidgetAlignUtils.shouldShowWidgetName` gates both). Blur and caption are mutually exclusive.
@@ -63,7 +69,8 @@ name, expect the install to fail or to collide. Check before you install:
 adb shell pm list packages | grep quicksearchbox
 ```
 
-If that prints `com.heytap.quicksearchbox`, this build is not for your device.
+If that prints `com.heytap.quicksearchbox`, and you have not had WidgetLab before, this build is not
+for your device.
 
 No hidden APIs are called, nothing is rooted or patched, and no OPPO code is bundled. The whole
 trick is a class name and a view tag. Everything above was established by reading a dump of the
@@ -141,28 +148,32 @@ A signed APK is attached to each [release](https://github.com/bilalmkhalil/widge
 Read the package-name warning above first — it is the one thing that can go wrong on install.
 
 It is signed with a personal key, not a Play Store one, so Android will want you to allow
-installation from wherever you downloaded it.
+installation from wherever you downloaded it. On its first run WidgetLab asks the same once for
+itself, to install its helper. Uninstalling it means removing both, under Settings → Apps.
 
 ## Build
 
 ```bash
-./gradlew :app:assembleDebug
+./gradlew :app:assembleStudioDebug
 ```
 
 ```bash
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/studio/debug/app-studio-debug.apk
 ```
+
+That builds the helper too and packs it in. `app/src/studio` is WidgetLab, `app/src/helper` is the
+helper, and `app/src/main` is what both draw with. Both must be signed with the same key.
 
 For a signed release build, put a `keystore.properties` in the repo root pointing at your own
 keystore (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`); without one the release build
 still assembles, just unsigned. Both that file and `*.jks` are gitignored.
 
-AGP 9.4.1, Kotlin 2.4.20, Compose 1.13, `compileSdk` 37.2, `minSdk` 31, `targetSdk` 28.
-The low target is deliberate: Android lets only apps built for Android 9 or older switch Wi-Fi without
+AGP 9.4.1, Kotlin 2.4.20, Compose 1.13, `compileSdk` 37.2, `minSdk` 31, `targetSdk` 36 for
+WidgetLab and 28 for the helper. The low target is deliberate: Android lets only apps built for Android 9 or older switch Wi-Fi without
 asking, and Android 12 or older for Bluetooth, which is what the Toggles widget does. Raising it breaks
 both buttons.
 
-Permissions requested: network and Wi-Fi state, foreground service (for live updates) and
+WidgetLab itself asks only to install the helper. The helper's permissions: network and Wi-Fi state, foreground service (for live updates) and
 boot-completed. These are asked for only on the page of the widget that needs them: approximate
 location (Today, Rain and hours), calendar (Next up), physical activity (Steps), usage access (Data
 usage), and Bluetooth and Do Not Disturb access (Toggles). The approximate location goes to

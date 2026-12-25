@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- The Today widget's weather: the approximate location goes to Open-Meteo, a free weather
+         service with no account, about every five minutes while the screen is on. Nothing else is
+         sent anywhere. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Next up: today's and tomorrow's events, read on the phone and never sent anywhere. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- Steps: the phone's own step counter. -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <!-- Data usage: mobile data totals. Switched on by hand in Settings, under Usage access. -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+    <!-- Toggles: reading and switching Wi-Fi and Bluetooth, and silencing the
+         ringer (which Android counts as Do Not Disturb). The flashlight needs none. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <!-- The first two are what an app built for Android 9 holds; the third is their name now. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <uses-feature android:name="android.hardware.wifi" android:required="false" />
+    <!-- Live widget updates: a small service that redraws the widgets as things change. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <application
+        android:name=".HelperApp"
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.WidgetLab">
+
+        <!-- No launcher entry: the helper is not something to open. WidgetLab reaches it through
+             the three below, and each one turns away anything not signed with the same key. -->
+        <provider
+            android:name=".bridge.BridgeProvider"
+            android:authorities="com.widgetlab.helper.bridge"
+            android:exported="true" />
+        <activity
+            android:name=".bridge.PinActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <activity
+            android:name=".bridge.AccessActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- The launcher opens this to set a widget up; it passes the question on to WidgetLab. -->
+        <activity
+            android:name=".ui.ConfigureActivity"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <!-- The one WidgetLab widget type; each placed widget shows the design picked for it.
+             The launcher draws its own live folder blur only behind a widget with exactly this
+             class name (see DesktopSearchWidgetProvider), so every design uses it. -->
+        <receiver
+            android:name="com.heytap.quicksearchbox.ui.appwidgets.DesktopSearchWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_frosted_info" />
+            <!-- pin pictures: the same widget with another picture and starting size, one per design
+                 and size, for the launcher's Add pop-up. Written by tools/gen_pin_pictures.py. -->
+            <meta-data android:name="pin.battery_zones.2" android:resource="@xml/pin_battery_zones_2" />
+            <meta-data android:name="pin.battery_zones.4" android:resource="@xml/pin_battery_zones_4" />
+            <meta-data android:name="pin.countdown.2" android:resource="@xml/pin_countdown_2" />
+            <meta-data android:name="pin.countdown.4" android:resource="@xml/pin_countdown_4" />
+            <meta-data android:name="pin.cpu_cores.2" android:resource="@xml/pin_cpu_cores_2" />
+            <meta-data android:name="pin.cpu_cores.4" android:resource="@xml/pin_cpu_cores_4" />
+            <meta-data android:name="pin.data_usage.2" android:resource="@xml/pin_data_usage_2" />
+            <meta-data android:name="pin.data_usage.4" android:resource="@xml/pin_data_usage_4" />
+            <meta-data android:name="pin.day_arc.2" android:resource="@xml/pin_day_arc_2" />
+            <meta-data android:name="pin.day_arc.4" android:resource="@xml/pin_day_arc_4" />
+            <meta-data android:name="pin.hours.2" android:resource="@xml/pin_hours_2" />
+            <meta-data android:name="pin.hours.4" android:resource="@xml/pin_hours_4" />
+            <meta-data android:name="pin.memory_ticks.2" android:resource="@xml/pin_memory_ticks_2" />
+            <meta-data android:name="pin.memory_ticks.4" android:resource="@xml/pin_memory_ticks_4" />
+            <meta-data android:name="pin.month_dots.2" android:resource="@xml/pin_month_dots_2" />
+            <meta-data android:name="pin.month_dots.4" android:resource="@xml/pin_month_dots_4" />
+            <meta-data android:name="pin.moon_phase.2" android:resource="@xml/pin_moon_phase_2" />
+            <meta-data android:name="pin.moon_phase.4" android:resource="@xml/pin_moon_phase_4" />
+            <meta-data android:name="pin.net_speed.2" android:resource="@xml/pin_net_speed_2" />
+            <meta-data android:name="pin.net_speed.4" android:resource="@xml/pin_net_speed_4" />
+            <meta-data android:name="pin.next_up.2" android:resource="@xml/pin_next_up_2" />
+            <meta-data android:name="pin.next_up.4" android:resource="@xml/pin_next_up_4" />
+            <meta-data android:name="pin.phone_info.2" android:resource="@xml/pin_phone_info_2" />
+            <meta-data android:name="pin.phone_info.4" android:resource="@xml/pin_phone_info_4" />
+            <meta-data android:name="pin.steps.2" android:resource="@xml/pin_steps_2" />
+            <meta-data android:name="pin.steps.4" android:resource="@xml/pin_steps_4" />
+            <meta-data android:name="pin.storage_ruler.2" android:resource="@xml/pin_storage_ruler_2" />
+            <meta-data android:name="pin.storage_ruler.4" android:resource="@xml/pin_storage_ruler_4" />
+            <meta-data android:name="pin.system_stats.2" android:resource="@xml/pin_system_stats_2" />
+            <meta-data android:name="pin.system_stats.4" android:resource="@xml/pin_system_stats_4" />
+            <meta-data android:name="pin.toggles.2" android:resource="@xml/pin_toggles_2" />
+            <meta-data android:name="pin.toggles.4" android:resource="@xml/pin_toggles_4" />
+            <meta-data android:name="pin.world_clock.2" android:resource="@xml/pin_world_clock_2" />
+            <meta-data android:name="pin.world_clock.4" android:resource="@xml/pin_world_clock_4" />
+            <!-- /pin pictures -->
+        </receiver>
+        <receiver
+            android:name=".widget.PinCallbackReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".widget.ToggleReceiver"
+            android:exported="false" />
+        <activity
+            android:name=".widget.ToggleActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <service
+            android:name=".widget.LiveUpdateService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the app's home screen widgets current (clock, battery) while the screen is on" />
+        </service>
+
+        <receiver
+            android:name=".widget.BootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

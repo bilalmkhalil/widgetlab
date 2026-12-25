@@ -2,6 +2,16 @@
 
 Every release of WidgetLab, newest first. How the version number is chosen: [docs/VERSIONING.md](docs/VERSIONING.md).
 
+## 0.7.1 (2026-12-25)
+
+- The Add to Home screen pop-up shows the widget you picked, at the size you picked, and adds it at that size
+- Settings shows whether WidgetLab Helper is installed, what it is for, and installs it if you skipped it
+
+## 0.7.0 (2026-12-25)
+
+- WidgetLab is now two apps in one file, so it has its own icon and shows in recent apps. The widgets are drawn by a small helper with no icon of its own, which WidgetLab asks to install the first time it opens
+- Your widgets, settings and options carry over from 0.6.1
+
 ## 0.6.1 (2026-12-25)
 
 - Toggles: one tap on Wi-Fi or Bluetooth switches it straight away, with no pop-up and no question. The app is now built for Android 9's rules, the only ones under which Android allows that

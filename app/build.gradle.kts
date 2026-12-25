@@ -25,32 +25,54 @@ android {
     }
 
     defaultConfig {
-        // Not a typo, and not OPPO's app: this is WidgetLab (namespace stays com.widgetlab.app).
-        // The ColorOS launcher rounds a widget's live blur at the app-icon corner, about 6 dp,
-        // while the folder next to it gets 20 dp. The only branch that hands a widget the folder's
-        // corner is CustomLauncherAppWidgetHostView.isQuickSearchWidget(), which tests
-        // itemInfo.getTargetComponent().getPackageName() against this exact string -- the package,
-        // not the class, so the provider's class name alone does not reach it. Measured on a
-        // Reno 15 (ColorOS 17): the corner goes 6 dp -> 20 dp, matching the folder.
-        //
-        // This is a personal build. The name is free on this ROM (OPPO ships
-        // com.oppo.quicksearchbox), but it is someone else's namespace: do not publish under it,
-        // and expect a collision if a device ever ships the real package. The flag also turns on
-        // SearchWidgetBrightnessHelper and changes a cell-layout branch. Changing it back means
-        // putting LAUNCHER_BLUR_CORNER_DP back to 6 as well.
-        applicationId = "com.heytap.quicksearchbox"
         // 31, not 29: COUI-Kit is minSdk 31 and says not to work around it with overrideLibrary.
         minSdk = 31
-        // 28, on purpose. The Toggles widget switches Wi-Fi and Bluetooth with one tap and no
-        // question, and Android allows that only to apps built for Android 9 or older (Wi-Fi)
-        // and Android 12 or older (Bluetooth). Read in this phone's own services: ColorOS 17's
-        // WifiServiceImpl.setWifiEnabled and bluetooth/PermissionChecker.enforceCompatChange.
-        // 28 is also the oldest Android 17 runs without a warning. Raise it and both taps fail.
-        // Google Play would refuse it, but this app is not on Play.
-        targetSdk = 28
         // Kept in version.properties so tools/bump_version.py can change it; see docs/VERSIONING.md.
         versionCode = appVersion.getProperty("versionCode").toInt()
         versionName = appVersion.getProperty("versionName")
+    }
+
+    // Two apps from one codebase, and one file to install: WidgetLab carries the helper's APK in
+    // its assets and asks to install it on first run (helper/HelperInstaller).
+    //  - studio: WidgetLab itself. The catalog, the options and the settings, under its own name,
+    //    so ColorOS shows its own icon and lists it in recent apps.
+    //  - helper: the widgets, their data and their permissions. It has to wear the search app's
+    //    package name, and that name is what cost the app its icon and its place in recents.
+    // src/main is what both draw with; bridge/Bridge.kt is how they talk.
+    flavorDimensions += "part"
+    productFlavors {
+        create("studio") {
+            dimension = "part"
+            applicationId = "com.widgetlab.app"
+            targetSdk = 36
+            buildConfigField("int", "HELPER_VERSION", appVersion.getProperty("helperVersionCode"))
+        }
+        create("helper") {
+            dimension = "part"
+            // Not a typo, and not OPPO's app: this is WidgetLab's helper (namespace stays com.widgetlab.app).
+            // The ColorOS launcher rounds a widget's live blur at the app-icon corner, about 6 dp,
+            // while the folder next to it gets 20 dp. The only branch that hands a widget the folder's
+            // corner is CustomLauncherAppWidgetHostView.isQuickSearchWidget(), which tests
+            // itemInfo.getTargetComponent().getPackageName() against this exact string -- the package,
+            // not the class, so the provider's class name alone does not reach it. Measured on a
+            // Reno 15 (ColorOS 17): the corner goes 6 dp -> 20 dp, matching the folder.
+            //
+            // This is a personal build. The name is free on this ROM (OPPO ships
+            // com.oppo.quicksearchbox), but it is someone else's namespace: do not publish under it,
+            // and expect a collision if a device ever ships the real package. The flag also turns on
+            // SearchWidgetBrightnessHelper and changes a cell-layout branch. Changing it back means
+            // putting LAUNCHER_BLUR_CORNER_DP back to 6 as well.
+            applicationId = "com.heytap.quicksearchbox"
+            // 28, on purpose. The Toggles widget switches Wi-Fi and Bluetooth with one tap and no
+            // question, and Android allows that only to apps built for Android 9 or older (Wi-Fi)
+            // and Android 12 or older (Bluetooth). Read in this phone's own services: ColorOS 17's
+            // WifiServiceImpl.setWifiEnabled and bluetooth/PermissionChecker.enforceCompatChange.
+            // 28 is also the oldest Android 17 runs without a warning. Raise it and both taps fail.
+            // Google Play would refuse it, but this app is not on Play.
+            targetSdk = 28
+            versionCode = appVersion.getProperty("helperVersionCode").toInt()
+            versionName = appVersion.getProperty("helperVersionName")
+        }
     }
 
     signingConfigs {
@@ -79,28 +101,70 @@ android {
     }
 
     lint {
-        // See targetSdk above.
+        // See the helper's targetSdk above.
         disable += "ExpiredTargetSdkVersion"
     }
 
     buildFeatures {
         compose = true
+        buildConfig = true
+    }
+}
+
+/** Puts the helper's APK into WidgetLab's assets as helper.apk. */
+abstract class PackHelper : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val apk: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val out: DirectoryProperty
+
+    @TaskAction
+    fun pack() {
+        val file = apk.get().asFile.listFiles().orEmpty().single { it.extension == "apk" }
+        file.copyTo(out.get().asFile.resolve("helper.apk"), overwrite = true)
+    }
+}
+
+// The two variants meet here whichever is configured first.
+val helperApks = mutableMapOf<String, DirectoryProperty>()
+fun helperApk(buildType: String) = helperApks.getOrPut(buildType) { objects.directoryProperty() }
+
+androidComponents {
+    onVariants(selector().withFlavor("part" to "helper")) { v ->
+        helperApk(v.buildType!!).set(v.artifacts.get(com.android.build.api.artifact.SingleArtifact.APK))
+    }
+    onVariants(selector().withFlavor("part" to "studio")) { v ->
+        val pack = tasks.register<PackHelper>("packHelper${v.name.replaceFirstChar(Char::uppercase)}") {
+            apk.set(helperApk(v.buildType!!))
+        }
+        v.sources.assets?.addGeneratedSourceDirectory(pack, PackHelper::out)
     }
 }
 
 dependencies {
     implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.activity.compose)
-    implementation(libs.androidx.compose.ui)
-    implementation(libs.androidx.compose.foundation)
-    implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.compose.ui.tooling.preview)
-    debugImplementation(libs.androidx.compose.ui.tooling)
-    implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.kotlinx.serialization.json)
+    // The compiler plugin wants it on every variant; the helper draws no Compose.
+    implementation(libs.androidx.compose.runtime)
+
+    "helperImplementation"(libs.androidx.work.runtime.ktx)
+
+    // WorkManager alone would settle for much older ones than WidgetLab's; both apps use the same.
+    constraints {
+        "helperImplementation"("androidx.collection:collection:1.6.0")
+        "helperImplementation"("androidx.lifecycle:lifecycle-runtime:2.10.0")
+    }
+
+    "studioImplementation"(libs.androidx.activity.compose)
+    "studioImplementation"(libs.androidx.compose.ui)
+    "studioImplementation"(libs.androidx.compose.foundation)
+    "studioImplementation"(libs.androidx.compose.material3)
+    "studioImplementation"(libs.androidx.compose.ui.tooling.preview)
     // The ColorOS look. coui-material3 makes COUI components follow our MaterialTheme, so the
     // wallpaper's dynamic colour still drives the accent.
-    implementation(libs.coui)
-    implementation(libs.coui.material3)
-    implementation(libs.coui.icons)
+    "studioImplementation"(libs.coui)
+    "studioImplementation"(libs.coui.material3)
+    "studioImplementation"(libs.coui.icons)
 }

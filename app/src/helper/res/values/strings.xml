@@ -1,0 +1,4 @@
+<resources>
+    <!-- What Android calls the helper when it asks to install it and for its permissions. -->
+    <string name="app_name">WidgetLab Helper</string>
+</resources>

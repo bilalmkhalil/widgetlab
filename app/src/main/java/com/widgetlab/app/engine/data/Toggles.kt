@@ -15,10 +15,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Vibrator
 import androidx.core.content.ContextCompat
-import com.widgetlab.app.widget.WidgetUpdater
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 
 /** Wi-Fi, Bluetooth, the ringer and the flashlight: how each is set now, and switching them. */
 object TogglesProvider : DataProvider {
@@ -49,7 +45,7 @@ object TogglesProvider : DataProvider {
                 override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
                     if (cameraId != torchId || torchOn == enabled) return
                     torchOn = enabled
-                    CoroutineScope(Dispatchers.Default).launch { WidgetUpdater.updateAll(app, force = false) }
+                    DataRegistry.changed(app)
                 }
             }, Handler(Looper.getMainLooper()))
         }

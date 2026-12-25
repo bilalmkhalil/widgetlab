@@ -48,6 +48,13 @@ object DataRegistry {
     /** All available keys with descriptions. */
     val catalog: Map<String, String> get() = providers.fold(emptyMap()) { acc, p -> acc + p.keys }
 
+    /**
+     * Called when a value arrives on its own rather than being read: the weather came in, the
+     * flashlight was switched. The helper redraws the widgets on it; WidgetLab has none to redraw.
+     */
+    @Volatile var onChange: ((Context) -> Unit)? = null
+    internal fun changed(ctx: Context) { onChange?.invoke(ctx) }
+
     fun collect(context: Context): Map<String, String> {
         val ctx = context.applicationContext
         val out = HashMap<String, String>()

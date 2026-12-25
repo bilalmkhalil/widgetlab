@@ -46,8 +46,21 @@ every bump, whatever the kind, and never goes down. A phone refuses to install a
 is lower than the one installed, so a lowered code means uninstalling first, and that loses the
 saved settings and placed widgets.
 
+## The helper's version
+
+The widget helper packed inside WidgetLab has its own `helperVersionName` and `helperVersionCode`.
+WidgetLab compares the code with the helper on the phone and asks to install the packed one when it
+is newer, so it goes up only when something in the helper changes: the drawing, the data, the
+permissions or the taps. That is most of `app/src/main` and all of `app/src/helper`. Add `--helper`
+to the bump then; without it the helper keeps its version and nothing is asked.
+
 ## The changelog
 
 Each release in `CHANGELOG.md` gets a heading with its version and date. Each line of the message
 you pass becomes one line under that heading. Write them for the person using the app: what they
 will see, not which file changed.
+
+## When a widget is added or redrawn
+
+The launcher's Add pop-up shows a picture stored in the helper, one per widget and size. Remake them
+with `tools/gen_pin_pictures.py` (its first lines say how), then bump with `--helper`.

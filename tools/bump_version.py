@@ -3,11 +3,16 @@
 
     python3 tools/bump_version.py patch "Battery label no longer cut off on 2x1"
     python3 tools/bump_version.py minor "New Moon widget" "System widget redrawn"
+    python3 tools/bump_version.py patch --helper "Steps no longer resets at midnight"
     python3 tools/bump_version.py minor --dry-run
 
 patch  small fix: nothing new, nothing gone
 minor  feature, redesign or major fix (and, while the version starts with 0, a breaking change)
 major  something someone relied on is gone or works differently
+
+--helper  the change reaches the widget helper: its drawing, data, permissions or taps. The helper
+          then takes the new version too, and WidgetLab asks the user to install it. Without
+          the flag the helper stays as it is and nothing is asked.
 
 Every bump also adds one to versionCode. Each message becomes one line in CHANGELOG.md.
 """
@@ -49,6 +54,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("kind", choices=["patch", "minor", "major"])
     ap.add_argument("changes", nargs="*", help="one line per change, for the changelog")
+    ap.add_argument("--helper", action="store_true", help="the widget helper changes too")
     ap.add_argument("--dry-run", action="store_true", help="show the new version, change nothing")
     ap.add_argument("--yes", action="store_true", help="skip the question before leaving 0.x")
     args = ap.parse_args()
@@ -68,6 +74,9 @@ def main():
 
     text = re.sub(r"^versionName=.*$", f"versionName={new_s}", text, flags=re.M)
     text = re.sub(r"^versionCode=.*$", f"versionCode={code + 1}", text, flags=re.M)
+    if args.helper:
+        text = re.sub(r"^helperVersionName=.*$", f"helperVersionName={new_s}", text, flags=re.M)
+        text = re.sub(r"^helperVersionCode=.*$", f"helperVersionCode={code + 1}", text, flags=re.M)
     PROPS.write_text(text)
 
     today = datetime.date.today().isoformat()

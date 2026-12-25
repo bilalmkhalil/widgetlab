@@ -1,0 +1,117 @@
+package com.widgetlab.app.widget
+
+import android.Manifest
+import android.app.Activity
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.provider.Settings
+import android.util.Log
+import android.widget.Toast
+import com.widgetlab.app.engine.data.TogglesProvider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+/**
+ * What a tap on each button of the Toggles widget does: it switches, at once, in [ToggleReceiver].
+ * Only where the app still lacks an access it needs does [ToggleActivity] ask for it, once.
+ */
+object ToggleTaps {
+    const val EXTRA_KEY = "toggle"
+
+    fun intent(ctx: Context, widgetId: Int, key: String, canSilence: Boolean): PendingIntent {
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val request = widgetId * 8 + KEYS.indexOf(key).coerceAtLeast(0)
+        val atOnce = when (key) {
+            "sound" -> canSilence
+            "bt" -> TogglesProvider.canSwitchBluetooth(ctx)
+            else -> true
+        }
+        // The action tells the buttons apart: intents that differ only in extras are one intent.
+        return if (atOnce) {
+            PendingIntent.getBroadcast(
+                ctx, request, Intent(ctx, ToggleReceiver::class.java).setAction("toggle.$key").putExtra(EXTRA_KEY, key), flags,
+            )
+        } else {
+            PendingIntent.getActivity(
+                ctx, request,
+                Intent(ctx, ToggleActivity::class.java).setAction("toggle.$key").putExtra(EXTRA_KEY, key)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                flags,
+            )
+        }
+    }
+
+    private val KEYS = listOf("wifi", "bt", "sound", "torch")
+}
+
+/** Throws the switch that was tapped. */
+class ToggleReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        try {
+            when (intent.getStringExtra(ToggleTaps.EXTRA_KEY)) {
+                "wifi" -> if (!TogglesProvider.flipWifi(context)) refused(context, "Wi-Fi")
+                "bt" -> if (!TogglesProvider.flipBluetooth(context)) refused(context, "Bluetooth")
+                "sound" -> TogglesProvider.nextSound(context)
+                "torch" -> TogglesProvider.flipTorch(context)
+            }
+        } catch (t: Exception) {
+            // The camera is in use, or access was taken back since the widget was drawn. The
+            // redraw below puts the button back to what is true.
+            Log.w("WidgetLabToggles", "could not switch", t)
+        }
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.Default).launch {
+            try { WidgetUpdater.updateAll(context, force = false) } finally { pending.finish() }
+        }
+    }
+}
+
+private fun refused(ctx: Context, what: String) =
+    Toast.makeText(ctx, "$what can't be switched right now. Is airplane mode on?", Toast.LENGTH_LONG).show()
+
+/**
+ * Shows nothing of its own: it asks for the access the tapped button still needs, and goes.
+ * Holding a button cannot do anything: the launcher takes every long press on a widget for its
+ * own menu before the widget hears of it.
+ */
+class ToggleActivity : Activity() {
+    override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
+        val granted = results.firstOrNull() == PackageManager.PERMISSION_GRANTED
+        // The tap was meant to switch it, so it does, now that it may.
+        if (granted) switchNow("bt") else {
+            Toast.makeText(this, "Bluetooth needs the Nearby devices permission", Toast.LENGTH_LONG).show()
+        }
+        finish()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (savedInstanceState != null) return
+        when (val key = intent.getStringExtra(ToggleTaps.EXTRA_KEY)) {
+            "bt" -> if (TogglesProvider.canSwitchBluetooth(this)) {
+                switchNow(key)
+                finish()
+            } else requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 0)
+            "sound" -> {
+                Toast.makeText(this, "Allow WidgetLab Helper here, then the Sound button works", Toast.LENGTH_LONG).show()
+                runCatching {
+                    startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+                finish()
+            }
+            else -> {
+                // A widget drawn by an older version still sends Wi-Fi here.
+                if (key == "wifi") switchNow(key)
+                finish()
+            }
+        }
+    }
+
+    private fun switchNow(key: String) =
+        sendBroadcast(Intent(this, ToggleReceiver::class.java).setAction("toggle.$key").putExtra(ToggleTaps.EXTRA_KEY, key))
+}

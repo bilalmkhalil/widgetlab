@@ -8,10 +8,6 @@ import android.location.Location
 import android.location.LocationManager
 import android.util.Log
 import androidx.core.content.ContextCompat
-import com.widgetlab.app.widget.WidgetUpdater
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -260,7 +256,7 @@ object WeatherProvider : DataProvider {
                 Log.i(TAG, "weather fetched")
                 ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                     .putString("snapshot", json.encodeToString(snap)).apply()
-                CoroutineScope(Dispatchers.Default).launch { WidgetUpdater.updateAll(ctx, force = false) }
+                DataRegistry.changed(ctx)
             } catch (t: Throwable) {
                 // No network, no fix, a bad answer: keep what we had and try again later.
                 Log.w(TAG, "weather fetch failed", t)
