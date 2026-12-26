@@ -75,6 +75,7 @@ internal fun AboutPage(
     content: PaddingValues,
     inner: PaddingValues,
     colors: CouiPageColors,
+    onChangelog: () -> Unit,
 ) {
     val ctx = LocalContext.current
     val info = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0) }.getOrNull() }
@@ -98,6 +99,8 @@ internal fun AboutPage(
             Divider()
             UpdateRow(colors)
             Divider()
+            LinkRow("Changelog", "All versions", colors, onClick = onChangelog)
+            Divider()
             Item(title = { TitleText("Built on", colors) }, trailing = { Value("COUI-Kit · ColorOS 17", colors) })
             Divider()
             LinkRow("Source code", "github.com/bilalmkhalil/widgetlab", colors) { open(SOURCE) }
@@ -115,9 +118,10 @@ internal fun AboutPage(
 
         Group(
             title = "Credits",
-            footer = "Widgets are drawn on your phone from its own data. Only Today and Rain and hours " +
-                "reach out: they send your approximate location to Open-Meteo for the weather. WidgetLab " +
-                "itself asks GitHub every hour whether there is a newer version, and sends nothing about you.",
+            footer = "Widgets are drawn on your phone, from its own data.\n\n" +
+                "Only Today and Rain and hours reach out. They send your approximate location to Open-Meteo " +
+                "for the weather.\n\n" +
+                "WidgetLab asks GitHub every hour for a newer version, and sends nothing about you.",
             colors = colors,
         ) {
             LinkRow("Weather", "Open-Meteo", colors) { open("https://open-meteo.com") }

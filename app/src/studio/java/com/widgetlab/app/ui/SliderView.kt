@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -51,8 +52,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
-import androidx.compose.foundation.text.BasicText
-import com.itos.coui.text.rememberCouiTextStyle
 import com.itos.coui.layout.Item
 import com.itos.coui.layout.Group
 import com.itos.coui.chip.Chip
@@ -207,14 +206,11 @@ internal fun WidgetSliderPage(
                 },
             )
             // Two lines whatever the text, ending in an ellipsis, so the card does not jump
-            // between widgets and a long description is not cut through a line. COUI's Text has
-            // no least number of lines, so this is its style on the plain one.
-            BasicText(
-                active.description,
-                style = rememberCouiTextStyle(CouiTextKind.ItemSummary).copy(color = colors.summary),
+            // between widgets and a long description is not cut through a line.
+            SummaryText(
+                active.description, colors,
                 minLines = 2,
                 maxLines = 2,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 modifier = Modifier.padding(horizontal = CouiPageDefaults.rowPadding),
             )
             // The sizes it comes in; one opens the widget's own page, where they are shown.
@@ -309,6 +305,16 @@ internal fun Modifier.wallpaperBehind(): Modifier {
                 dstSize = IntSize(w.roundToInt(), h.roundToInt()),
                 filterQuality = FilterQuality.Medium,
             )
+            // On a window taller than the picture it carries on mirrored, as under the glass.
+            val foot = h.roundToInt() - origin.y.roundToInt()
+            if (foot < size.height) scale(1f, -1f, Offset(0f, foot.toFloat())) {
+                drawImage(
+                    wall,
+                    dstOffset = IntOffset(-origin.x.roundToInt(), -origin.y.roundToInt()),
+                    dstSize = IntSize(w.roundToInt(), h.roundToInt()),
+                    filterQuality = FilterQuality.Medium,
+                )
+            }
         }
 }
 

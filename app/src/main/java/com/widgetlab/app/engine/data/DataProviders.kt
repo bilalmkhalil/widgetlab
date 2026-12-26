@@ -143,6 +143,7 @@ object BatteryProvider : DataProvider {
         "battery.left_short" to "The same, in a few letters (9h left, Full in 40m)",
         "battery.screen_on" to "Screen-on time inside the window",
         "battery.rate" to "Average drain off the charger, %/h",
+        "battery.board" to "The phone's day and the earbuds and watch connected to it, for the Battery styles",
     )
 
     override fun collect(context: Context, out: MutableMap<String, String>) {
@@ -205,7 +206,12 @@ object BatteryProvider : DataProvider {
         }
         // Absent until the phone has been watched long enough to have a run to show; the
         // renderer draws its waiting state when it finds nothing here.
-        BatteryHistory.timeline(context)?.let { tl ->
+        val timeline = BatteryHistory.timeline(context)
+        out["battery.board"] = BoardJson.encodeToString(
+            BatteryData.serializer(),
+            board(context, timeline, level, charging, full, (remaining / 60_000L).toInt().takeIf { charging && remaining > 0 }),
+        )
+        timeline?.let { tl ->
             out["battery.timeline"] = tl.spans.joinToString(",") {
                 "${it.minutes}:" + String.format(Locale.US, "%.2f", it.rate) + if (it.charging) ":1" else ":0"
             }
@@ -256,6 +262,33 @@ object BatteryProvider : DataProvider {
             plugged != 0 -> "Dock"
             else -> "Unplugged"
         }
+    }
+
+    internal fun board(ctx: Context, tl: BatteryHistory.Timeline?, level: Int, charging: Boolean, full: Boolean, toFull: Int?): BatteryData {
+        val now = LocalDateTime.now()
+        val is24 = DateFormat.is24HourFormat(ctx)
+        val rate = if (tl != null && tl.drainMin > 0) tl.drainPct * 60f / tl.drainMin else null
+        val idle = !charging && !full && rate != null && rate < 0.4f
+        return BatteryData(
+            level = level, charging = charging || full, full = full,
+            leftMin = when {
+                full || idle -> null
+                charging -> toFull
+                else -> rate?.let { (level / it * 60f).toInt().coerceAtMost(48 * 60) }
+            },
+            idle = idle,
+            screenMin = tl?.screenOnMin ?: 0,
+            day = tl?.spans.orEmpty().map {
+                BatteryStretch(it.minutes, (it.rate * it.minutes / 60f * (if (it.charging) 1 else -1) * 100).roundToInt() / 100f, it.charging)
+            },
+            levels = tl?.levels.orEmpty(),
+            chargedAt = tl?.chargedMs?.takeIf { !charging && !full }?.let {
+                val t = java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).plusMinutes(30)
+                hourLabel(is24, t.hour)
+            }.orEmpty(),
+            now = now.hour * 60 + now.minute, weekday = now.dayOfWeek.value, is24 = is24,
+            devices = Companions.connected(ctx),
+        )
     }
 }
 

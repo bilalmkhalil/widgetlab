@@ -50,6 +50,7 @@ import com.itos.coui.scroll.rememberCouiOverscrollEffect
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.topappbar.TopAppBar
 import com.widgetlab.app.bridge.Bridge
+import com.widgetlab.app.engine.data.BatteryData
 import com.widgetlab.app.engine.model.Presets
 import com.widgetlab.app.engine.store.DesignRepository
 import com.widgetlab.app.helper.WidgetHelper
@@ -90,7 +91,11 @@ private const val TILE_H_DP = 160f
 private fun PickerScreen(current: String, onSave: (String) -> Unit, onCancel: () -> Unit) {
     val ctx = LocalContext.current
     val colors = CouiPageDefaults.themeColors()
-    val designs = remember { DesignRepository.all(ctx) }
+    // Every style of Battery on its own here: this is where the one placed is chosen or changed.
+    val designs = remember {
+        Presets.batteryStyles.map { (style, d) -> "${d.name}, $style" to d } +
+            DesignRepository.all(ctx).filter { it.id != Presets.battery.id }.map { it.name to it }
+    }
     var designId by remember { mutableStateOf(current) }
     val values by produceState(emptyMap<String, String>()) {
         value = withContext(Dispatchers.Default) { WidgetHelper.values(ctx) }
@@ -139,12 +144,11 @@ private fun PickerScreen(current: String, onSave: (String) -> Unit, onCancel: ()
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Footer(
-                    text = "How widgets look — live blur, colour or solid — is set for all of them " +
-                        "in the WidgetLab app.",
+                    text = "All widgets share one look: live blur, colour or solid. You set it in the WidgetLab app.",
                     color = colors.summary,
                 )
             }
-            items(designs, key = { it.id }) { d ->
+            items(designs, key = { it.second.id }) { (name, d) ->
                 val selected = d.id == designId
                 val source = remember { MutableInteractionSource() }
                 Column(
@@ -164,12 +168,14 @@ private fun PickerScreen(current: String, onSave: (String) -> Unit, onCancel: ()
                         contentAlignment = Alignment.Center,
                     ) {
                         val scale = maxWidth.value / TILE_DP
-                        WidgetImage(rememberWidgetBitmap(d, TILE_DP, TILE_H_DP, values, scale), TILE_DP, TILE_H_DP, scale)
+                        // Battery's with earbuds and a watch connected, which is what sets its styles apart.
+                        val shown = if (Presets.batteryStyles.any { it.second === d }) BatteryData.sampleValues else values
+                        WidgetImage(rememberWidgetBitmap(d, TILE_DP, TILE_H_DP, shown, scale), TILE_DP, TILE_H_DP, scale)
                     }
                     Row(Modifier.padding(start = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         CouiText(
                             modifier = Modifier.weight(1f),
-                            text = d.name,
+                            text = name,
                             kind = CouiTextKind.ItemTitle,
                             color = if (selected) colors.accent else colors.title,
                             maxLines = 1,

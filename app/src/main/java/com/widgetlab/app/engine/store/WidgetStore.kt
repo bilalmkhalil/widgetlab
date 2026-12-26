@@ -59,7 +59,7 @@ object WidgetStore {
      */
     fun resolve(ctx: Context, id: Int): WidgetInstance {
         get(ctx, id)?.let { inst ->
-            if (Presets.all.any { it.id == inst.designId }) return inst
+            if (Presets.find(inst.designId) != null) return inst
             return WidgetInstance().also { put(ctx, id, it) }
         }
         val p = prefs(ctx)
@@ -77,6 +77,6 @@ object WidgetStore {
 object DesignRepository {
     fun all(@Suppress("UNUSED_PARAMETER") ctx: Context): List<WidgetDesign> = Presets.all
 
-    fun find(ctx: Context, id: String): WidgetDesign =
-        all(ctx).firstOrNull { it.id == id } ?: Presets.all.first()
+    fun find(@Suppress("UNUSED_PARAMETER") ctx: Context, id: String): WidgetDesign =
+        Presets.find(id) ?: Presets.all.first()
 }

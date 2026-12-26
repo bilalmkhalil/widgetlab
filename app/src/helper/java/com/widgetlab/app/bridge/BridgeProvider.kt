@@ -9,6 +9,7 @@ import android.os.Binder
 import android.os.Bundle
 import android.os.Process
 import com.widgetlab.app.engine.data.CalendarProvider
+import com.widgetlab.app.engine.data.Companions
 import com.widgetlab.app.engine.data.DataRegistry
 import com.widgetlab.app.engine.data.TogglesProvider
 import com.widgetlab.app.engine.data.UsageProvider
@@ -57,6 +58,7 @@ class BridgeProvider : ContentProvider() {
                 }
                 Bridge.GRANTED -> {
                     CalendarProvider.forget()
+                    Companions.forget()
                     WeatherProvider.refreshIfEmpty(ctx)
                     scope.launch { WidgetUpdater.updateAll(ctx) }
                     Bundle()

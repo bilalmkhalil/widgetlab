@@ -155,13 +155,15 @@ object Presets {
         // is already in the status bar, so the widget has to earn its space with the two
         // figures the status bar does not carry.
         centerSub = "{battery.left}|{battery.screen_on}",
+        // What is connected to the phone; it joins the drawing while it is.
+        labels = "{battery.board}",
         height = 200f,
     )
 
     val battery = WidgetDesign(
         id = "battery_zones",
         name = "Battery",
-        description = "The day's charge and drain, a bar for every stretch",
+        description = "Your battery over the last day. Earbuds and a watch join in while they are connected.",
         root = batteryRibbon,
         layouts = listOf(
             sized(SizeClass.MINI, padding = 10f, root = batteryRibbon),
@@ -187,8 +189,7 @@ object Presets {
     val today = WidgetDesign(
         id = "day_arc",
         name = "Today",
-        description = "The day as a dial: the sun crosses the sky by day and the moon by night, " +
-            "the tile takes the colour of the hour, and under it the weather, humidity and air quality.",
+        description = "The day as a dial. The sun or moon crosses it, over the weather, humidity and air quality.",
         padding = 0f,
         root = Column(
             spacing = 0f,
@@ -210,7 +211,7 @@ object Presets {
     val month = WidgetDesign(
         id = "month_dots",
         name = "Month",
-        description = "Every day of the month as a dot: gone, today, still to come",
+        description = "The month in dots. The days gone, today, and the days still to come.",
         root = Column(
             spacing = 0f,
             children = listOf(
@@ -287,7 +288,7 @@ object Presets {
     val storage = WidgetDesign(
         id = "storage_ruler",
         name = "Storage",
-        description = "Free space, and how full the phone is on a capacity bar",
+        description = "Free space on your phone. The bar shows how full it is.",
         root = Column(
             spacing = 0f,
             children = listOf(
@@ -382,7 +383,7 @@ object Presets {
     val memory = WidgetDesign(
         id = "memory_ticks",
         name = "Memory",
-        description = "How busy memory is, in a word and a row of ticks",
+        description = "How busy memory is. One word for it, and a row of ticks.",
         root = Column(
             spacing = 0f,
             children = listOf(
@@ -398,14 +399,20 @@ object Presets {
         layouts = listOf(
             sized(
                 SizeClass.MINI, padding = 12f,
+                // One row has the height for a line and the ticks, not for a second line under them.
                 root = Column(
-                    spacing = 0f, valign = VAlign.CENTER,
+                    spacing = 0f,
                     children = listOf(
-                        inline("RAM is", "{ram.state}.", 18f, firstStrong = true),
-                        Spacer(size = 6f),
-                        Graphic(GraphicKind.TICKS, RAM, height = 14f),
-                        Spacer(size = 4f),
-                        Text("$RAM% in use · {ram.free} free", size = 10f, color = "@fg2"),
+                        Row(
+                            spacing = 4f, align = VAlign.CENTER,
+                            children = listOf(
+                                Text("RAM $RAM%", size = 14f, bold = true),
+                                Spacer(weight = 1f),
+                                Text("{ram.state}", size = 12.5f, bold = true, color = "@accent"),
+                            ),
+                        ),
+                        Spacer(size = 3f),
+                        Graphic(GraphicKind.TICKS, RAM, weight = 1f),
                     ),
                 ),
             ),
@@ -463,7 +470,7 @@ object Presets {
     val phone = WidgetDesign(
         id = "phone_info",
         name = "Phone",
-        description = "Your phone at a glance: name, system, chip, memory, screen and uptime",
+        description = "Your phone at a glance. Its name, system, chip, memory, screen and uptime.",
         root = Column(
             spacing = 0f,
             children = listOf(
@@ -634,7 +641,7 @@ object Presets {
     val system = WidgetDesign(
         id = "system_stats",
         name = "System",
-        description = "Heat or processor, memory, storage and battery on one dial",
+        description = "Four readings on one dial. Heat or processor, memory, storage and battery.",
         root = Column(align = HAlign.CENTER, valign = VAlign.CENTER, children = listOf(dial(dialRim))),
         layouts = listOf(
             // Every size wears the same dial. The short ones make it small and set the four
@@ -706,7 +713,7 @@ object Presets {
     val moon = WidgetDesign(
         id = "moon_phase",
         name = "Moon phase",
-        description = "Tonight's moon at its real phase, the next full or new moon and a day ruler",
+        description = "Tonight's moon at its real phase. With the next full or new moon, and a day ruler.",
         solid = "#FF1C1C20",
         root = Column(
             spacing = 0f, align = HAlign.CENTER,
@@ -820,7 +827,7 @@ object Presets {
     val cores = WidgetDesign(
         id = "cpu_cores",
         name = "Cores",
-        description = "How hard every core is working, as a live line of the last few minutes",
+        description = "How hard every core is working. A live line of the last few minutes.",
         solid = "#FF262624",
         solidLight = "#FFFFFFFF",
         // The blue and the tracks are the brand's, named here only because this design wants
@@ -921,38 +928,58 @@ object Presets {
 
     private val hours = board(
         "hours", "Rain and hours", GraphicKind.HOURS, "{hours.data}",
-        "The next twelve hours: the line is the temperature and each bar an hour's chance of rain. " +
-            "The words say when it starts and when it stops.",
+        "The next twelve hours. The line is the temperature, and each bar the chance of rain.",
     )
     private val countdown = board(
         "countdown", "Countdown", GraphicKind.COUNTDOWN, "{countdown.data}",
-        "The days to a date you choose. Every lit tick is a day still to come, and one goes out each night.",
+        "The days to a date you choose. Each lit tick is one day, and one goes out every night.",
     )
     private val nextUp = board(
         "next_up", "Next up", GraphicKind.NEXT_UP, "{nextup.data}",
-        "Your next event and how long you have, over the rest of the day. The gaps are your free time.",
+        "Your next event, and how long you have. The gaps in the day are your free time.",
     )
     private val usage = board(
         "data_usage", "Data usage", GraphicKind.DATA_USAGE, "{usage.data}",
-        "Mobile data used this month. The dots carry the line on at your usual rate; if they cross " +
-            "the dashed line, you will run out.",
+        "Mobile data used this month. If the dots cross the dashed line, you will run out.",
     )
     private val speed = board(
         "net_speed", "Network speed", GraphicKind.NET_SPEED, "{speed.data}",
-        "What the connection is being used for right now: download above the middle, upload below it.",
+        "What your connection is doing now. Download is above the middle, upload below it.",
     )
     private val steps = board(
         "steps", "Steps", GraphicKind.STEPS, "{steps.data}",
-        "Today's steps and the week behind them, each day filling up to your goal.",
+        "Today's steps, and the week behind them. Each day fills up to your goal.",
     )
     private val worldClock = board(
         "world_clock", "World clock", GraphicKind.WORLD_CLOCK, "{clock.data}",
-        "Each city under its own sky, with the sun or moon where it is along that city's day or night.",
+        "The time in your cities. Each has its own sky, with the sun or moon where it is now.",
     )
     private val toggles = board(
         TOGGLES_ID, "Toggles", GraphicKind.TOGGLES, "{toggles.data}",
-        "Wi-Fi, Bluetooth, sound and the flashlight. Tap a circle to switch it on or off.",
+        "Wi-Fi, Bluetooth, sound and flashlight. Tap a circle to switch it on or off.",
     )
+
+    /**
+     * The other styles of the Battery widget, each a design of its own underneath, so that placing,
+     * saving and drawing one work as for any other. Only the choice of style shows them: they are
+     * not widgets beside Battery, so they are not in [all].
+     */
+    private fun batteryStyle(id: String, kind: GraphicKind) =
+        board(id, battery.name, kind, "{battery.board}", battery.description)
+
+    /** The Battery widget's styles and their names, in the order they are offered. The first is the usual one. */
+    val batteryStyles: List<Pair<String, WidgetDesign>> = listOf(
+        "Ribbon" to battery,
+        "Skyline" to batteryStyle("battery_skyline", GraphicKind.BATTERY_SKYLINE),
+        "Day ring" to batteryStyle("battery_ring", GraphicKind.BATTERY_RING),
+        "Bands" to batteryStyle("battery_bands", GraphicKind.BATTERY_BANDS),
+        "Until" to batteryStyle("battery_until", GraphicKind.BATTERY_UNTIL),
+        "Figures" to batteryStyle("battery_figures", GraphicKind.BATTERY_FIGURES),
+    )
+
+    /** Every design there is, styles too, or null for an [id] that is none of them. */
+    fun find(id: String?): WidgetDesign? =
+        all.firstOrNull { it.id == id } ?: batteryStyles.firstOrNull { it.second.id == id }?.second
 
     val all: List<WidgetDesign> = listOf(
         battery, today, month, storage, memory, phone, system, cores, moon,

@@ -227,7 +227,7 @@ object WidgetRenderer {
 
     /** The colours a board is drawn in, for the debug build's export to the design canvas. */
     internal fun boardPalette(ctx: Context, designId: String, mode: String): ResolvedPalette {
-        val design = com.widgetlab.app.engine.model.Presets.all.first { it.id == designId }
+        val design = com.widgetlab.app.engine.model.Presets.find(designId)!!
         return when (mode) {
             "blur" -> blurPalette(ctx, design.palette)
             "light" -> resolvePalette(ctx, design.lightPalette, false)
@@ -659,10 +659,18 @@ internal class LayoutEngine(
             GraphicKind.DAY_RULER -> drawDayRuler(c, x, y, w, h)
             GraphicKind.CORE_BARS -> drawCoreBars(c, x, y, w, h, resolve(g.value), total)
             GraphicKind.DIAL -> drawDial(g, c, x, y, w, h, total)
-            GraphicKind.DRAIN_RIBBON -> drawDrainRibbon(g, c, x, y, w, h)
+            GraphicKind.DRAIN_RIBBON -> {
+                val board = resolve(g.labels)
+                // From edge to edge, with the padding of its own drawing rather than this one's.
+                if (canvasW > 0f && BatteryPainter.hasDevices(board)) {
+                    BoardPainter(c, canvasW, canvasH, palette, onBlur, oneRow = h < 90f * d).draw(GraphicKind.BATTERY_RIBBON, board)
+                } else drawDrainRibbon(g, c, x, y, w, h)
+            }
             GraphicKind.SKY_DIAL -> drawSkyDial(g, c, x, y, w, h)
             GraphicKind.HOURS, GraphicKind.COUNTDOWN, GraphicKind.NEXT_UP, GraphicKind.DATA_USAGE,
-            GraphicKind.NET_SPEED, GraphicKind.STEPS, GraphicKind.WORLD_CLOCK, GraphicKind.TOGGLES -> {
+            GraphicKind.NET_SPEED, GraphicKind.STEPS, GraphicKind.WORLD_CLOCK, GraphicKind.TOGGLES,
+            GraphicKind.BATTERY_RIBBON, GraphicKind.BATTERY_SKYLINE, GraphicKind.BATTERY_RING, GraphicKind.BATTERY_BANDS,
+            GraphicKind.BATTERY_UNTIL, GraphicKind.BATTERY_FIGURES -> {
                 c.save()
                 c.translate(x, y)
                 BoardPainter(c, w, h, palette, onBlur, oneRow = g.flag == "row").draw(g.kind, resolve(g.value))
@@ -1192,8 +1200,8 @@ internal class LayoutEngine(
         // screen. The fractions for the two small text sizes are deliberately generous: the
         // ones this started with put the caption under 6 dp on a 4x2, which is legible only if
         // you already know what it says.
-        val heroSize = h * (if (compact) 0.38f else 0.145f)
-        val capSize = h * (if (compact) 0.16f else 0.074f)
+        val heroSize = h * (if (compact) 0.42f else 0.145f)
+        val capSize = h * (if (compact) 0.30f else 0.074f)
         val axisSize = if (compact) h * 0.070f else h * 0.070f
 
         fun text(size: Float, color: Int, bold: Boolean) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1209,7 +1217,7 @@ internal class LayoutEngine(
         // whole tile, and a solid slab looks like a drawing that failed rather than like a day.
         // Saying the day is still filling in is both truer and better looking.
         if (spans.isEmpty() || startMs <= 0L || totalMin < RIBBON_MIN_MINUTES) {
-            val p = text(capSize * 1.25f, palette.fg2, false).apply { textAlign = Paint.Align.CENTER }
+            val p = text(if (compact) capSize else capSize * 1.25f, palette.fg2, false).apply { textAlign = Paint.Align.CENTER }
             val fm = p.fontMetrics
             c.drawText("The day fills in as it goes", x + w / 2f, y + h / 2f - (fm.ascent + fm.descent) / 2f, p)
             return
@@ -1532,17 +1540,19 @@ internal class LayoutEngine(
         // One row: the figure fills most of the row's height, and the side lines are sized to
         // what sits beside them (the 4x1 has the figures to its right, the 2x1 nothing).
         var hs = ih * (if (twoRows) 0.30f else 0.9f)
+        // Two columns have room for one figure beside the temperature, three for both.
+        val miniFigs = listOf(
+            ((if (ok) v("weather.humidity") else null) ?: "--") to "Humidity",
+            ((if (ok) v("weather.aqi") else null) ?: "--") to "Air",
+        ).take(if (w < h * 3.2f) 1 else 2)
         if (mode == "mini") {
             // Where the row is short of room (2x1), the figure gives way rather than the figures
             // beside it: they keep their readable size, and the temperature takes what is left.
             val e0 = pad + (ih - hs * 0.72f) / 2f
-            val figW = listOf(
-                ((if (ok) v("weather.humidity") else null) ?: "--") to "Humidity",
-                ((if (ok) v("weather.aqi") else null) ?: "--") to "Air",
-            ).sumOf { max(paint(ih * MINI_NUM, 500).measureText(it.first), paint(ih * MINI_LABEL, 400).measureText(it.second)).toDouble() }.toFloat()
+            val figW = miniFigs.sumOf { max(paint(ih * MINI_NUM, 500).measureText(it.first), paint(ih * MINI_LABEL, 400).measureText(it.second)).toDouble() }.toFloat()
             val t = ((if (ok) v("weather.temp") else null) ?: "--") + "°"
             val heroAt = paint(hs, 300).apply { letterSpacing = -0.03f }.measureText(t) + paint(hs * 0.36f, 500).measureText("C") + hs * 0.02f
-            val room = w - 2f * e0 - 4f * e0 * 0.66f - figW
+            val room = w - 2f * e0 - 2f * miniFigs.size * e0 * 0.66f - figW
             if (heroAt > room) hs = max(ih * 0.55f, hs * room / heroAt)
         }
         var ds = ih * when (mode) { "square" -> 0.135f; "wide" -> 0.10f; "strip" -> 0.22f; else -> 0.15f }
@@ -1721,15 +1731,15 @@ internal class LayoutEngine(
             } else {
                 // 2x1 and 3x1: no lines, the figures straight after the C, one padding on,
                 // sharing what is left -- shrunk to fit where the room is short.
-                val list = listOf(fig("weather.humidity") to "Humidity", fig("weather.aqi") to "Air")
+                val list = miniFigs
                 val room = w - edgeE - heroEnd
                 var ns = ih * MINI_NUM
                 var ls = ih * MINI_LABEL
-                // Shrunk only as far as needed to leave four gaps of at least two thirds of a padding.
+                // Shrunk only as far as needed to leave the gaps (two a figure) at least two thirds of a padding.
                 val need = list.sumOf { max(paint(ns, 500).measureText(it.first), paint(ls, 400).measureText(it.second)).toDouble() }.toFloat()
                 // Floored like the other squeezes here: on a tile so narrow that even this much
                 // will not fit, the figures are left out rather than drawn at no size at all.
-                val k = min(1f, (room - 4f * edgeE * 0.66f) / need)
+                val k = min(1f, (room - 2f * list.size * edgeE * 0.66f) / need)
                 if (k >= MINI_MIN_SCALE) {
                     ns *= k; ls *= k
                     figures(

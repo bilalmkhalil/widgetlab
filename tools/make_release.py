@@ -17,7 +17,7 @@ import subprocess
 import sys
 import zipfile
 
-from bump_version import sync_readme
+from bump_version import date_latest, released, sync_readme
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 BUILT = ROOT / "app/build/outputs/apk/studio/release/app-studio-release.apk"
@@ -48,6 +48,9 @@ def main():
     version = props(ROOT / "version.properties")["versionName"]
     if f"## {version} (" not in (ROOT / "CHANGELOG.md").read_text():
         print(f"Note: CHANGELOG.md has no entry for {version}")
+    # The date people read is the day it goes out, not the day the work began.
+    elif released(version) is False and date_latest(version):
+        print(f"CHANGELOG.md now has today's date for {version}; commit it with the release")
     if sync_readme():
         print("README.md now has the latest changelog; commit it with the release")
     key = props(ROOT / "keystore.properties")

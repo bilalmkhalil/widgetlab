@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -22,6 +23,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.widgetlab.app.engine.data.BatteryHistory
+import com.widgetlab.app.engine.data.Companions
 import com.widgetlab.app.R
 import com.widgetlab.app.bridge.Bridge
 import com.widgetlab.app.engine.render.WallpaperAccent
@@ -42,7 +44,8 @@ import kotlinx.coroutines.launch
  * - the battery changing (level, charging),
  * - the phone being unlocked, the date, time or time zone changing,
  * - the phone switching between light and dark mode,
- * - Wi-Fi, Bluetooth and the ringer being switched.
+ * - Wi-Fi, Bluetooth and the ringer being switched,
+ * - earbuds or a watch connecting, disconnecting or reporting their battery.
  * This mirrors what the launcher itself does: it only takes in widget updates while the home
  * screen is showing (Android keeps just the latest one for it otherwise). So nothing is drawn
  * while the screen is off or locked, and a widget is only redrawn when something it shows has
@@ -77,6 +80,22 @@ class LiveUpdateService : Service() {
         override fun onReceive(context: Context, intent: Intent) = refresh(force = false, delayMs = 150)
     }
 
+    /** For the Battery widget, which takes in whatever is connected and lets it go again. */
+    private val deviceReceiver = object : BroadcastReceiver() {
+        private var later: Job? = null
+        override fun onReceive(context: Context, intent: Intent) {
+            Companions.forget()
+            refresh(force = false, delayMs = 150)
+            // Android takes a moment to settle who is connected, and a device to say its level.
+            later?.cancel()
+            later = scope.launch {
+                delay(3_000)
+                Companions.forget()
+                refresh(force = false, delayMs = 0)
+            }
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         lastNight = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
@@ -105,6 +124,15 @@ class LiveUpdateService : Service() {
             addAction(NotificationManager.ACTION_NOTIFICATION_POLICY_ACCESS_GRANTED_CHANGED)
         }
         ContextCompat.registerReceiver(this, switchReceiver, switches, ContextCompat.RECEIVER_EXPORTED)
+        // Exported for the same reason, and just as closed: Android alone may send these. They only
+        // arrive once Nearby devices is allowed, with no need to register again.
+        val devices = IntentFilter().apply {
+            addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
+            addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
+            addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
+            addAction(Companions.LEVEL_CHANGED)
+        }
+        ContextCompat.registerReceiver(this, deviceReceiver, devices, ContextCompat.RECEIVER_EXPORTED)
         startTicker()
     }
 
@@ -207,6 +235,7 @@ class LiveUpdateService : Service() {
     override fun onDestroy() {
         runCatching { unregisterReceiver(receiver) }
         runCatching { unregisterReceiver(switchReceiver) }
+        runCatching { unregisterReceiver(deviceReceiver) }
         scope.cancel()
         super.onDestroy()
     }

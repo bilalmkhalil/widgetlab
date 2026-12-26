@@ -76,20 +76,29 @@ internal fun BoardOptionsCard(designId: String, resumeTick: Int, colors: CouiPag
     /** The placed widgets follow every change at once; the preview above re-reads by itself. */
     val changed: () -> Unit = { scope.launch { WidgetHelper.updateAll(ctx, force = false) } }
     when (designId) {
+        Presets.battery.id -> {
+            var allowed by remember(resumeTick) { mutableStateOf(WidgetHelper.holds(ctx, Manifest.permission.BLUETOOTH_CONNECT)) }
+            if (!allowed) Group(colors = colors) {
+                Permission(
+                    Manifest.permission.BLUETOOTH_CONNECT, "Allow nearby devices", colors,
+                    "Show earbuds and a watch", "The widget needs to see which are connected and how full they are.",
+                ) { allowed = it; if (it) scope.launch { WidgetHelper.granted(ctx) } }
+            }
+        }
         "countdown" -> Group(colors = colors) { CountdownOptions(ctx, colors, changed) }
         "next_up" -> {
             var allowed by remember(resumeTick) { mutableStateOf(WidgetHelper.holds(ctx, Manifest.permission.READ_CALENDAR)) }
             if (!allowed) Group(colors = colors) {
                 Permission(
                     Manifest.permission.READ_CALENDAR, "Allow calendar access", colors,
-                    "Needs to read your calendar. Events are read on this phone for the widget and are never sent anywhere.",
+                    "Show your next event", "Your calendar is read on this phone and never sent anywhere.",
                 ) { allowed = it; if (it) scope.launch { WidgetHelper.granted(ctx) } }
             }
         }
         "data_usage" -> Group(colors = colors) {
             val allowed = remember(resumeTick) { WidgetHelper.hasUsageAccess(ctx) }
             if (!allowed) {
-                Note("Android keeps the mobile data totals behind Usage access, which you switch on in its Settings. The widget reads only the totals.", colors)
+                Note("Show your mobile data", "Switch on Usage access in Android's Settings. The widget reads only the totals.", colors)
                 GroupButton("Open Usage access") { openUsageAccess(ctx) }
                 Divider()
             }
@@ -114,7 +123,7 @@ internal fun BoardOptionsCard(designId: String, resumeTick: Int, colors: CouiPag
             var allowed by remember(resumeTick) { mutableStateOf(WidgetHelper.holds(ctx, Manifest.permission.ACTIVITY_RECOGNITION)) }
             if (!allowed) Permission(
                 Manifest.permission.ACTIVITY_RECOGNITION, "Allow physical activity", colors,
-                "Needs the phone's step counter. Steps are kept on this phone, and the week fills in from today.",
+                "Count your steps", "Steps stay on this phone, and the week fills in from today.",
             ) { allowed = it; if (it) scope.launch { WidgetHelper.granted(ctx) } }
             var goal by remember { mutableStateOf(BoardOptions.stepGoal(ctx)) }
             Stepper("Daily goal", String.format(Locale.getDefault(), "%,d", goal), colors, goal > 1_000, goal < 50_000, { by ->
@@ -126,10 +135,6 @@ internal fun BoardOptionsCard(designId: String, resumeTick: Int, colors: CouiPag
         Presets.TOGGLES_ID -> Group(colors = colors) { ToggleOptions(ctx, resumeTick, colors, changed) }
     }
 }
-
-/** A line of explanation, as a row of its own. */
-@Composable
-internal fun Note(text: String, colors: CouiPageColors) = Item { SummaryText(text, colors) }
 
 /** A button as wide as its group, on the rows' own margins. */
 @Composable
@@ -148,14 +153,14 @@ internal fun GroupButton(
 ) { CouiText(text = text, kind = CouiTextKind.Button) }
 
 @Composable
-private fun Permission(permission: String, button: String, colors: CouiPageColors, why: String, onAnswer: (Boolean) -> Unit) {
+private fun Permission(permission: String, button: String, colors: CouiPageColors, what: String, why: String, onAnswer: (Boolean) -> Unit) {
     val ctx = LocalContext.current
     var refused by remember { mutableStateOf(false) }
     val ask = rememberLauncherForActivityResult(WidgetHelper.Ask()) {
         refused = !it
         onAnswer(it)
     }
-    Note(if (refused) "$why If Android no longer asks, switch it on in the helper's settings." else why, colors)
+    Note(what, if (refused) "$why If Android no longer asks, switch it on in the helper's settings." else why, colors)
     GroupButton(button) { ask.launch(permission) }
     if (refused) GroupButton("App settings") {
         runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${Bridge.HELPER}"))) }
@@ -240,7 +245,7 @@ private fun CountdownOptions(ctx: Context, colors: CouiPageColors, changed: () -
         BoardOptions.setCountdowns(ctx, list)
         changed()
     }
-    if (list.isEmpty()) Note("No dates yet, so it counts to New Year. Add your own and the nearest one goes on the ring; the 4×2 shows the next two as well.", colors)
+    if (list.isEmpty()) Note("No dates yet", "It counts to New Year until you add one. The nearest goes on the ring, and the 4×2 shows the next two as well.", colors)
     for (c in list) {
         val day = remember(c.date) { runCatching { LocalDate.parse(c.date) }.getOrNull() }
         Item(
@@ -300,7 +305,7 @@ private fun ClockOptions(ctx: Context, colors: CouiPageColors, changed: () -> Un
         BoardOptions.setCities(ctx, next)
         changed()
     }
-    Note("The first two are the ones the smaller sizes show.", colors)
+    Note("Smaller sizes show the first two cities.", colors)
     cities.forEachIndexed { i, id ->
         Divider()
         Item(
@@ -320,7 +325,7 @@ private fun ClockOptions(ctx: Context, colors: CouiPageColors, changed: () -> Un
         GroupButton("Add a city") { picking = cities.size }
         Divider()
     }
-    SwitchRow("Four cities on the 2×2", "Off, it shows two with their skies.", colors, four) {
+    SwitchRow("Four cities on the 2×2", "When off, it shows two with their skies", colors, four) {
         four = it
         BoardOptions.setClockFour(ctx, it)
         changed()
@@ -350,14 +355,14 @@ private fun ClockOptions(ctx: Context, colors: CouiPageColors, changed: () -> Un
 private fun ToggleOptions(ctx: Context, resumeTick: Int, colors: CouiPageColors, changed: () -> Unit) {
     val canSilence = remember(resumeTick) { WidgetHelper.canSilence(ctx) }
     if (!canSilence) {
-        Note("Sound can switch to silent only with Do Not Disturb access, which you allow once in Settings.", colors)
+        Note("Let Sound go silent", "Android needs you to allow Do Not Disturb access once, in its Settings.", colors)
         GroupButton("Allow Do Not Disturb access") {
             openSilenceAccess(ctx)
         }
         Divider()
     }
     var names by remember { mutableStateOf(BoardOptions.toggleNames(ctx)) }
-    SwitchRow("Names on the 2×2", "A small name under each button.", colors, names) {
+    SwitchRow("Names on the 2×2", "A small name under each button", colors, names) {
         names = it
         BoardOptions.setToggleNames(ctx, it)
         changed()

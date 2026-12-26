@@ -138,8 +138,7 @@ internal fun LiveBlurPanel(selected: GlassVariation, colors: CouiPageColors, onP
         icon = { Icon(imageVector = CouiIcons.Outlined.Info, contentDescription = null, tint = colors.summary) },
         title = {
             SummaryText(
-                "On the Home screen the launcher blurs your wallpaper and draws the edge. " +
-                    "A material sets the tint and the glow.",
+                "Your launcher blurs the wallpaper and draws the edge. The material sets the tint and glow.",
                 colors,
             )
         },

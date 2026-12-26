@@ -12,7 +12,7 @@ import java.io.File
 
 /**
  * Debug builds only. `adb shell am broadcast -n com.widgetlab.app/.debug.RenderDumpReceiver`
- * renders every design at a set of widget sizes (dp) into files/dump/<design>_<w>x<h>.png.
+ * renders every design, from made-up readings, at every size it can be dragged to into files/dump/<design>_<w>x<h>.png.
  */
 class RenderDumpReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -21,15 +21,15 @@ class RenderDumpReceiver : BroadcastReceiver() {
             try {
                 WallpaperAccent.invalidate()
                 val dir = File(context.filesDir, "dump").apply { deleteRecursively(); mkdirs() }
-                val values = DataRegistry.collect(context)
-                val d = context.resources.displayMetrics.density
-                // The boxes the Reno 15 launcher shows at each grid size (see WidgetSizes).
+                val values = DataRegistry.collect(context) + PinPictureReceiver.READINGS +
+                    BoardSheetReceiver.samples().values.associate { it.first() }
+                val d = PinPictureReceiver.DENSITY
+                // The boxes the Reno 15's launcher gives at every size a widget can be dragged to,
+                // its px over its density (see WidgetSizes).
                 val sizes = listOf(
-                    136.6f to 83.4f, 218.3f to 83.4f, 300f to 83.4f, // 2x1, 3x1, 4x1
-                    144.6f to 144.6f, 226.3f to 144.6f, 307.4f to 144.6f, // 2x2, 3x2, 4x2
-                    144.6f to 234.3f, 226.3f to 234.3f, 307.4f to 234.3f, // 2x3, 3x3, 4x3
-                    307.4f to 324f, // 4x4
-                )
+                    478 to 192, 764 to 192, 1050 to 192, // 2x1, 3x1, 4x1
+                    478 to 506, 764 to 506, 1050 to 506, // 2x2, 3x2, 4x2
+                ).map { (w, h) -> w / 3.5f to h / 3.5f }
                 for (design in Presets.all) for ((w, h) in sizes) for (mode in listOf("", "_light", "_blur")) {
                     // "_blur": content as drawn on live blur, over the glass colour we expect.
                     val bmp = WidgetRenderer.render(
@@ -64,6 +64,7 @@ class RenderDumpReceiver : BroadcastReceiver() {
                     File(dir, "moonphase_$ph.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
                 }
                 File(dir, "values.txt").writeText(values.toSortedMap().entries.joinToString("\n") { "${it.key} = ${it.value}" })
+                File(dir, "done.txt").writeText("ok")
                 File(dir, "accent.txt").writeText(Integer.toHexString(WallpaperAccent.accent(context)) + "\nblur " + WallpaperAccent.blur(context))
             } finally {
                 pending.finish()

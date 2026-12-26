@@ -19,6 +19,12 @@
             android:name=".debug.PinPictureReceiver"
             android:exported="true" />
         <receiver
+            android:name=".debug.BatterySheetReceiver"
+            android:exported="true" />
+        <receiver
+            android:name=".debug.PretendDevicesReceiver"
+            android:exported="true" />
+        <receiver
             android:name=".debug.BoardSvgReceiver"
             android:exported="true" />
         <activity

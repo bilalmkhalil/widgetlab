@@ -80,10 +80,20 @@ builds (`app/src/studioDebug`); the script stops if it finds it in a release.
 
 ## The changelog
 
-Each release in `CHANGELOG.md` gets a heading with its version and date. Each line of the message
+`CHANGELOG.md` has the releases that are on GitHub, each with the day it was published, and on top
+the one being worked on. A version that was bumped but never released has no heading: the next bump
+moves its lines into the new version. `tools/make_release.py` sets the new release's date to the day
+it is built.
+
+Each line of the message
 you pass becomes one line under that heading. Write them for the person using the app: what they
-will see, not which file changed. The app carries this file and shows the new lines once after an
-update (`ui/WhatsNewSheet`), so what is written here is what people read on their phone.
+will see, not which file changed. The app carries this file: What's new shows the current
+version's lines once after an update, and Changelog in About shows every version's (both in
+`ui/WhatsNewSheet`). So what is written here is what people read on their phone.
+
+Begin a change with its name in bold: `- **Six Battery styles.** Ribbon, Skyline and four more.` The
+app shows the name as a heading over the rest. To put a picture on it, add one under the same name to
+`pictureOf` in `ui/WhatsNewPictures`. The Changelog page shows it too, for good.
 
 The README's changelog section holds the latest release and the four before it. The script fills it
 in from `CHANGELOG.md` on every bump, and `tools/make_release.py` does it again before it builds, so

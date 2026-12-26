@@ -15,9 +15,9 @@ import com.widgetlab.app.engine.render.WallpaperAccent
  * - [SOLID]: pure black in dark mode, pure white in light mode.
  */
 enum class WidgetLook(val title: String, val summary: String) {
-    LIVE_BLUR("Live Blur", "Widgets blur your wallpaper live, like Home screen folders, and move with it."),
-    DYNAMIC_COLOR("Dynamic Color", "Widget tiles take their colour from your current wallpaper, dark or light with the system."),
-    SOLID("Solid", "Widgets sit on pure black in dark mode and pure white in light mode."),
+    LIVE_BLUR("Live Blur", "Blurs your wallpaper live, like Home screen folders"),
+    DYNAMIC_COLOR("Dynamic Color", "Takes its colour from your wallpaper, dark or light with the system"),
+    SOLID("Solid", "Pure black in dark mode, pure white in light mode"),
 }
 
 /**

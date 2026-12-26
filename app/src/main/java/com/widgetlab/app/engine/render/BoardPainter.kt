@@ -16,6 +16,7 @@ import android.text.TextUtils
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.PathParser
 import com.widgetlab.app.engine.data.Ask
+import com.widgetlab.app.engine.data.BatteryData
 import com.widgetlab.app.engine.data.BoardJson
 import com.widgetlab.app.engine.data.ClockCity
 import com.widgetlab.app.engine.data.ClockData
@@ -92,26 +93,26 @@ object ToggleLayout {
  * matters on a tile is a white there, and everything behind it steps back by being see-through.
  */
 internal class BoardPainter(
-    private val c: Canvas,
+    internal val c: Canvas,
     widthPx: Float,
     heightPx: Float,
-    private val pal: ResolvedPalette,
+    internal val pal: ResolvedPalette,
     private val onBlur: Boolean,
     /** One row of cells rather than two. Told, not worked out: a 5x2 has the shape of a 2x1. */
     oneRow: Boolean,
 ) {
-    private val h = if (oneRow) ONE else TWO
+    internal val h = if (oneRow) ONE else TWO
     private val u = heightPx / h
-    private val w = widthPx / u
-    private val two = h == TWO
+    internal val w = widthPx / u
+    internal val two = h == TWO
     private val wide = w >= 520f
     private val strip = !two && w >= 400f
     private val p = if (two) 25f else 18f
 
-    private val clear = onBlur && pal.dark
-    private val light = !pal.dark
-    private val fg = pal.fg
-    private val fg2 = pal.fg2
+    internal val clear = onBlur && pal.dark
+    internal val light = !pal.dark
+    internal val fg = pal.fg
+    internal val fg2 = pal.fg2
     private val acc = if (clear) Color.WHITE else pal.accent
     private val onAcc = if (clear) 0xFF17345C.toInt() else Color.WHITE
     private val track = when { clear -> 0x33FFFFFF; light -> 0x14141413; else -> 0x1FFFFFFF }
@@ -130,6 +131,9 @@ internal class BoardPainter(
                 GraphicKind.STEPS -> steps(BoardJson.decodeFromString(StepsData.serializer(), json))
                 GraphicKind.WORLD_CLOCK -> clock(BoardJson.decodeFromString(ClockData.serializer(), json))
                 GraphicKind.TOGGLES -> toggles(BoardJson.decodeFromString(TogglesData.serializer(), json))
+                GraphicKind.BATTERY_RIBBON, GraphicKind.BATTERY_SKYLINE, GraphicKind.BATTERY_RING, GraphicKind.BATTERY_BANDS,
+                GraphicKind.BATTERY_UNTIL, GraphicKind.BATTERY_FIGURES ->
+                    BatteryPainter(this, BoardJson.decodeFromString(BatteryData.serializer(), json), kind).draw()
                 else -> Unit
             }
         }
@@ -138,7 +142,7 @@ internal class BoardPainter(
 
     // ---------------------------------------------------------------- pieces
 
-    private fun paint(size: Float, weight: Int, color: Int, spacing: Float = 0f) = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+    internal fun paint(size: Float, weight: Int, color: Int, spacing: Float = 0f) = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
         textSize = size
         this.color = color
         typeface = Typeface.create(Typeface.DEFAULT, weight, false)
@@ -147,13 +151,13 @@ internal class BoardPainter(
         if (pal.halo != 0 && ColorUtils.calculateLuminance(color or 0xFF000000.toInt()) > 0.4) setShadowLayer(5f, 0f, 0f, pal.halo)
     }
 
-    private fun width(s: String, size: Float, weight: Int = 400, spacing: Float = 0f) = paint(size, weight, fg, spacing).measureText(s)
+    internal fun width(s: String, size: Float, weight: Int = 400, spacing: Float = 0f) = paint(size, weight, fg, spacing).measureText(s)
 
     /**
      * One line of text on [base]. Longer than [room], it is first set smaller, though never too
      * small to read, and only then cut. Returns how wide it came out.
      */
-    private fun text(
+    internal fun text(
         s: String, x: Float, base: Float, size: Float, color: Int, weight: Int = 400,
         align: Paint.Align = Paint.Align.LEFT, room: Float = Float.MAX_VALUE, spacing: Float = 0f,
     ): Float {
@@ -173,16 +177,16 @@ internal class BoardPainter(
 
     private val shape = Paint(Paint.ANTI_ALIAS_FLAG)
 
-    private fun fade(color: Int, f: Float) = ColorUtils.setAlphaComponent(color, (Color.alpha(color) * f).roundToInt().coerceIn(0, 255))
+    internal fun fade(color: Int, f: Float) = ColorUtils.setAlphaComponent(color, (Color.alpha(color) * f).roundToInt().coerceIn(0, 255))
 
-    private fun box(x: Float, y: Float, bw: Float, bh: Float, r: Float, color: Int) {
+    internal fun box(x: Float, y: Float, bw: Float, bh: Float, r: Float, color: Int) {
         if (bw <= 0f || bh <= 0f) return
         shape.color = color
         val k = min(r, min(bw, bh) / 2f)
         c.drawRoundRect(RectF(x, y, x + bw, y + bh), k, k, shape)
     }
 
-    private fun stroke(color: Int, width: Float, dash: FloatArray? = null) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    internal fun stroke(color: Int, width: Float, dash: FloatArray? = null) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = width
         strokeCap = Paint.Cap.ROUND
@@ -191,7 +195,7 @@ internal class BoardPainter(
         dash?.let { pathEffect = DashPathEffect(it, 0f) }
     }
 
-    private fun dot(x: Float, y: Float, r: Float, color: Int) {
+    internal fun dot(x: Float, y: Float, r: Float, color: Int) {
         shape.color = color
         c.drawCircle(x, y, r, shape)
     }
@@ -200,7 +204,7 @@ internal class BoardPainter(
      * A smooth line through every point, held close enough to them not to overshoot. [within]
      * holds it strictly between each two points: a running total must never seem to fall.
      */
-    private fun curve(pts: List<Pair<Float, Float>>, within: Boolean = false) = Path().apply {
+    internal fun curve(pts: List<Pair<Float, Float>>, within: Boolean = false) = Path().apply {
         if (pts.isEmpty()) return@apply
         moveTo(pts[0].first, pts[0].second)
         for (i in 0 until pts.size - 1) {
@@ -224,12 +228,12 @@ internal class BoardPainter(
         }
     }
 
-    private fun gradient(y0: Float, y1: Float, color: Int, from: Float, to: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    internal fun gradient(y0: Float, y1: Float, color: Int, from: Float, to: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         shader = LinearGradient(0f, y0, 0f, y1, fade(color, from), fade(color, to), Shader.TileMode.CLAMP)
     }
 
     /** Draws [block] fading in from nothing over the first [over] units right of [x0]. */
-    private fun fadeIn(x0: Float, over: Float, block: () -> Unit) {
+    internal fun fadeIn(x0: Float, over: Float, block: () -> Unit) {
         val all = RectF(x0, 0f, w, h)
         c.saveLayer(all, null)
         // Past the line's rounded start, which would show as a speck where the fade begins.
@@ -797,6 +801,12 @@ internal class BoardPainter(
         val white = Color.WHITE
         val cols = when { quad -> 2; stacked -> 1; else -> list.size }
         val rows = (list.size + cols - 1) / cols
+        val rowTime = list.minOf { k ->
+            var z = 42f
+            fun whole() = width(k.time, z, 600, -0.03f) + if (k.half.isEmpty()) 0f else 3f + width(k.half, max(LEAST, z * 0.45f), 600)
+            repeat(3) { z *= min(1f, (w / list.size - 24f) / whole()) }
+            z
+        }
         list.forEachIndexed { i, k ->
             // A row that is not full shares its width out, so no cell is left without a sky.
             val row = i / cols
@@ -852,10 +862,12 @@ internal class BoardPainter(
                     sky(cx, (under + h - p - 46f * CAP) / 2f + r / 2f + 2f, r, 14f, k)
                 }
                 else -> {
-                    val cx = x + cw / 2f
+                    // Clear of the tile's round ends, and one size of time right along the row.
+                    val a = x + if (i == 0) 16f else 8f
+                    val b = x + cw - if (i == list.size - 1) 16f else 8f
                     val q = p + 3f
-                    text(k.name, cx, q + 24f * CAP, 24f, white, 600, Paint.Align.CENTER, room = cw - 12f)
-                    time(cx, h - q, 42f, cw - 14f, true)
+                    text(k.name, (a + b) / 2f, q + 24f * CAP, 24f, white, 600, Paint.Align.CENTER, room = b - a)
+                    time((a + b) / 2f, h - q, rowTime, b - a, true)
                 }
             }
         }
@@ -951,7 +963,7 @@ internal class BoardPainter(
         private const val TITLE = 24.5f
         private const val BODY = 23f
         private const val SMALL = 21f
-        private const val LEAST = 20f
+        internal const val LEAST = 20f
         /** The least width the one-row sizes keep for the drawing beside the words. */
         private const val CHART = 120f
         private const val TICKS = 60
@@ -960,7 +972,7 @@ internal class BoardPainter(
         private const val SPLIT = 0.62f
 
         /** How tall a capital is for its size in the phone's own font. */
-        private val CAP: Float by lazy {
+        internal val CAP: Float by lazy {
             val b = android.graphics.Rect()
             TextPaint().apply { textSize = 200f; typeface = Typeface.DEFAULT }.getTextBounds("H", 0, 1, b)
             (b.height() / 200f).takeIf { it in 0.5f..0.9f } ?: 0.711f

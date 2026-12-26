@@ -4,6 +4,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import com.widgetlab.app.engine.data.BatteryData
+import com.widgetlab.app.engine.data.BoardJson
 import com.widgetlab.app.engine.data.DataRegistry
 import com.widgetlab.app.engine.model.Presets
 import com.widgetlab.app.engine.render.WidgetRenderer
@@ -20,10 +22,12 @@ class PinPictureReceiver : BroadcastReceiver() {
         Thread {
             val dir = File(context.filesDir, "pins").apply { mkdirs() }
             try {
+                val alone = BatteryData.SAMPLE.copy(devices = emptyList())
                 val values = DataRegistry.collect(context) + READINGS +
+                    ("battery.board" to BoardJson.encodeToString(BatteryData.serializer(), alone)) +
                     BoardSheetReceiver.samples().values.associate { it.first() }
                 // The boxes the Reno 15's launcher gives the two sizes, in its px.
-                for (design in Presets.all) for ((cols, w) in listOf(2 to 478, 4 to 1050)) for (dark in listOf(false, true)) {
+                for (design in Presets.all + Presets.batteryStyles.drop(1).map { it.second }) for ((cols, w) in listOf(2 to 478, 4 to 1050)) for (dark in listOf(false, true)) {
                     val bmp = WidgetRenderer.render(
                         context, design, w / DENSITY, 506 / DENSITY, DENSITY, values, dark = dark,
                         tileColor = if (dark) 0xFF1C1C1E.toInt() else -1,
@@ -40,7 +44,7 @@ class PinPictureReceiver : BroadcastReceiver() {
         }.start()
     }
 
-    private companion object {
+    internal companion object {
         const val DENSITY = 3.5f
 
         /** For the widgets [BoardSheetReceiver] has no readings for. Nobody's real ones. */
@@ -56,7 +60,7 @@ class PinPictureReceiver : BroadcastReceiver() {
             "weather.midday" to "18°", "weather.night" to "9°",
             "storage.total" to "256 GB", "storage.used" to "118 GB", "storage.used_pct" to "46",
             "storage.free_value" to "138", "storage.free_unit" to "GB",
-            "ram.total" to "12 GB", "ram.used" to "6.8 GB", "ram.free" to "5.2 GB", "ram.used_pct" to "57", "ram.state" to "Good",
+            "ram.total" to "12 GB", "ram.used" to "6.8 GB", "ram.free" to "5.2 GB", "ram.used_pct" to "57", "ram.state" to "relaxed",
             "device.short_name" to "Your phone", "device.name" to "Your phone", "device.brand" to "OPPO",
             "device.chip" to "Snapdragon", "device.os" to "ColorOS 17", "device.android" to "Android 17",
             "device.patch" to "Nov 2026", "device.refresh" to "120 Hz", "device.screen" to "1256 × 2760", "device.uptime" to "3d 4h",

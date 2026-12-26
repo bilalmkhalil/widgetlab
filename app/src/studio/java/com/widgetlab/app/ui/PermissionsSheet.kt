@@ -53,17 +53,19 @@ import com.itos.coui.text.Text as CouiText
 
 /** Everything the app and its widgets ask for, in the order it is asked. */
 internal enum class Access(val title: String, val why: String, val permission: String?) {
-    NOTIFICATIONS("Notifications", "To tell you when a new version of WidgetLab is out.", "android.permission.POST_NOTIFICATIONS"),
+    NOTIFICATIONS("Notifications", "Tells you when a new version is out", "android.permission.POST_NOTIFICATIONS"),
     LOCATION(
-        "Approximate location", "For the weather in Today and Rain and hours. It goes only to the weather service.",
+        "Approximate location", "Weather in Today and Rain\u00A0and\u00A0hours. Sent only to the weather service.",
         Manifest.permission.ACCESS_COARSE_LOCATION,
     ),
-    CALENDAR("Calendar", "For your next event in Next up. Events stay on this phone.", Manifest.permission.READ_CALENDAR),
-    STEPS("Physical activity", "For the step count in Steps. It stays on this phone.", Manifest.permission.ACTIVITY_RECOGNITION),
+    CALENDAR("Calendar", "Your next event in Next\u00A0up. Stays on this phone.", Manifest.permission.READ_CALENDAR),
+    STEPS("Physical activity", "The step count in Steps. Stays on this phone.", Manifest.permission.ACTIVITY_RECOGNITION),
+
+    NEARBY("Nearby devices", "Your earbuds and watch in Battery", Manifest.permission.BLUETOOTH_CONNECT),
 
     // Android has no question for these two, only a switch in its Settings.
-    USAGE("Usage access", "For your mobile data in Data usage. Switched on in Android's Settings.", null),
-    SILENCE("Do Not Disturb", "So Toggles can switch sound to silent. Switched on in Android's Settings.", null);
+    USAGE("Usage access", "Your mobile data in Data\u00A0usage. Opens Android's Settings.", null),
+    SILENCE("Do Not Disturb", "Lets Toggles silence the phone. Opens Android's Settings.", null);
 
     /** Notifications come from WidgetLab; the rest is for the widgets, which the helper draws. */
     val own get() = this == NOTIFICATIONS
@@ -181,10 +183,10 @@ internal fun permissionsSheet(resumeTick: Int, hold: Boolean): Boolean {
         titleContent = { CouiText(text = "Permissions", kind = CouiTextKind.SheetTitle) },
         trailingButton = CouiSheetButton(label = if (askable.isEmpty()) "Done" else "Not now", onClick = { visible.value = false }),
     ) {
-        CouiText(
-            text = "Some widgets need your permission to show what they are for. You can say no to any of these: " +
-                "only the widget named beside it goes without, and you can change your mind in Settings.",
-            kind = CouiTextKind.ItemSummary, color = colors.summary,
+        SummaryText(
+            "Every one of these is optional. Say no, and only the widget it names goes without. You can change " +
+                "your mind in Settings.",
+            colors,
             modifier = Modifier.padding(horizontal = CouiPageDefaults.horizontalMargin + CouiPageDefaults.rowPadding, vertical = 8.dp),
         )
         Group(colors = colors) {

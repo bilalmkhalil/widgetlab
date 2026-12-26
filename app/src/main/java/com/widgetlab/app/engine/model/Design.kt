@@ -187,8 +187,11 @@ enum class GraphicKind {
      * `minutes:percent-per-hour` separated by commas, [Element.Graphic.flag] is when the run
      * began in milliseconds, [Element.Graphic.center] is the figure at the top,
      * [Element.Graphic.centerSub] the lines beside it separated by `|`, and
-     * [Element.Graphic.labels] names the icon. With no stretches to draw it says so instead,
+     * With no stretches to draw it says so instead,
      * which is what a phone that has only just been watched has to show.
+     *
+     * [Element.Graphic.labels] is the `battery.board` value. While earbuds or a watch are
+     * connected BoardPainter draws the tile from that instead, as [BATTERY_RIBBON].
      */
     DRAIN_RIBBON,
 
@@ -222,6 +225,9 @@ enum class GraphicKind {
      * [Element.Graphic.value]. [Element.Graphic.flag] is "row" at the one-row sizes.
      */
     HOURS, COUNTDOWN, NEXT_UP, DATA_USAGE, NET_SPEED, STEPS, WORLD_CLOCK, TOGGLES,
+
+    /** The Battery widget's styles, drawn the same way by BatteryPainter from `battery.board`. */
+    BATTERY_RIBBON, BATTERY_SKYLINE, BATTERY_RING, BATTERY_BANDS, BATTERY_UNTIL, BATTERY_FIGURES,
 }
 
 @Serializable

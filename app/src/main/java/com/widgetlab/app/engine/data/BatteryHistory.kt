@@ -55,6 +55,10 @@ object BatteryHistory {
          */
         val drainPct: Int,
         val drainMin: Int,
+        /** The level every half hour of the window; see [BatteryData.levels]. */
+        val levels: List<Float> = emptyList(),
+        /** When it last came off the charger, in milliseconds, if that was inside the window. */
+        val chargedMs: Long? = null,
     )
 
     private const val PREFS = "battery_history"
@@ -147,7 +151,12 @@ object BatteryHistory {
                 drainMin += min
             }
         }
-        return Timeline(window.first().t * 60_000L, used, spans, screenOn, drainPct, drainMin)
+        val off = window.indexOfLast { it.charging }
+        return Timeline(
+            window.first().t * 60_000L, used, spans, screenOn, drainPct, drainMin,
+            levels = BatteryData.smoothed(window.map { (it.t - window.first().t).toFloat() to it.level.toFloat() }),
+            chargedMs = if (off in 0 until window.size - 1) window[off + 1].t * 60_000L else null,
+        )
     }
 
     /** A mutable stretch, while the segments are still being gathered and merged. */

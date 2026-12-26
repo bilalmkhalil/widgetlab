@@ -77,6 +77,7 @@ import com.itos.coui.text.CouiTextKind
 import com.widgetlab.app.engine.AppSettings
 import com.widgetlab.app.engine.GlassVariation
 import com.widgetlab.app.engine.WidgetLook
+import com.widgetlab.app.engine.model.Presets
 import com.widgetlab.app.engine.model.showsLiveData
 import com.widgetlab.app.engine.model.WidgetDesign
 import com.widgetlab.app.engine.render.WidgetRenderer
@@ -219,8 +220,8 @@ internal fun GalleryTile(
             )
             Spacer(Modifier.width(8.dp))
             CouiText(
-                text = "${size.columns} × ${size.rows}",
-                kind = CouiTextKind.ItemSummary,
+                text = "${size.columns}×${size.rows}",
+                kind = CouiTextKind.ItemValue,
                 color = colors.summary,
                 maxLines = 1,
             )
@@ -245,7 +246,9 @@ internal fun DesignDetailPage(
     colors: CouiPageColors,
 ) {
     val ctx = LocalContext.current
-    val design = remember(designId) { DesignRepository.find(ctx, designId) }
+    // Battery comes in styles, each drawn by a design of its own; every other widget is just itself.
+    var chosen by rememberSaveable(designId) { mutableStateOf(designId) }
+    val design = remember(chosen) { DesignRepository.find(ctx, chosen) }
     // Always re-read here, as on the home page (which always has a live design on it): the
     // CPU test alone left System, memory and the rest frozen on their first reading.
     val live = true
@@ -347,7 +350,8 @@ internal fun DesignDetailPage(
                 val glass = Build.VERSION.SDK_INT >= 34 && switchRenderer != null
                 SegmentedControl(
                     modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 16.dp).fillMaxWidth(),
-                    labels = WidgetLook.entries.map { it.title },
+                    // "Dynamic Color" in full does not fit a third of the picture.
+                    labels = WidgetLook.entries.map { it.title.removeSuffix(" Color") },
                     selectedIndex = look.ordinal,
                     onSelected = { look = WidgetLook.entries[it] },
                     backdrop = if (glass) heroBackdrop else null,
@@ -359,7 +363,7 @@ internal fun DesignDetailPage(
 
             // The card: what it shows and the sizes it comes in. Its name is the page's title.
             Group(colors = colors) {
-                Item { TitleText(design.description, colors.copy(title = colors.summary)) }
+                Description(design.description, colors)
                 // The sizes, in step with the slider: pick one to slide to it.
                 if (own.size > 1) SegmentedControl(
                     modifier = Modifier
@@ -377,11 +381,9 @@ internal fun DesignDetailPage(
                 if (wantsLocation && !located) {
                     Divider()
                     Note(
-                        (if (design.id == "hours") "The forecast needs your " else
-                            "The weather, humidity, air quality and real sunrise and sunset need your ") +
-                            "approximate location. It goes to Open-Meteo, a free weather service, about " +
-                            "every five minutes while the screen is on, rounded to about a kilometre. " +
-                            "Nothing else is sent.",
+                        if (design.id == "hours") "The forecast needs your location" else "The weather and sunrise need your location",
+                        "It is rounded to about a kilometre and sent to Open-Meteo, a free weather service, about " +
+                            "every five minutes while the screen is on. Nothing else is sent.",
                         colors,
                     )
                     GroupButton("Allow approximate location") { askLocation.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }
@@ -397,7 +399,8 @@ internal fun DesignDetailPage(
                     }
                 }
             }
-            BoardOptionsCard(design.id, resumeTick, colors)
+            if (designId == Presets.battery.id) BatteryStyleCard(chosen, own[start], colors) { chosen = it }
+            BoardOptionsCard(designId, resumeTick, colors)
             // Room under the card for the Add button, which floats over the page.
             Spacer(Modifier.height(inner.calculateBottomPadding() + 92.dp))
         }

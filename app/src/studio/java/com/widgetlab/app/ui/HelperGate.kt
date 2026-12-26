@@ -1,6 +1,7 @@
 package com.widgetlab.app.ui
 
 import android.content.Context
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -16,12 +17,10 @@ import androidx.compose.ui.unit.dp
 import com.itos.coui.dialog.CouiDialogAction
 import com.itos.coui.dialog.Dialog
 import com.itos.coui.layout.CouiPageDefaults
-import com.itos.coui.text.CouiTextKind
 import com.widgetlab.app.helper.HelperInstaller
 import com.widgetlab.app.helper.WidgetHelper
 import com.widgetlab.app.helper.WidgetHelper.State
 import kotlinx.coroutines.launch
-import com.itos.coui.text.Text as CouiText
 
 /**
  * The pop-up that gets the widget helper onto the phone: over the catalog the first time WidgetLab
@@ -102,20 +101,16 @@ internal fun HelperGate(resumeTick: Int, hold: Boolean, onReady: () -> Unit) {
         dismissAction = if (state == State.FOREIGN) null else CouiDialogAction("Not now", { put = true }),
     ) {
         val what = when (state) {
-            State.FOREIGN -> "Another app on this phone already uses the helper's name, so Android won't install it. " +
-                "You can browse WidgetLab, but not add widgets."
-            State.OUTDATED -> "Your widgets are drawn by a small app, WidgetLab Helper, and this version of WidgetLab " +
-                "brings a newer one. Your widgets and settings stay as they are."
-            else -> "Your widgets are drawn by a small app that comes with WidgetLab, called WidgetLab Helper. " +
-                "Without it you can look through the widgets, but not add any. You can also install it later, in Settings."
+            State.FOREIGN -> "Another app on this phone already uses the helper's name, so Android won't install it.\n" +
+                "You can look around, but not add widgets."
+            State.OUTDATED -> "This version of WidgetLab brings a newer WidgetLab Helper, the small app that draws your widgets.\n" +
+                "Your widgets and settings stay as they are."
+            else -> "WidgetLab Helper is a small app that comes with WidgetLab and draws your widgets.\n" +
+                "Without it you can look around, but not add any. You can also install it later, in Settings."
         }
         val next = if (state == State.FOREIGN || allowed) "" else
-            " Android first asks you to let WidgetLab install apps. Switch that on, then come back."
-        CouiText(
-            text = HelperInstaller.problem ?: (what + next),
-            kind = CouiTextKind.ItemSummary, color = colors.title,
-            modifier = Modifier.padding(horizontal = 24.dp),
-        )
+            "\nAndroid first asks you to let WidgetLab install apps. Switch that on, then come back."
+        Column(Modifier.padding(horizontal = 24.dp)) { Lines(HelperInstaller.problem ?: (what + next), colors) }
     }
 }
 

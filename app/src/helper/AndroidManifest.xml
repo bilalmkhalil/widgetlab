@@ -86,6 +86,16 @@
                 android:resource="@xml/widget_frosted_info" />
             <!-- pin pictures: the same widget with another picture and starting size, one per design
                  and size, for the launcher's Add pop-up. Written by tools/gen_pin_pictures.py. -->
+            <meta-data android:name="pin.battery_bands.2" android:resource="@xml/pin_battery_bands_2" />
+            <meta-data android:name="pin.battery_bands.4" android:resource="@xml/pin_battery_bands_4" />
+            <meta-data android:name="pin.battery_figures.2" android:resource="@xml/pin_battery_figures_2" />
+            <meta-data android:name="pin.battery_figures.4" android:resource="@xml/pin_battery_figures_4" />
+            <meta-data android:name="pin.battery_ring.2" android:resource="@xml/pin_battery_ring_2" />
+            <meta-data android:name="pin.battery_ring.4" android:resource="@xml/pin_battery_ring_4" />
+            <meta-data android:name="pin.battery_skyline.2" android:resource="@xml/pin_battery_skyline_2" />
+            <meta-data android:name="pin.battery_skyline.4" android:resource="@xml/pin_battery_skyline_4" />
+            <meta-data android:name="pin.battery_until.2" android:resource="@xml/pin_battery_until_2" />
+            <meta-data android:name="pin.battery_until.4" android:resource="@xml/pin_battery_until_4" />
             <meta-data android:name="pin.battery_zones.2" android:resource="@xml/pin_battery_zones_2" />
             <meta-data android:name="pin.battery_zones.4" android:resource="@xml/pin_battery_zones_4" />
             <meta-data android:name="pin.countdown.2" android:resource="@xml/pin_countdown_2" />

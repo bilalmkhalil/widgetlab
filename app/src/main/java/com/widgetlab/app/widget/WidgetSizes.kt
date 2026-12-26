@@ -92,8 +92,8 @@ object WidgetSizes {
     data class GridSize(val columns: Int, val rows: Int, val widthDp: Float, val heightDp: Float)
 
     /**
-     * The sizes offered: 2x2 and 4x2, on any screen. One row and three columns are
-     * not, by choice; the launcher can still be dragged to 3x2 on the way (widget_frosted_info.xml).
+     * The sizes a widget is added at: 2x2 and 4x2, on any screen. On the Home screen it can then
+     * be dragged to anything from 2x1 to 4x2 (widget_frosted_info.xml).
      */
     fun gallery(ctx: Context): List<GridSize> {
         return listOf(2, 4).map { c ->

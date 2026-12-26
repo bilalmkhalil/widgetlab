@@ -195,6 +195,8 @@ private fun HomeScreen(resumeTick: Int) {
     var openDesign by rememberSaveable { mutableStateOf<String?>(null) }
     // The About page, opened from Settings.
     var aboutOpen by rememberSaveable { mutableStateOf(false) }
+    // The Changelog page, opened from About and closing back to it.
+    var changelogOpen by rememberSaveable { mutableStateOf(false) }
     // Whether the view menu is open, and where it opens from: the point the button was tapped.
     var pickingView by remember { mutableStateOf(false) }
     val viewAnchor = rememberCouiMenuAnchor()
@@ -214,20 +216,28 @@ private fun HomeScreen(resumeTick: Int) {
     val detailScroll = rememberLazyListState()
     val settingsScroll = rememberScrollState()
     val aboutScroll = rememberScrollState()
+    val changelogScroll = rememberLazyListState()
     // 17.0.0 only ships the canScroll overload; the one that binds a ScrollableState is newer.
     // The bar follows the page through the nested-scroll connection below either way.
     val galleryBar = CouiTopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val detailBar = CouiTopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val settingsBar = CouiTopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val aboutBar = CouiTopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val changelogBar = CouiTopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val behavior = when {
         openDesign != null -> detailBar
+        changelogOpen && page == Page.SETTINGS -> changelogBar
         aboutOpen && page == Page.SETTINGS -> aboutBar
         page == Page.WIDGETS -> galleryBar
         else -> settingsBar
     }
     val title = openDesign?.let { id -> remember(id) { DesignRepository.find(ctx, id).name } }
-        ?: if (aboutOpen && page == Page.SETTINGS) "About WidgetLab" else page.title
+        ?: when {
+            page != Page.SETTINGS -> page.title
+            changelogOpen -> "Changelog"
+            aboutOpen -> "About WidgetLab"
+            else -> page.title
+        }
 
     // The bar's bodies are one renderer, held for the whole screen and never shared.
     val rendering = remember { if (Build.VERSION.SDK_INT >= 34) runCatching { CouiFloatingRenderer() } else null }
@@ -249,6 +259,7 @@ private fun HomeScreen(resumeTick: Int) {
                 query = ""
             }
             openDesign != null -> openDesign = null
+            changelogOpen -> changelogOpen = false
             aboutOpen -> aboutOpen = false
             else -> page = Page.WIDGETS
         }
@@ -269,7 +280,7 @@ private fun HomeScreen(resumeTick: Int) {
                 )
                 aboutOpen && page == Page.SETTINGS -> LargeTopAppBar(
                     title = { Text(title, maxLines = 1) },
-                    navigationIcon = { BackButton(colors) { aboutOpen = false } },
+                    navigationIcon = { BackButton(colors) { if (changelogOpen) changelogOpen = false else aboutOpen = false } },
                     scrollBehavior = behavior,
                     colors = CouiTopAppBarDefaults.colors(titleColor = colors.title),
                 )
@@ -316,6 +327,7 @@ private fun HomeScreen(resumeTick: Int) {
                 ) {
                     openDesign = null
                     aboutOpen = false
+                    changelogOpen = false
                     page = it
                 }
                 // The views, as COUI's own pop-up menu: an icon and a name each, the current one
@@ -338,7 +350,13 @@ private fun HomeScreen(resumeTick: Int) {
         },
     ) { inner ->
         val content = remember(behavior.state, inner, density) { behavior.state.contentPadding(inner, density) }
-        pageState.SaveableStateProvider(openDesign ?: if (aboutOpen && page == Page.SETTINGS) "about" else page.name) {
+        val place = openDesign ?: when {
+            page != Page.SETTINGS -> page.name
+            changelogOpen -> "changelog"
+            aboutOpen -> "about"
+            else -> page.name
+        }
+        pageState.SaveableStateProvider(place) {
             val design = openDesign
             when {
                 design != null ->
@@ -349,8 +367,10 @@ private fun HomeScreen(resumeTick: Int) {
                     WidgetCanvasPage(resumeTick, content, inner, colors, query, { behavior.state.collapsedFraction }) { openDesign = it }
                 page == Page.WIDGETS ->
                     WidgetGalleryPage(resumeTick, galleryScroll, content, inner, colors, query) { openDesign = it }
+                changelogOpen && page == Page.SETTINGS ->
+                    ChangelogPage(changelogScroll, content, inner, colors)
                 aboutOpen && page == Page.SETTINGS ->
-                    AboutPage(aboutScroll, content, inner, colors)
+                    AboutPage(aboutScroll, content, inner, colors) { changelogOpen = true }
                 else ->
                     SettingsPage(resumeTick, settingsScroll, content, inner, colors) { aboutOpen = true }
             }
@@ -468,14 +488,6 @@ private fun rowPadding(first: Boolean, last: Boolean) = PaddingValues(
 
 /** The same for the row's height floor. */
 private fun rowMinHeight(first: Boolean, last: Boolean): Dp = if (first || last) 68.dp else 64.dp
-
-@Composable
-internal fun TitleText(text: String, colors: CouiPageColors, enabled: Boolean = true) =
-    CouiText(text = text, kind = CouiTextKind.ItemTitle, color = if (enabled) colors.title else colors.disabled)
-
-@Composable
-internal fun SummaryText(text: String, colors: CouiPageColors, color: Color = colors.summary) =
-    CouiText(text = text, kind = CouiTextKind.ItemSummary, color = color)
 
 /**
  * The blur the launcher puts behind a widget. It is set by the launcher, not by us, and nothing
@@ -671,19 +683,18 @@ private fun BlurOffNotice(reason: SystemMaterial.Reason, colors: CouiPageColors)
     }
     val detail = when (reason) {
         SystemMaterial.Reason.POWER_SAVING ->
-            "Widgets show your wallpaper sharp instead of blurred until battery saver ends. Tap to open it."
+            "Your wallpaper shows sharp until battery saver ends. Tap to open it."
         SystemMaterial.Reason.UNSUPPORTED ->
-            "Its build turns widget background blur off, so there is nothing to switch on. Widgets " +
-                "show your wallpaper sharp; Dynamic Color or Solid will look better here."
+            "Your wallpaper shows sharp, and there is nothing to switch on. Dynamic Color or Solid " +
+                "will look better here."
         else ->
-            "Your phone's material blur is off, so widgets show your wallpaper sharp instead of " +
-                "blurred. A heavier material below covers more of it."
+            "Your wallpaper shows sharp. A heavier material below covers more of it."
     }
     Divider()
     Item(
         onClick = openBatterySaver,
         title = { TitleText(title, colors) },
-        summary = { SummaryText(detail, colors, color = MaterialTheme.colorScheme.error) },
+        summary = { SummaryText(detail, colors) },
     )
 }
 
@@ -705,20 +716,18 @@ private fun HelperGroup(state: WidgetHelper.State, colors: CouiPageColors) {
                 SummaryText(
                     when (state) {
                         WidgetHelper.State.READY ->
-                            "Version $version. Draws the widgets on your Home screen and keeps them up to date. " +
-                                "Don't uninstall it, or your widgets go with it."
+                            "Version $version. Draws your widgets and keeps them up to date. " +
+                                "Removing it removes them too."
                         WidgetHelper.State.MISSING ->
-                            "Required for widgets. Without it you can look through WidgetLab, but not add a widget " +
-                                "to your Home screen. Tap to install it."
+                            "Needed to add widgets. Without it you can only look around. Tap to install."
                         WidgetHelper.State.OUTDATED ->
-                            "Version $version is too old for this WidgetLab. The widgets you have stay, but you can't " +
-                                "add more or change their look until you update it. Tap to update."
+                            "Version $version is too old for this WidgetLab. Your widgets stay, but you can't add " +
+                                "more or change their look. Tap to update."
                         WidgetHelper.State.FOREIGN ->
-                            "Another app on this phone uses the helper's name, so it can't be installed. You can look " +
-                                "through WidgetLab, but not add widgets."
+                            "Another app uses the helper's name, so it can't be installed. You can look around, " +
+                                "but not add widgets."
                     },
                     colors,
-                    color = if (ready) colors.summary else MaterialTheme.colorScheme.error,
                 )
             },
             trailing = {
@@ -750,7 +759,7 @@ private fun HelperGroup(state: WidgetHelper.State, colors: CouiPageColors) {
             Item(
                 onClick = { Permissions.open() },
                 title = { TitleText("Permissions", colors) },
-                summary = { SummaryText("What the widgets and WidgetLab may use, and why.", colors) },
+                summary = { SummaryText("What WidgetLab and its widgets may use", colors) },
                 trailing = {
                     Spacer(Modifier.width(TRAILING_GAP))
                     Icon(
@@ -786,10 +795,9 @@ private fun UpdatesGroup(resumeTick: Int, colors: CouiPageColors) {
             title = { TitleText("Background updates", colors) },
             summary = {
                 SummaryText(
-                    if (unrestricted) "Unrestricted: widgets refresh on time"
-                    else "ColorOS may pause them. App info → Battery usage → allow background activity and auto launch",
+                    if (unrestricted) "Widgets refresh on time"
+                    else "ColorOS may pause them. In App\u00A0info, open Battery\u00A0usage and allow background activity and auto launch.",
                     colors,
-                    color = if (unrestricted) colors.summary else MaterialTheme.colorScheme.error,
                 )
             },
             trailing = {

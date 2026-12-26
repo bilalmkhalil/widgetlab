@@ -24,7 +24,6 @@ import com.itos.coui.dialog.Dialog
 import com.itos.coui.layout.CouiPageColors
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.progressbar.ProgressBar
-import com.itos.coui.text.CouiTextKind
 import com.itos.coui.theme.CouiTheme
 import com.widgetlab.app.BuildConfig
 import com.widgetlab.app.engine.model.Brand
@@ -33,7 +32,6 @@ import com.widgetlab.app.helper.WidgetHelper
 import com.widgetlab.app.update.AppUpdate
 import com.widgetlab.app.update.AppUpdate.Stage
 import com.widgetlab.app.update.UpdateCheckWorker
-import com.itos.coui.text.Text as CouiText
 
 internal const val RELEASES = "https://github.com/bilalmkhalil/widgetlab/releases"
 
@@ -93,11 +91,7 @@ internal fun UpdateGate(resumeTick: Int, hold: Boolean) {
             else CouiDialogAction(if (looking) "Close" else "OK", { AppUpdate.dismissNotice() }),
         dismissAction = if (failed) CouiDialogAction("Not now", { AppUpdate.dismissNotice() }) else null,
     ) {
-        CouiText(
-            text = notice ?: "Getting the new version's details…",
-            kind = CouiTextKind.ItemSummary, color = colors.title,
-            modifier = Modifier.padding(horizontal = 24.dp),
-        )
+        SummaryText(notice ?: "Getting the new version's details…", colors, Modifier.padding(horizontal = 24.dp))
     }
 
     val stage = AppUpdate.stage
@@ -142,21 +136,18 @@ internal fun UpdateGate(resumeTick: Int, hold: Boolean) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (problem != null) {
-                CouiText(text = problem, kind = CouiTextKind.ItemSummary, color = colors.title)
+                SummaryText(problem, colors)
             } else if (release != null) {
                 val size = if (release.size > 0) " · ${release.size / 1_000_000} MB" else ""
-                CouiText(
-                    text = "Version ${release.version}$size. You have ${BuildConfig.VERSION_NAME}.",
-                    kind = CouiTextKind.ItemSummary, color = colors.title,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TitleText("Version ${release.version}$size", colors)
+                    SummaryText("You have ${BuildConfig.VERSION_NAME}", colors)
+                }
                 if (stage == Stage.IDLE) {
                     if (release.notes.isNotBlank()) {
-                        CouiText(text = release.notes, kind = CouiTextKind.ItemSummary, color = colors.summary)
+                        Lines(release.notes, colors)
                     }
-                    if (!allowed) CouiText(
-                        text = "Android first asks you to let WidgetLab install apps. Switch that on, then come back.",
-                        kind = CouiTextKind.ItemSummary, color = colors.title,
-                    )
+                    if (!allowed) SummaryText("Android first asks you to let WidgetLab install apps. Switch that on, then come back.", colors)
                 } else ProgressBar(
                     modifier = Modifier.fillMaxWidth(),
                     progress = if (stage == Stage.INSTALLING) 1f else AppUpdate.progress,

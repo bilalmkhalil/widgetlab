@@ -14,7 +14,7 @@ import kotlin.concurrent.thread
 
 /**
  * Debug builds only: a stand-in for a Home screen, where there is none (APKSim). It shows
- * widgets from the very RemoteViews a launcher is sent, so their buttons can be tapped, and
+ * a widget at every size, from the very RemoteViews a launcher is sent, so their buttons can be tapped, and
  * redraws them every second. `--es design ID` picks one, the Toggles widget otherwise.
  */
 class HomeStandInActivity : Activity() {
@@ -30,8 +30,12 @@ class HomeStandInActivity : Activity() {
     override fun onResume() {
         super.onResume()
         running = true
-        val design = Presets.all.firstOrNull { it.id == intent.getStringExtra("design") } ?: Presets.all.last()
-        val sizes = WidgetSizes.gallery(this)
+        val design = Presets.find(intent.getStringExtra("design")) ?: Presets.all.last()
+        // Every size it can be dragged to, the usual two first.
+        val sizes = listOf(4 to 2, 2 to 2, 3 to 2, 4 to 1, 3 to 1, 2 to 1).map { (c, r) ->
+            val (w, h, _) = WidgetSizes.folderBox(this, c, r)
+            WidgetSizes.GridSize(c, r, w, h)
+        }
         thread {
             while (running) {
                 val values = DataRegistry.collect(this)
