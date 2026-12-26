@@ -8,8 +8,10 @@ import android.os.Bundle
 import android.util.Log
 import com.widgetlab.app.bridge.Bridge
 import com.widgetlab.app.engine.AppSettings
+import com.widgetlab.app.engine.Lang
 import com.widgetlab.app.engine.WidgetLook
 import com.widgetlab.app.engine.store.WidgetStore
+import com.widgetlab.app.engine.tr
 import kotlin.concurrent.thread
 
 /** Goes through every call of the helper's bridge the way WidgetLab does. Simulator only: it saves a look. */
@@ -28,9 +30,10 @@ class BridgeCheckReceiver : BroadcastReceiver() {
                 val access = call(Bridge.ACCESS)!!
                 say("access", access.containsKey(Bridge.USAGE) && access.containsKey(Bridge.SILENCE))
                 val placed = ctx.getSharedPreferences("widgets", 0).all.size
-                val next = Bundle(before.getBundle("settings")).apply { putString("look", "SOLID") }
+                val next = Bundle(before.getBundle("settings")).apply { putString("look", "SOLID"); putString("language", "pl") }
                 call(Bridge.APPLY, Bundle().apply { putBundle("settings", next); putBundle("boards", before.getBundle("boards")) })
                 say("apply saves the look", AppSettings.look(ctx) == WidgetLook.SOLID)
+                say("and the language, at once", Lang.code == "pl" && tr("Settings") == "Ustawienia" && call(Bridge.VALUES)!!.getString("toggles.data")!!.contains("Dźwięk"))
                 call(Bridge.APPLY, Bundle().apply { for (f in Bridge.CHOICES) putBundle(f, before.getBundle(f)) })
                 val after = Bridge.CHOICES.all { f ->
                     val a = before.getBundle(f)!!; val b = Bridge.read(ctx, f)

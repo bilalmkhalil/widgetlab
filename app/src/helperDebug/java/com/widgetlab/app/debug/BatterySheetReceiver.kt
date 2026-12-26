@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import com.widgetlab.app.engine.Lang
 import com.widgetlab.app.engine.data.BatteryData
 import com.widgetlab.app.engine.data.BatteryDevice
 import com.widgetlab.app.engine.data.BatteryHistory
@@ -23,6 +24,7 @@ import java.io.File
  */
 class BatterySheetReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        intent.getStringExtra("lang")?.let { Lang.choose(context, it) }
         val pending = goAsync()
         Thread {
             val dir = File(context.filesDir, "battery").apply { mkdirs() }

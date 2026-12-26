@@ -64,6 +64,8 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import com.itos.coui.button.Button as CouiButton
 import com.itos.coui.text.Text as CouiText
+import com.widgetlab.app.engine.Lang
+import com.widgetlab.app.engine.tr
 
 /**
  * What a widget needs from the user, on its own page: the access it asks for, with what that is
@@ -80,8 +82,8 @@ internal fun BoardOptionsCard(designId: String, resumeTick: Int, colors: CouiPag
             var allowed by remember(resumeTick) { mutableStateOf(WidgetHelper.holds(ctx, Manifest.permission.BLUETOOTH_CONNECT)) }
             if (!allowed) Group(colors = colors) {
                 Permission(
-                    Manifest.permission.BLUETOOTH_CONNECT, "Allow nearby devices", colors,
-                    "Show earbuds and a watch", "The widget needs to see which are connected and how full they are.",
+                    Manifest.permission.BLUETOOTH_CONNECT, tr("Allow nearby devices"), colors,
+                    tr("Show earbuds and a watch"), tr("The widget needs to see which are connected and how full they are."),
                 ) { allowed = it; if (it) scope.launch { WidgetHelper.granted(ctx) } }
             }
         }
@@ -90,21 +92,21 @@ internal fun BoardOptionsCard(designId: String, resumeTick: Int, colors: CouiPag
             var allowed by remember(resumeTick) { mutableStateOf(WidgetHelper.holds(ctx, Manifest.permission.READ_CALENDAR)) }
             if (!allowed) Group(colors = colors) {
                 Permission(
-                    Manifest.permission.READ_CALENDAR, "Allow calendar access", colors,
-                    "Show your next event", "Your calendar is read on this phone and never sent anywhere.",
+                    Manifest.permission.READ_CALENDAR, tr("Allow calendar access"), colors,
+                    tr("Show your next event"), tr("Your calendar is read on this phone and never sent anywhere."),
                 ) { allowed = it; if (it) scope.launch { WidgetHelper.granted(ctx) } }
             }
         }
         "data_usage" -> Group(colors = colors) {
             val allowed = remember(resumeTick) { WidgetHelper.hasUsageAccess(ctx) }
             if (!allowed) {
-                Note("Show your mobile data", "Switch on Usage access in Android's Settings. The widget reads only the totals.", colors)
-                GroupButton("Open Usage access") { openUsageAccess(ctx) }
+                Note(tr("Show your mobile data"), tr("Switch on Usage access in Android's Settings. The widget reads only the totals."), colors)
+                GroupButton(tr("Open Usage access")) { openUsageAccess(ctx) }
                 Divider()
             }
             var limit by remember { mutableStateOf(BoardOptions.dataLimitGb(ctx)) }
             var day by remember { mutableStateOf(BoardOptions.dataResetDay(ctx)) }
-            Stepper("Monthly limit", if (limit == 0) "None" else "$limit GB", colors, limit > 0, limit < 999, { by ->
+            Stepper(tr("Monthly limit"), if (limit == 0) tr("None") else "$limit GB", colors, limit > 0, limit < 999, { by ->
                 // Whole gigabytes up to ten, then in fives: nobody taps their way to 100.
                 limit = when {
                     by > 0 -> if (limit < 10) limit + 1 else limit / 5 * 5 + 5
@@ -114,7 +116,7 @@ internal fun BoardOptionsCard(designId: String, resumeTick: Int, colors: CouiPag
                 BoardOptions.setDataLimitGb(ctx, limit); changed()
             })
             Divider()
-            Stepper("Starts again on day", "$day", colors, day > 1, day < 31, { by ->
+            Stepper(tr("Starts again on day"), "$day", colors, day > 1, day < 31, { by ->
                 day += by
                 BoardOptions.setDataResetDay(ctx, day); changed()
             })
@@ -122,11 +124,11 @@ internal fun BoardOptionsCard(designId: String, resumeTick: Int, colors: CouiPag
         "steps" -> Group(colors = colors) {
             var allowed by remember(resumeTick) { mutableStateOf(WidgetHelper.holds(ctx, Manifest.permission.ACTIVITY_RECOGNITION)) }
             if (!allowed) Permission(
-                Manifest.permission.ACTIVITY_RECOGNITION, "Allow physical activity", colors,
-                "Count your steps", "Steps stay on this phone, and the week fills in from today.",
+                Manifest.permission.ACTIVITY_RECOGNITION, tr("Allow physical activity"), colors,
+                tr("Count your steps"), tr("Steps stay on this phone, and the week fills in from today."),
             ) { allowed = it; if (it) scope.launch { WidgetHelper.granted(ctx) } }
             var goal by remember { mutableStateOf(BoardOptions.stepGoal(ctx)) }
-            Stepper("Daily goal", String.format(Locale.getDefault(), "%,d", goal), colors, goal > 1_000, goal < 50_000, { by ->
+            Stepper(tr("Daily goal"), String.format(Lang.locale, "%,d", goal), colors, goal > 1_000, goal < 50_000, { by ->
                 goal += by * 500
                 BoardOptions.setStepGoal(ctx, goal); changed()
             })
@@ -160,16 +162,16 @@ private fun Permission(permission: String, button: String, colors: CouiPageColor
         refused = !it
         onAnswer(it)
     }
-    Note(what, if (refused) "$why If Android no longer asks, switch it on in the helper's settings." else why, colors)
+    Note(what, if (refused) "$why " + tr("If Android no longer asks, switch it on in the helper's settings.") else why, colors)
     GroupButton(button) { ask.launch(permission) }
-    if (refused) GroupButton("App settings") {
+    if (refused) GroupButton(tr("App settings")) {
         runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${Bridge.HELPER}"))) }
     }
 }
 
 internal fun openSilenceAccess(ctx: Context) {
     runCatching { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
-        .onFailure { toast(ctx, "Settings → Do Not Disturb access → WidgetLab Helper") }
+        .onFailure { toast(ctx, tr("Settings → Do Not Disturb access → WidgetLab Helper")) }
 }
 
 internal fun openUsageAccess(ctx: Context) {
@@ -177,7 +179,7 @@ internal fun openUsageAccess(ctx: Context) {
     val own = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:${Bridge.HELPER}"))
     if (runCatching { ctx.startActivity(own) }.isFailure) {
         runCatching { ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
-            .onFailure { toast(ctx, "Settings → Usage access → WidgetLab Helper") }
+            .onFailure { toast(ctx, tr("Settings → Usage access → WidgetLab Helper")) }
     }
 }
 
@@ -189,12 +191,12 @@ private fun Stepper(
     title = { TitleText(label, colors) },
     trailing = {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Round("−", "Less, $label", canLess) { onStep(-1) }
+            Round("−", tr("Less, {0}", label), canLess) { onStep(-1) }
             CouiText(
                 text = value, kind = CouiTextKind.ItemTitle, color = colors.title, textAlign = TextAlign.Center,
                 maxLines = 1, modifier = Modifier.widthIn(min = 76.dp).padding(horizontal = 8.dp),
             )
-            Round("+", "More, $label", canMore) { onStep(1) }
+            Round("+", tr("More, {0}", label), canMore) { onStep(1) }
         }
     },
 )
@@ -245,7 +247,7 @@ private fun CountdownOptions(ctx: Context, colors: CouiPageColors, changed: () -
         BoardOptions.setCountdowns(ctx, list)
         changed()
     }
-    if (list.isEmpty()) Note("No dates yet", "It counts to New Year until you add one. The nearest goes on the ring, and the 4×2 shows the next two as well.", colors)
+    if (list.isEmpty()) Note(tr("No dates yet"), tr("It counts to New Year until you add one. The nearest goes on the ring, and the 4×2 shows the next two as well."), colors)
     for (c in list) {
         val day = remember(c.date) { runCatching { LocalDate.parse(c.date) }.getOrNull() }
         Item(
@@ -254,35 +256,35 @@ private fun CountdownOptions(ctx: Context, colors: CouiPageColors, changed: () -
             },
             summary = {
                 SummaryText(
-                    (day?.format(DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.getDefault())) ?: c.date) +
-                        if (day != null && day.isBefore(today)) " · passed" else "",
+                    (day?.format(DateTimeFormatter.ofPattern("EEE d MMM yyyy", Lang.locale)) ?: c.date) +
+                        if (day != null && day.isBefore(today)) " · " + tr("passed") else "",
                     colors,
                 )
             },
             trailing = {
                 Spacer(Modifier.width(TRAILING_GAP))
-                Action("Remove", "Remove ${c.name}") { save(list - c) }
+                Action(tr("Remove"), tr("Remove {0}", c.name)) { save(list - c) }
             },
         )
         Divider()
     }
     if (list.isNotEmpty()) Spacer(Modifier.height(10.dp))
-    GroupButton("Add a date") {
+    GroupButton(tr("Add a date")) {
         name = ""
         date = today.plusDays(1)
         adding = true
     }
 
     Dialog(
-        visible = adding, onDismissRequest = { adding = false }, title = "Add a date",
-        confirmAction = CouiDialogAction("Save", {
+        visible = adding, onDismissRequest = { adding = false }, title = tr("Add a date"),
+        confirmAction = CouiDialogAction(tr("Save"), {
             save(list + CountdownDate(name.trim(), date.toString()))
             adding = false
         }, enabled = name.isNotBlank()),
-        dismissAction = CouiDialogAction("Cancel", { adding = false }),
+        dismissAction = CouiDialogAction(tr("Cancel"), { adding = false }),
     ) {
         UnderlinedTextField(
-            value = name, onValueChange = { name = it.take(40) }, placeholder = "What is it?",
+            value = name, onValueChange = { name = it.take(40) }, placeholder = tr("What is it?"),
             contentPadding = PaddingValues(vertical = 15.dp), modifier = Modifier.padding(horizontal = 24.dp),
         )
         Spacer(Modifier.height(12.dp))
@@ -305,16 +307,16 @@ private fun ClockOptions(ctx: Context, colors: CouiPageColors, changed: () -> Un
         BoardOptions.setCities(ctx, next)
         changed()
     }
-    Note("Smaller sizes show the first two cities.", colors)
+    Note(tr("Smaller sizes show the first two cities."), colors)
     cities.forEachIndexed { i, id ->
         Divider()
         Item(
-            title = { TitleText(Cities.find(id)?.name ?: id, colors) },
-            summary = if (id == "home") ({ SummaryText("Where the phone is", colors) }) else null,
+            title = { TitleText(Cities.find(id)?.shown ?: id, colors) },
+            summary = if (id == "home") ({ SummaryText(tr("Where the phone is"), colors) }) else null,
             trailing = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Action("Change", "Change ${Cities.find(id)?.name}") { picking = i }
-                    if (cities.size > 2) Action("Remove", "Remove ${Cities.find(id)?.name}") { save(cities.filterIndexed { k, _ -> k != i }) }
+                    Action(tr("Change"), tr("Change {0}", Cities.find(id)?.shown ?: id)) { picking = i }
+                    if (cities.size > 2) Action(tr("Remove"), tr("Remove {0}", Cities.find(id)?.shown ?: id)) { save(cities.filterIndexed { k, _ -> k != i }) }
                 }
             },
         )
@@ -322,23 +324,23 @@ private fun ClockOptions(ctx: Context, colors: CouiPageColors, changed: () -> Un
     Divider()
     if (cities.size < 4) {
         Spacer(Modifier.height(10.dp))
-        GroupButton("Add a city") { picking = cities.size }
+        GroupButton(tr("Add a city")) { picking = cities.size }
         Divider()
     }
-    SwitchRow("Four cities on the 2×2", "When off, it shows two with their skies", colors, four) {
+    SwitchRow(tr("Four cities on the 2×2"), tr("When off, it shows two with their skies"), colors, four) {
         four = it
         BoardOptions.setClockFour(ctx, it)
         changed()
     }
-    val items = remember(cities, picking) {
+    val items = remember(cities, picking, Lang.current) {
         // Not a city that is already up, under its own name or as the phone's own.
         val taken = cities.filterIndexed { k, _ -> k != picking }
         val names = taken.mapNotNull { Cities.find(it)?.name }
-        (if ("home" in taken) emptyList() else listOf(CouiSingleChoiceItem("home", "Where the phone is"))) +
-            Cities.all.filter { it.name !in names }.map { CouiSingleChoiceItem(it.name, it.name) }
+        (if ("home" in taken) emptyList() else listOf(CouiSingleChoiceItem("home", tr("Where the phone is")))) +
+            Cities.all.filter { it.name !in names }.map { CouiSingleChoiceItem(it.name, it.shown) }
     }
     SingleChoiceDialog(
-        visible = picking >= 0, onDismissRequest = { picking = -1 }, title = "Pick a city",
+        visible = picking >= 0, onDismissRequest = { picking = -1 }, title = tr("Pick a city"),
         items = items, selectedValue = cities.getOrNull(picking) ?: "",
         onItemSelected = { v ->
             if (picking in cities.indices) save(cities.toMutableList().also { it[picking] = v })
@@ -355,14 +357,14 @@ private fun ClockOptions(ctx: Context, colors: CouiPageColors, changed: () -> Un
 private fun ToggleOptions(ctx: Context, resumeTick: Int, colors: CouiPageColors, changed: () -> Unit) {
     val canSilence = remember(resumeTick) { WidgetHelper.canSilence(ctx) }
     if (!canSilence) {
-        Note("Let Sound go silent", "Android needs you to allow Do Not Disturb access once, in its Settings.", colors)
-        GroupButton("Allow Do Not Disturb access") {
+        Note(tr("Let Sound go silent"), tr("Android needs you to allow Do Not Disturb access once, in its Settings."), colors)
+        GroupButton(tr("Allow Do Not Disturb access")) {
             openSilenceAccess(ctx)
         }
         Divider()
     }
     var names by remember { mutableStateOf(BoardOptions.toggleNames(ctx)) }
-    SwitchRow("Names on the 2×2", "A small name under each button", colors, names) {
+    SwitchRow(tr("Names on the 2×2"), tr("A small name under each button"), colors, names) {
         names = it
         BoardOptions.setToggleNames(ctx, it)
         changed()

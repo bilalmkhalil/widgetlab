@@ -56,6 +56,7 @@ import com.itos.coui.scroll.couiVerticalScroll
 import com.itos.coui.shape.CouiShape
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
+import com.widgetlab.app.engine.tr
 
 /** Who made WidgetLab, and where to find them. */
 private const val AUTHOR = "Bilal Khalil Khankhail"
@@ -94,41 +95,41 @@ internal fun AboutPage(
     ) {
         AboutHero(version)
 
-        Group(title = "App", colors = colors) {
-            Item(title = { TitleText("Version", colors) }, trailing = { Value("$version ($build)", colors) })
+        Group(title = tr("App"), colors = colors) {
+            Item(title = { TitleText(tr("Version"), colors) }, trailing = { Value("$version ($build)", colors) })
             Divider()
             UpdateRow(colors)
             Divider()
-            LinkRow("Changelog", "All versions", colors, onClick = onChangelog)
+            LinkRow(tr("Changelog"), tr("All versions"), colors, onClick = onChangelog)
             Divider()
-            Item(title = { TitleText("Built on", colors) }, trailing = { Value("COUI-Kit · ColorOS 17", colors) })
+            Item(title = { TitleText(tr("Built on"), colors) }, trailing = { Value("COUI-Kit · ColorOS 17", colors) })
             Divider()
-            LinkRow("Source code", "github.com/bilalmkhalil/widgetlab", colors) { open(SOURCE) }
+            LinkRow(tr("Source code"), "github.com/bilalmkhalil/widgetlab", colors) { open(SOURCE) }
         }
 
-        Group(title = "Made by", colors = colors) {
-            Item(title = { TitleText("Developer", colors) }, trailing = { Value(AUTHOR, colors) })
+        Group(title = tr("Made by"), colors = colors) {
+            Item(title = { TitleText(tr("Developer"), colors) }, trailing = { Value(AUTHOR, colors) })
             WEBSITE?.let { site ->
                 Divider()
-                LinkRow("Website", site.removePrefix("https://").removePrefix("http://").trimEnd('/'), colors) { open(site) }
+                LinkRow(tr("Website"), site.removePrefix("https://").removePrefix("http://").trimEnd('/'), colors) { open(site) }
             }
             Divider()
             LinkRow("GitHub", "github.com/bilalmkhalil", colors) { open(GITHUB) }
         }
 
         Group(
-            title = "Credits",
-            footer = "Widgets are drawn on your phone, from its own data.\n\n" +
+            title = tr("Credits"),
+            footer = tr("Widgets are drawn on your phone, from its own data.\n\n" +
                 "Only Today and Rain and hours reach out. They send your approximate location to Open-Meteo " +
                 "for the weather.\n\n" +
-                "WidgetLab asks GitHub every hour for a newer version, and sends nothing about you.",
+                "WidgetLab asks GitHub every hour for a newer version, and sends nothing about you."),
             colors = colors,
         ) {
-            LinkRow("Weather", "Open-Meteo", colors) { open("https://open-meteo.com") }
+            LinkRow(tr("Weather"), "Open-Meteo", colors) { open("https://open-meteo.com") }
             Divider()
-            LinkRow("Moon imagery", "NASA SVS · public domain", colors) { open("https://svs.gsfc.nasa.gov") }
+            LinkRow(tr("Moon imagery"), tr("NASA SVS · public domain"), colors) { open("https://svs.gsfc.nasa.gov") }
             Divider()
-            LinkRow("Interface", "COUI-Kit · MPL-2.0", colors) { open("https://github.com/ItosEO/COUI-Kit") }
+            LinkRow(tr("Interface"), "COUI-Kit · MPL-2.0", colors) { open("https://github.com/ItosEO/COUI-Kit") }
         }
         Spacer(Modifier.height(BOTTOM_CLEARANCE))
     }
@@ -166,7 +167,7 @@ private fun AboutHero(version: String) {
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             CouiText(text = "WidgetLab", kind = CouiTextKind.HomeTitle, color = Color.White)
-            CouiText(text = "Version $version", kind = CouiTextKind.ItemTitle, color = Color.White.copy(alpha = 0.85f))
+            CouiText(text = tr("Version {0}", version), kind = CouiTextKind.ItemTitle, color = Color.White.copy(alpha = 0.85f))
         }
     }
 }

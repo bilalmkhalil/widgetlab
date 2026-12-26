@@ -1,8 +1,10 @@
 package com.widgetlab.app
 
 import android.app.Application
+import android.content.res.Configuration
 import com.itos.coui.material3.CouiMaterial3Style
 import com.itos.coui.theme.Coui
+import com.widgetlab.app.engine.Lang
 import com.widgetlab.app.update.AppUpdate
 import com.widgetlab.app.update.UpdateCheckWorker
 
@@ -14,7 +16,14 @@ class WidgetLabApp : Application() {
         // palette, so the accent follows the wallpaper the way the phone's own Settings does.
         // Once per process, before any Compose UI.
         Coui.initialize(defaultStyle = CouiMaterial3Style())
+        Lang.load(this)
         AppUpdate.load(this)
         UpdateCheckWorker.schedule(this)
+    }
+
+    /** The phone's language may be another now. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        Lang.load(this)
     }
 }

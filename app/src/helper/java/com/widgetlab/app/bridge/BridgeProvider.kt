@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
 import android.os.Process
+import com.widgetlab.app.engine.Lang
 import com.widgetlab.app.engine.data.CalendarProvider
 import com.widgetlab.app.engine.data.Companions
 import com.widgetlab.app.engine.data.DataRegistry
@@ -43,6 +44,7 @@ class BridgeProvider : ContentProvider() {
                 }
                 Bridge.APPLY -> {
                     for (f in Bridge.CHOICES) extras?.getBundle(f)?.let { Bridge.write(ctx, f, it) }
+                    Lang.load(ctx)
                     val force = extras?.getBoolean(Bridge.FORCE, true) ?: true
                     if (force) WallpaperAccent.invalidate()
                     LiveUpdateService.start(ctx)

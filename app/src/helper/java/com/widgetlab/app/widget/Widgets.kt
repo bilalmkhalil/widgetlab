@@ -262,7 +262,7 @@ object WidgetUpdater {
             for ((view, bitmap) in images) {
                 setImageViewBitmap(view, bitmap)
                 // Debug builds name the size the launcher picked, for measuring (uiautomator).
-                setContentDescription(view, if (debug && boxW != null) "${design.name} @${boxW}x$boxH" else design.name)
+                setContentDescription(view, if (debug && boxW != null) "${design.title} @${boxW}x$boxH" else design.title)
                 setOnClickPendingIntent(view, inert)
             }
             for ((i, view) in TAP_VIEWS.withIndex()) {

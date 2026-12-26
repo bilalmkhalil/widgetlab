@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.itos.coui.dialog.CouiDialogAction
 import com.itos.coui.dialog.Dialog
 import com.itos.coui.layout.CouiPageDefaults
+import com.widgetlab.app.engine.tr
 import com.widgetlab.app.helper.HelperInstaller
 import com.widgetlab.app.helper.WidgetHelper
 import com.widgetlab.app.helper.WidgetHelper.State
@@ -46,7 +47,7 @@ internal fun HelperGate(resumeTick: Int, hold: Boolean, onReady: () -> Unit) {
                 if (!woken) {
                     woken = true
                     WidgetHelper.wake(ctx)
-                } else toast(ctx, "WidgetLab Helper isn't answering. Allow it to auto launch in the phone's settings.")
+                } else toast(ctx, tr("WidgetLab Helper isn't answering. Allow it to auto launch in the phone's settings."))
                 return@LaunchedEffect
             }
             WidgetHelper.updateAll(ctx)
@@ -75,15 +76,15 @@ internal fun HelperGate(resumeTick: Int, hold: Boolean, onReady: () -> Unit) {
         visible = !hold && state != State.READY && !put,
         onDismissRequest = { put = true },
         title = when (state) {
-            State.OUTDATED -> "Update the widget helper"
-            State.FOREIGN -> "The helper can't be installed"
-            else -> "Add the widget helper"
+            State.OUTDATED -> tr("Update the widget helper")
+            State.FOREIGN -> tr("The helper can't be installed")
+            else -> tr("Add the widget helper")
         },
-        confirmAction = if (state == State.FOREIGN) CouiDialogAction("OK", { put = true }) else CouiDialogAction(
+        confirmAction = if (state == State.FOREIGN) CouiDialogAction(tr("OK"), { put = true }) else CouiDialogAction(
             when {
-                HelperInstaller.working -> "Preparing…"
-                update -> "Update"
-                else -> "Install"
+                HelperInstaller.working -> tr("Preparing…")
+                update -> tr("Update")
+                else -> tr("Install")
             },
             {
                 if (HelperInstaller.allowed(ctx)) scope.launch { HelperInstaller.install(ctx) }
@@ -98,18 +99,18 @@ internal fun HelperGate(resumeTick: Int, hold: Boolean, onReady: () -> Unit) {
             },
             enabled = !HelperInstaller.working,
         ),
-        dismissAction = if (state == State.FOREIGN) null else CouiDialogAction("Not now", { put = true }),
+        dismissAction = if (state == State.FOREIGN) null else CouiDialogAction(tr("Not now"), { put = true }),
     ) {
         val what = when (state) {
-            State.FOREIGN -> "Another app on this phone already uses the helper's name, so Android won't install it.\n" +
-                "You can look around, but not add widgets."
-            State.OUTDATED -> "This version of WidgetLab brings a newer WidgetLab Helper, the small app that draws your widgets.\n" +
-                "Your widgets and settings stay as they are."
-            else -> "WidgetLab Helper is a small app that comes with WidgetLab and draws your widgets.\n" +
-                "Without it you can look around, but not add any. You can also install it later, in Settings."
+            State.FOREIGN -> tr("Another app on this phone already uses the helper's name, so Android won't install it.\n" +
+                "You can look around, but not add widgets.")
+            State.OUTDATED -> tr("This version of WidgetLab brings a newer WidgetLab Helper, the small app that draws your widgets.\n" +
+                "Your widgets and settings stay as they are.")
+            else -> tr("WidgetLab Helper is a small app that comes with WidgetLab and draws your widgets.\n" +
+                "Without it you can look around, but not add any. You can also install it later, in Settings.")
         }
         val next = if (state == State.FOREIGN || allowed) "" else
-            "\nAndroid first asks you to let WidgetLab install apps. Switch that on, then come back."
+            "\n" + tr("Android first asks you to let WidgetLab install apps. Switch that on, then come back.")
         Column(Modifier.padding(horizontal = 24.dp)) { Lines(HelperInstaller.problem ?: (what + next), colors) }
     }
 }

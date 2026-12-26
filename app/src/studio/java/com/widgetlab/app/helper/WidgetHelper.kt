@@ -9,6 +9,7 @@ import android.util.Log
 import androidx.activity.result.contract.ActivityResultContract
 import com.widgetlab.app.BuildConfig
 import com.widgetlab.app.bridge.Bridge
+import com.widgetlab.app.engine.Lang
 import com.widgetlab.app.engine.data.DataRegistry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -67,7 +68,10 @@ object WidgetHelper {
                 delay(300)
                 continue
             }
+            // The language is the one choice that may have been made here already, on the first page.
+            val language = if (Lang.chosen(ctx)) Lang.choice(ctx) else null
             for (f in Bridge.CHOICES + Bridge.VIEW) all.getBundle(f)?.let { if (!it.isEmpty) Bridge.write(ctx, f, it) }
+            if (language != null) Lang.choose(ctx, language) else Lang.load(ctx)
             own(ctx).edit().putBoolean("imported", true).commit()
             return@withContext true
         }

@@ -5,6 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.icu.text.RelativeDateTimeFormatter
+import android.icu.text.RelativeDateTimeFormatter.Direction
+import android.icu.text.RelativeDateTimeFormatter.RelativeUnit
 import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,7 +29,9 @@ import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.progressbar.ProgressBar
 import com.itos.coui.theme.CouiTheme
 import com.widgetlab.app.BuildConfig
+import com.widgetlab.app.engine.Lang
 import com.widgetlab.app.engine.model.Brand
+import com.widgetlab.app.engine.tr
 import com.widgetlab.app.helper.HelperInstaller
 import com.widgetlab.app.helper.WidgetHelper
 import com.widgetlab.app.update.AppUpdate
@@ -37,7 +42,7 @@ internal const val RELEASES = "https://github.com/bilalmkhalil/widgetlab/release
 
 /**
  * The pop-up that a newer WidgetLab is out: by itself when the app opens, from the notification,
- * and from "Check for updates". It downloads the update and hands it to Android's own question.
+ * and from tr("Check for updates"). It downloads the update and hands it to Android's own question.
  * [hold] keeps it back while something else is in front.
  */
 @Composable
@@ -86,12 +91,12 @@ internal fun UpdateGate(resumeTick: Int, hold: Boolean) {
     Dialog(
         visible = !hold && (looking || notice != null) && !visible,
         onDismissRequest = { AppUpdate.dismissNotice() },
-        title = "Update WidgetLab",
-        confirmAction = if (failed) CouiDialogAction("Try again", { AppUpdate.openFromNotification(ctx) })
-            else CouiDialogAction(if (looking) "Close" else "OK", { AppUpdate.dismissNotice() }),
-        dismissAction = if (failed) CouiDialogAction("Not now", { AppUpdate.dismissNotice() }) else null,
+        title = tr("Update WidgetLab"),
+        confirmAction = if (failed) CouiDialogAction(tr("Try again"), { AppUpdate.openFromNotification(ctx) })
+            else CouiDialogAction(if (looking) tr("Close") else tr("OK"), { AppUpdate.dismissNotice() }),
+        dismissAction = if (failed) CouiDialogAction(tr("Not now"), { AppUpdate.dismissNotice() }) else null,
     ) {
-        SummaryText(notice ?: "Getting the new version's details…", colors, Modifier.padding(horizontal = 24.dp))
+        SummaryText(notice ?: tr("Getting the new version's details…"), colors, Modifier.padding(horizontal = 24.dp))
     }
 
     val stage = AppUpdate.stage
@@ -101,14 +106,14 @@ internal fun UpdateGate(resumeTick: Int, hold: Boolean) {
     Dialog(
         visible = visible,
         onDismissRequest = later,
-        title = if (problem == null) "Update WidgetLab" else "WidgetLab was not updated",
+        title = if (problem == null) tr("Update WidgetLab") else tr("WidgetLab was not updated"),
         confirmAction = CouiDialogAction(
             when {
-                stage == Stage.DOWNLOADING -> "Downloading…"
-                stage == Stage.INSTALLING -> "Installing…"
-                AppUpdate.unusable -> "Open GitHub"
-                problem != null -> "Try again"
-                else -> "Update"
+                stage == Stage.DOWNLOADING -> tr("Downloading…")
+                stage == Stage.INSTALLING -> tr("Installing…")
+                AppUpdate.unusable -> tr("Open GitHub")
+                problem != null -> tr("Try again")
+                else -> tr("Update")
             },
             {
                 when {
@@ -129,7 +134,7 @@ internal fun UpdateGate(resumeTick: Int, hold: Boolean) {
             },
             enabled = stage == Stage.IDLE,
         ),
-        dismissAction = CouiDialogAction(if (stage == Stage.IDLE) "Not now" else "Hide", later),
+        dismissAction = CouiDialogAction(if (stage == Stage.IDLE) tr("Not now") else tr("Hide"), later),
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 24.dp),
@@ -140,14 +145,14 @@ internal fun UpdateGate(resumeTick: Int, hold: Boolean) {
             } else if (release != null) {
                 val size = if (release.size > 0) " · ${release.size / 1_000_000} MB" else ""
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TitleText("Version ${release.version}$size", colors)
-                    SummaryText("You have ${BuildConfig.VERSION_NAME}", colors)
+                    TitleText(tr("Version {0}", release.version) + size, colors)
+                    SummaryText(tr("You have {0}", BuildConfig.VERSION_NAME), colors)
                 }
                 if (stage == Stage.IDLE) {
                     if (release.notes.isNotBlank()) {
                         Lines(release.notes, colors)
                     }
-                    if (!allowed) SummaryText("Android first asks you to let WidgetLab install apps. Switch that on, then come back.", colors)
+                    if (!allowed) SummaryText(tr("Android first asks you to let WidgetLab install apps. Switch that on, then come back."), colors)
                 } else ProgressBar(
                     modifier = Modifier.fillMaxWidth(),
                     progress = if (stage == Stage.INSTALLING) 1f else AppUpdate.progress,
@@ -164,30 +169,39 @@ internal fun UpdateGate(resumeTick: Int, hold: Boolean) {
 @Composable
 internal fun brandBlue() = Color(android.graphics.Color.parseColor(if (CouiTheme.isDark) Brand.BLUE else Brand.BLUE_LIGHT))
 
-/** "Check for updates" on the About page: how things stand, and a tap to look again. */
+/** tr("Check for updates") on the About page: how things stand, and a tap to look again. */
 @Composable
 internal fun UpdateRow(colors: CouiPageColors) {
     val ctx = LocalContext.current
     val release = AppUpdate.release
     val value = when {
-        AppUpdate.checking -> "Checking…"
+        AppUpdate.checking -> tr("Checking…")
         AppUpdate.stage == Stage.DOWNLOADING -> "${(AppUpdate.progress * 100).toInt()}%"
-        release != null -> "${release.version} available"
-        AppUpdate.checkFailed -> "Couldn't check"
-        AppUpdate.pending != null -> "${AppUpdate.pending} coming soon"
-        AppUpdate.checkedAt > 0 -> "Up to date"
+        release != null -> tr("{0} available", release.version)
+        AppUpdate.checkFailed -> tr("Couldn't check")
+        AppUpdate.pending != null -> tr("{0} coming soon", AppUpdate.pending!!)
+        AppUpdate.checkedAt > 0 -> tr("Up to date")
         else -> ""
     }
     val now = System.currentTimeMillis()
     val summary = when {
         AppUpdate.checkedAt == 0L -> null
-        now - AppUpdate.checkedAt < DateUtils.MINUTE_IN_MILLIS -> "Last checked just now"
-        else -> "Last checked " + DateUtils.getRelativeTimeSpanString(AppUpdate.checkedAt, now, DateUtils.MINUTE_IN_MILLIS)
-            .toString().replaceFirstChar(Char::lowercase)
+        now - AppUpdate.checkedAt < DateUtils.MINUTE_IN_MILLIS -> tr("Last checked just now")
+        else -> tr("Last checked {0}", ago(now - AppUpdate.checkedAt))
     }
-    LinkRow("Check for updates", value, colors, summary) {
+    LinkRow(tr("Check for updates"), value, colors, summary) {
         if (AppUpdate.stage != Stage.IDLE) AppUpdate.show() else if (!AppUpdate.checking) AppUpdate.checkNow(ctx)
     }
+}
+
+/** 5 minutes ago, in the app's language, which need not be the phone's. */
+private fun ago(ms: Long): String {
+    val (n, unit) = when {
+        ms < DateUtils.HOUR_IN_MILLIS -> ms / DateUtils.MINUTE_IN_MILLIS to RelativeUnit.MINUTES
+        ms < DateUtils.DAY_IN_MILLIS -> ms / DateUtils.HOUR_IN_MILLIS to RelativeUnit.HOURS
+        else -> ms / DateUtils.DAY_IN_MILLIS to RelativeUnit.DAYS
+    }
+    return RelativeDateTimeFormatter.getInstance(Lang.locale).format(n.toDouble(), Direction.LAST, unit)
 }
 
 // Kept on disk, not in memory: Android may close WidgetLab while its own page is in front.

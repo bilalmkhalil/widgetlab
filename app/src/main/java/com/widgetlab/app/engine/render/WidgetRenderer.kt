@@ -30,6 +30,9 @@ import com.widgetlab.app.engine.model.SizeClass
 import com.widgetlab.app.engine.model.VAlign
 import com.widgetlab.app.engine.model.WidgetDesign
 import com.widgetlab.app.R
+import com.widgetlab.app.engine.Lang
+import com.widgetlab.app.engine.phrase
+import com.widgetlab.app.engine.tr
 import com.widgetlab.app.engine.data.BatteryHistory
 import java.time.Instant
 import java.time.ZoneId
@@ -387,7 +390,10 @@ internal class LayoutEngine(
     var mainPhase = 0f
         private set
 
-    private fun resolve(t: String) = TEMPLATE.replace(t) { values[it.groupValues[1]] ?: "--" }
+    /** A design's text in the chosen language, with the values in it. A dial's rim holds several, each on its own. */
+    private fun resolve(t: String) = TEMPLATE.replace(if ('|' in t) t.split('|').joinToString("|") { tr(it) } else tr(t)) {
+        values[it.groupValues[1]] ?: "--"
+    }
     private fun number(t: String) = resolve(t).toFloatOrNull()
     private fun progress(t: String) = ((number(t) ?: 0f) / 100f).coerceIn(0f, 1f)
 
@@ -900,7 +906,7 @@ internal class LayoutEngine(
             val px = cx + ((ms - now) / DAY_MS).toFloat() * ppd
             if (kotlin.math.abs(px - cx) > half - 12f * d) continue
             label.color = alpha(palette.fg2, fade(px))
-            val name = mid.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())
+            val name = mid.month.getDisplayName(java.time.format.TextStyle.SHORT_STANDALONE, Lang.locale)
             c.drawText(name, px, baseline, label)
         }
 
@@ -1218,8 +1224,12 @@ internal class LayoutEngine(
         // Saying the day is still filling in is both truer and better looking.
         if (spans.isEmpty() || startMs <= 0L || totalMin < RIBBON_MIN_MINUTES) {
             val p = text(if (compact) capSize else capSize * 1.25f, palette.fg2, false).apply { textAlign = Paint.Align.CENTER }
+            val words = tr("The day fills in as it goes")
+            val wide = p.measureText(words)
+            // Half the padding on each side is the least it keeps.
+            if (wide > w * 1.1f) p.textSize *= w * 1.1f / wide
             val fm = p.fontMetrics
-            c.drawText("The day fills in as it goes", x + w / 2f, y + h / 2f - (fm.ascent + fm.descent) / 2f, p)
+            c.drawText(words, x + w / 2f, y + h / 2f - (fm.ascent + fm.descent) / 2f, p)
             return
         }
 
@@ -1250,8 +1260,8 @@ internal class LayoutEngine(
         val start = Instant.ofEpochMilli(startMs).atZone(ZoneId.systemDefault())
         // Named by what it covers: a phone watched for less than a day says how far back it
         // actually goes rather than claiming one it has not seen.
-        val windowLabel = if (totalMin >= 23 * 60f) "Last 24 hours"
-        else "Since " + CLOCK.format(start).lowercase(Locale.getDefault())
+        val windowLabel = if (totalMin >= 23 * 60f) tr("Last 24 hours")
+        else tr("Since {0}", CLOCK.format(start).lowercase(Locale.ROOT))
         val lp = text(capSize, palette.fg2, false).apply { textAlign = Paint.Align.RIGHT }
         val lw = lp.measureText(windowLabel)
         val showWindow = hx + w * 0.04f + lw <= x + w
@@ -1392,8 +1402,8 @@ internal class LayoutEngine(
         run {
             val base = y + h
             val sp = text(axisSize, palette.fg2, false)
-            val less = "Less"
-            val more = "More"
+            val less = tr("Less")
+            val more = tr("More")
             val moreW = sp.measureText(more)
             c.drawText(less, x, base, sp)
             c.drawText(more, x + w - moreW, base, sp)
@@ -1521,11 +1531,12 @@ internal class LayoutEngine(
         fun cap(p: Paint): Float { p.getTextBounds("H", 0, 1, capBounds); return capBounds.height().toFloat() }
 
         // ---- the heading: the temperature, and beside it two lines set by its ink ----
-        val phaseWord = v("sky.phase") ?: "Today"
+        val phase = v("sky.phase") ?: phrase("Today")
+        val phaseWord = tr(phase)
         val skyWord = when {
             ok -> v("weather.sky") ?: ""
-            v("weather.state") == "permission" -> "No location"
-            else -> "Updating"
+            v("weather.state") == "permission" -> tr("No location")
+            else -> tr("Updating")
         }
         val weekday = v("date.weekday") ?: ""
         val (lineA, lineB) = when (mode) {
@@ -1542,8 +1553,8 @@ internal class LayoutEngine(
         var hs = ih * (if (twoRows) 0.30f else 0.9f)
         // Two columns have room for one figure beside the temperature, three for both.
         val miniFigs = listOf(
-            ((if (ok) v("weather.humidity") else null) ?: "--") to "Humidity",
-            ((if (ok) v("weather.aqi") else null) ?: "--") to "Air",
+            ((if (ok) v("weather.humidity") else null) ?: "--") to tr("Humidity"),
+            ((if (ok) v("weather.aqi") else null) ?: "--") to tr("Air"),
         ).take(if (w < h * 3.2f) 1 else 2)
         if (mode == "mini") {
             // Where the row is short of room (2x1), the figure gives way rather than the figures
@@ -1554,6 +1565,14 @@ internal class LayoutEngine(
             val heroAt = paint(hs, 300).apply { letterSpacing = -0.03f }.measureText(t) + paint(hs * 0.36f, 500).measureText("C") + hs * 0.02f
             val room = w - 2f * e0 - 2f * miniFigs.size * e0 * 0.66f - figW
             if (heroAt > room) hs = max(ih * 0.55f, hs * room / heroAt)
+        }
+        if (mode == "square" && ok) {
+            // The word for the sky is longer in some languages. Where it would be cut, the
+            // figure gives way a little.
+            val t = (v("weather.temp") ?: "--") + "°"
+            val heroAt = paint(hs, 300).apply { letterSpacing = -0.03f }.measureText(t) + paint(hs * 0.36f, 500).measureText("C") + hs * 0.02f
+            val room = w - 3f * pad - paint(ih * 0.135f * 0.61f, 600).measureText(skyWord)
+            if (heroAt > room) hs = max(hs * 0.8f, hs * room / heroAt)
         }
         var ds = ih * when (mode) { "square" -> 0.135f; "wide" -> 0.10f; "strip" -> 0.22f; else -> 0.15f }
         val heroP = paint(hs, 300).apply { letterSpacing = -0.03f }
@@ -1584,26 +1603,34 @@ internal class LayoutEngine(
         val colW = ih * 0.36f
         // On the 4x1 the figures take only the room they need -- their words plus one padding
         // either side of each line -- so the side lines keep the rest rather than a fixed share.
-        val stripFigs = listOf(
-            ((if (ok) v("weather.humidity") else null) ?: "--") to "Humidity",
-            ((if (ok) v("weather.aqi") else null) ?: "--") to (if (ok) "Air · ${v("weather.aqi_label") ?: ""}" else "Air"),
+        fun stripFigs(air: String) = listOf(
+            ((if (ok) v("weather.humidity") else null) ?: "--") to tr("Humidity"),
+            ((if (ok) v("weather.aqi") else null) ?: "--") to air,
         )
-        val figStart = if (mode == "strip") {
+        fun figStart(figs: List<Pair<String, String>>): Float {
             val vP = paint(ih * STRIP_NUM, 500); val lP = paint(ih * STRIP_LABEL, 400)
-            val need = stripFigs.sumOf { max(vP.measureText(it.first), lP.measureText(it.second)).toDouble() }.toFloat() + 4f * pad
-            w - edgeE - need
-        } else 0f
-        val sideRight = if (mode == "wide") w - pad - colW * 3f - pad
-        else if (mode == "strip") figStart - pad else w - pad
+            val need = figs.sumOf { max(vP.measureText(it.first), lP.measureText(it.second)).toDouble() }.toFloat() + 2f * figs.size * pad
+            return w - edgeE - need
+        }
+        val airLong = if (ok) tr("Air · {0}", v("weather.aqi_label") ?: "") else tr("Air")
         // Three lines share the figure's height: first capitals to last baseline, each line
         // 1.35 of its size below the one before.
         if (lineC.isNotEmpty()) ds = heroCap / (2f * 1.35f + cap(paint(100f, 600)) / 100f)
+        // In a language with longer words the air quality is left to its number, and then to
+        // nothing at all, before the side lines are set too small to read.
+        val sideNeed = maxOf(paint(ds, 600).measureText(lineA), paint(ds, 500).measureText(lineB), paint(ds, 500).measureText(lineC)) * 0.7f
+        val stripFigs = listOf(stripFigs(airLong), stripFigs(tr("Air"))).firstOrNull { figStart(it) - pad - sideX >= sideNeed }
+            ?: stripFigs(airLong).take(1)
+        val figStart = if (mode == "strip") figStart(stripFigs) else 0f
+        val sideRight = if (mode == "wide") w - pad - colW * 3f - pad
+        else if (mode == "strip") figStart - pad else w - pad
         var aP = paint(ds, 600)
         var bP = paint(ds, 500, dim)
         var cP = paint(ds, 500, dim)
         val widest = maxOf(aP.measureText(lineA), bP.measureText(lineB), cP.measureText(lineC))
         if (sideX + widest > sideRight && widest > 0f) {
-            ds *= ((sideRight - sideX) / widest).coerceIn(0.6f, 1f)
+            // A hair under, so rounding does not leave it a fraction too long and cut it.
+            ds *= ((sideRight - sideX) / widest * 0.985f).coerceIn(0.6f, 1f)
             aP = paint(ds, 600); bP = paint(ds, 500, dim); cP = paint(ds, 500, dim)
         }
         fun side(t: String, p: TextPaint, base: Float) {
@@ -1657,12 +1684,11 @@ internal class LayoutEngine(
             return topY
         }
         fun fig(k: String) = (if (ok) v(k) else null) ?: "--"
-        val air = if (ok) "Air · ${v("weather.aqi_label") ?: ""}" else "Air"
 
         // The sun or the moon itself, with its light: on the band, and on its own in a 4x1.
         fun drawBody(kx: Float, ky: Float, kr: Float) {
         val moon = v("sky.body") == "moon"
-        val morning = phaseWord == "Morning"
+        val morning = phase == "Morning"
         val knob = if (moon) 0xFFEEF0FF.toInt() else if (morning) 0xFFFFE7A3.toInt() else 0xFFFFF0B8.toInt()
         val edge = if (moon) 0xFFBFC4EE.toInt() else if (morning) 0xFFFFC24D.toInt() else 0xFFFFCF5C.toInt()
         // The glow is light, not paint. Real light around a bright disc drops fast just
@@ -1756,21 +1782,25 @@ internal class LayoutEngine(
         val ns = ih * 0.092f
         val ls = ih * 0.060f
         val figs = mutableListOf(
-            fig("weather.humidity") to "Humidity",
-            fig("weather.aqi") to air,
-            fig("weather.high") to "High",
+            fig("weather.humidity") to tr("Humidity"),
+            fig("weather.aqi") to airLong,
+            fig("weather.high") to tr("High"),
         )
-        if (mode == "wide") figs += fig("weather.low") to "Low"
+        if (mode == "wide") figs += fig("weather.low") to tr("Low")
+        // Words that would run into each other: the air quality is left to its number.
+        val figWords = paint(ls, 400).let { p -> figs.sumOf { p.measureText(it.second).toDouble() }.toFloat() }
+        if (figWords + (figs.size - 1) * pad * 0.5f > w - 2f * pad) figs[1] = fig("weather.aqi") to tr("Air")
         val figTop = figures(figs, pad, w - pad, pad + ih, ns, ls, lead = false, fixedGap = if (mode == "wide") pad * 1.5f else 0f)
 
         // ---- the forecast, 4x2 only: the part of the day you are in is lit ----
         if (mode == "wide") {
             val fl = ih * 0.072f
             val fs = ih * 0.12f
-            val parts = listOf("Morning" to "weather.morning", "Midday" to "weather.midday", "Night" to "weather.night")
-            parts.forEachIndexed { i, (label, key) ->
+            val parts = listOf(phrase("Morning") to "weather.morning", phrase("Midday") to "weather.midday", phrase("Night") to "weather.night")
+            parts.forEachIndexed { i, (part, key) ->
+                val label = tr(part)
                 val cx = w - pad - colW * (2.5f - i)
-                val on = label == phaseWord
+                val on = part == phase
                 val col = if (on) Color.WHITE else 0x8CFFFFFF.toInt()
                 val lP = paint(fl, if (on) 600 else 400, col)
                 val vP = paint(fs, if (on) 500 else 400, col)
@@ -1795,7 +1825,7 @@ internal class LayoutEngine(
         c.drawRoundRect(pill, ph / 2f, ph / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE; strokeWidth = px; color = 0x4DFFFFFF
         })
-        drawSkyIcon(c, phaseWord, pl + pPad, pillTop + (ph - icon) / 2f, icon)
+        drawSkyIcon(c, phase, pl + pPad, pillTop + (ph - icon) / 2f, icon)
         c.drawText(phaseWord, pl + pPad + icon + pGap, pillTop + ph / 2f + cap(pP) / 2f, pP)
 
         // ---- the band: the crown of a wide ring, one padding under the heading and over the pill ----
@@ -1890,9 +1920,9 @@ internal class LayoutEngine(
         val hrs = minutes / 60
         val mins = minutes % 60
         return when {
-            hrs <= 0 -> "${mins}min"
-            mins == 0 -> "${hrs}h"
-            else -> "${hrs}h ${mins}min"
+            hrs <= 0 -> tr("{0}min", mins)
+            mins == 0 -> tr("{0}h", hrs)
+            else -> tr("{0}h {1}min", hrs, mins)
         }
     }
 

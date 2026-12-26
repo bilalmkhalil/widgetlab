@@ -40,6 +40,8 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import com.itos.coui.text.Text as CouiText
+import com.widgetlab.app.engine.Lang
+import com.widgetlab.app.engine.tr
 
 /** Taller than any phone: the sheet stops by itself just under the status bar. */
 internal val FULL_SHEET = 2000.dp
@@ -65,8 +67,8 @@ internal fun whatsNewSheet(): Boolean {
         showDragHandle = true,
         colors = CouiSheetDefaults.colors(CouiTheme.isDark).copy(surface = colors.background, title = colors.title),
         material = null,
-        titleContent = { CouiText(text = "What's new", kind = CouiTextKind.SheetTitle) },
-        trailingButton = CouiSheetButton(label = "Done", onClick = { visible.value = false }),
+        titleContent = { CouiText(text = tr("What's new"), kind = CouiTextKind.SheetTitle) },
+        trailingButton = CouiSheetButton(label = tr("Done"), onClick = { visible.value = false }),
     ) {
         release?.let { r ->
             ReleaseHeading(r, colors)
@@ -92,7 +94,7 @@ private fun ReleaseHeading(r: ReleaseNotes, colors: CouiPageColors) = Row(
         top = 8.dp,
     ).semantics(mergeDescendants = true) { heading() },
 ) {
-    CouiText(text = "Version ${r.version}", kind = CouiTextKind.SheetTitle, color = colors.title, modifier = Modifier.alignByBaseline())
+    CouiText(text = tr("Version {0}", r.version), kind = CouiTextKind.SheetTitle, color = colors.title, modifier = Modifier.alignByBaseline())
     Spacer(Modifier.weight(1f))
     SummaryText(day(r.date), colors, Modifier.alignByBaseline())
 }
@@ -106,8 +108,8 @@ private fun PicturedChange(change: Change, colors: CouiPageColors) = Group(color
         ),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        TitleText(change.title.orEmpty(), colors)
-        SummaryText(change.text, colors)
+        TitleText(tr(change.title.orEmpty()), colors)
+        SummaryText(tr(change.text), colors)
     }
 }
 
@@ -116,7 +118,7 @@ private fun PicturedChange(change: Change, colors: CouiPageColors) = Group(color
 private fun Changes(changes: List<Change>, colors: CouiPageColors) = Group(colors = colors) {
     changes.forEachIndexed { i, change ->
         if (i > 0) Divider()
-        if (change.title != null) Note(change.title, change.text, colors) else Note(change.text, colors)
+        if (change.title != null) Note(tr(change.title), tr(change.text), colors) else Note(tr(change.text), colors)
     }
 }
 
@@ -146,4 +148,4 @@ internal fun ChangelogPage(state: LazyListState, content: PaddingValues, inner: 
 }
 
 internal fun day(iso: String) =
-    runCatching { LocalDate.parse(iso).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)) }.getOrDefault(iso)
+    runCatching { LocalDate.parse(iso).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(Lang.locale)) }.getOrDefault(iso)

@@ -29,6 +29,7 @@ import com.widgetlab.app.engine.data.TogglesData
 import com.widgetlab.app.engine.data.UsageData
 import com.widgetlab.app.engine.data.hourLabel
 import com.widgetlab.app.engine.model.GraphicKind
+import com.widgetlab.app.engine.tr
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
@@ -344,7 +345,7 @@ internal class BoardPainter(
             val n = if (broad) 12 else 8
             val gap = if (broad) 9f else 7f
             val foot = h - p
-            val base = if (broad) head(hero, d.a, d.b, ra = if (wide) "Next 12 hours" else "") else stack(hero, d.a, d.b)
+            val base = if (broad) head(hero, d.a, d.b, ra = if (wide) tr("Next 12 hours") else "") else stack(hero, d.a, d.b)
             val y1 = foot - SMALL * CAP - 14f
             // The 2x2 has room for the rain or the temperature, so on a dry day it is the temperature.
             val line = broad || d.rain.take(n).all { it < 10 }
@@ -450,7 +451,7 @@ internal class BoardPainter(
         }
         // A long number gives way in the 2x1, where the name has to fit beside it.
         val size = if (d.today) 42f else if (!strip && d.big.length > 3) 42f else 62f
-        val under = if (d.today) d.date else if (d.unit == "days") "days left" else "${d.unit} left"
+        val under = if (d.today) d.date else d.under
         val top = h / 2f - 23f
         val x = p + 2f + text(d.big, p + 2f, h / 2f + size * CAP / 2f, size, fg, 600, spacing = -0.03f) + 16f
         if (strip) {
@@ -561,12 +562,12 @@ internal class BoardPainter(
     }
 
     private fun free(d: NextUpData) {
-        val planned = d.thenName != "Nothing planned"
+        val planned = d.thenAt.isNotEmpty()
         if (two) {
             val room = w - 2 * p
-            text("Free", p - 1f, p + 50f * CAP, 50f, fg, 600, spacing = -0.03f)
+            text(tr("Free"), p - 1f, p + 50f * CAP, 50f, fg, 600, spacing = -0.03f)
             val under = p + 50f * CAP + 15f + BODY * CAP
-            text("for the rest of today", p, under, BODY, fg2, room = room)
+            text(tr("for the rest of today"), p, under, BODY, fg2, room = room)
             val place = d.thenPlace.isNotEmpty()
             val name = if (place) h - p - 30f else h - p
             val say = name - 27f * CAP - 13f
@@ -575,7 +576,7 @@ internal class BoardPainter(
             text(d.thenName, p, name, 27f, fg, 600, room = room)
             if (place) text(d.thenPlace, p, h - p, SMALL, fg2, room = room)
         } else if (strip) {
-            val end = rowHead("Free", "Rest of today", "Nothing more on", chart = wide)
+            val end = rowHead(tr("Free"), tr("Rest of today"), tr("Nothing more on"), chart = wide)
             if (!wide) return
             val x = max(w / 2f + 10f, end + 28f)
             val room = w - p - 2f - x
@@ -583,8 +584,8 @@ internal class BoardPainter(
             text(d.thenName, w - p - 2f, h / 2f - 23f + TITLE * CAP, TITLE, fg, 600, Paint.Align.RIGHT, room = room)
             text(d.thenWhen, w - p - 2f, h / 2f + 23f, BODY, fg2, align = Paint.Align.RIGHT, room = room)
         } else {
-            text("Free today", p, h / 2f - 25f + 28f * CAP, 28f, fg, 600, room = w - 2 * p)
-            text(if (!planned) "Tomorrow too, so far" else "${d.thenWhen.removePrefix("Tomorrow, ")} ${d.thenName}", p, h / 2f + 25f, BODY, fg2, room = w - 2 * p)
+            text(tr("Free today"), p, h / 2f - 25f + 28f * CAP, 28f, fg, 600, room = w - 2 * p)
+            text(if (!planned) tr("Tomorrow too, so far") else "${d.thenAt} ${d.thenName}", p, h / 2f + 25f, BODY, fg2, room = w - 2 * p)
         }
     }
 
@@ -654,13 +655,13 @@ internal class BoardPainter(
         if (!d.online) {
             if (two) {
                 val z = if (w >= 400f) HERO else 54f
-                text("Offline", p - 1f, p + z * CAP, z, fg, 600, spacing = -0.03f)
+                text(tr("Offline"), p - 1f, p + z * CAP, z, fg, 600, spacing = -0.03f)
                 text(d.last, p, h - p, BODY, fg2, room = w - 2 * p)
                 val a = p + z * CAP + p * 0.7f
                 val b = h - p - BODY * CAP - p * 0.7f
                 c.drawPath(Path().apply { val y = a + (b - a) * SPLIT; moveTo(0f, y); lineTo(w, y) }, stroke(fg2, 3f, floatArrayOf(0.5f, 9f)))
             } else {
-                val a = text("Offline", p + 2f, h / 2f - 25f + 28f * CAP, 28f, fg, 600)
+                val a = text(tr("Offline"), p + 2f, h / 2f - 25f + 28f * CAP, 28f, fg, 600)
                 val b = text(d.last, p + 2f, h / 2f + 25f, BODY, fg2, room = w - 2 * p)
                 val x = p + max(a, b) + 26f
                 if (w - x > 60f) c.drawPath(Path().apply { moveTo(x, h / 2f); lineTo(w, h / 2f) }, stroke(fg2, 3f, floatArrayOf(0.5f, 9f)))
@@ -744,7 +745,7 @@ internal class BoardPainter(
         val gap: Float
         if (two) {
             val avg = wide && d.average.isNotEmpty()
-            val base = if (w >= 400f) head(d.value, d.a, d.b, ra = if (avg) d.average else "", rb = if (avg) "this week" else "")
+            val base = if (w >= 400f) head(d.value, d.a, d.b, ra = if (avg) d.average else "", rb = if (avg) tr("this week") else "")
             else stack(d.value, d.a, d.b)
             y0 = base + if (w >= 400f) 24f else 18f
             y1 = h - p - SMALL * CAP - 13f
@@ -758,7 +759,7 @@ internal class BoardPainter(
         } else {
             val base = p + MINI * CAP
             val used = figure(d.value, "", p, base, MINI)
-            text("of ${d.goalText}", w - p, base, BODY, fg2, align = Paint.Align.RIGHT, room = w - 2 * p - used - 10f)
+            text(tr("of {0}", d.goalText), w - p, base, BODY, fg2, align = Paint.Align.RIGHT, room = w - 2 * p - used - 10f)
             y0 = base + 13f
             y1 = h - p
             gap = 7f

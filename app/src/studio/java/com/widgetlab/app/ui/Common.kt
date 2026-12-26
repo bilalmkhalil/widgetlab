@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.itos.coui.theme.LocalCouiDarkTheme
 import com.widgetlab.app.engine.AppSettings
+import com.widgetlab.app.engine.Lang
 import com.widgetlab.app.engine.model.WidgetDesign
 import com.widgetlab.app.engine.render.WallpaperAccent
 import com.widgetlab.app.engine.render.WidgetRenderer
@@ -70,7 +71,7 @@ fun rememberWidgetBitmap(
     val accent = WallpaperAccent.accent(ctx, dark)
     // The chosen look's tile (Solid, Dynamic Color); the design's own for Live Blur.
     val tile = AppSettings.tileColor(ctx, AppSettings.look(ctx), dark)
-    return remember(design, widthDp, heightDp, values, scale, accent, dark, tile) {
+    return remember(design, widthDp, heightDp, values, scale, accent, dark, tile, Lang.current) {
         WidgetRenderer.render(ctx, design, widthDp, heightDp, density * scale, values, dark = dark, tileColor = tile).asImageBitmap()
     }
 }

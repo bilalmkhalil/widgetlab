@@ -12,6 +12,7 @@ import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
 import com.widgetlab.app.engine.data.TogglesProvider
+import com.widgetlab.app.engine.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -72,7 +73,7 @@ class ToggleReceiver : BroadcastReceiver() {
 }
 
 private fun refused(ctx: Context, what: String) =
-    Toast.makeText(ctx, "$what can't be switched right now. Is airplane mode on?", Toast.LENGTH_LONG).show()
+    Toast.makeText(ctx, tr("{0} can't be switched right now. Is airplane mode on?", what), Toast.LENGTH_LONG).show()
 
 /**
  * Shows nothing of its own: it asks for the access the tapped button still needs, and goes.
@@ -84,7 +85,7 @@ class ToggleActivity : Activity() {
         val granted = results.firstOrNull() == PackageManager.PERMISSION_GRANTED
         // The tap was meant to switch it, so it does, now that it may.
         if (granted) switchNow("bt") else {
-            Toast.makeText(this, "Bluetooth needs the Nearby devices permission", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, tr("Bluetooth needs the Nearby devices permission"), Toast.LENGTH_LONG).show()
         }
         finish()
     }
@@ -98,7 +99,7 @@ class ToggleActivity : Activity() {
                 finish()
             } else requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 0)
             "sound" -> {
-                Toast.makeText(this, "Allow WidgetLab Helper here, then the Sound button works", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, tr("Allow WidgetLab Helper here, then the Sound button works"), Toast.LENGTH_LONG).show()
                 runCatching {
                     startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }

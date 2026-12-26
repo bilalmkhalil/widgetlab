@@ -30,6 +30,7 @@ import com.widgetlab.app.engine.model.Presets
 import com.widgetlab.app.engine.render.LAUNCHER_BLUR_CORNER_DP
 import com.widgetlab.app.widget.WidgetSizes
 import com.itos.coui.text.Text as CouiText
+import com.widgetlab.app.engine.tr
 
 private const val IN_A_ROW = 3
 private val RING = 2.dp
@@ -42,7 +43,7 @@ private val RING_GAP = 3.dp
 @Composable
 internal fun BatteryStyleCard(chosen: String, size: WidgetSizes.GridSize, colors: CouiPageColors, onPick: (String) -> Unit) {
     val blue = brandBlue()
-    Group(title = "Style", colors = colors) {
+    Group(title = tr("Style"), colors = colors) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -79,7 +80,7 @@ internal fun BatteryStyleCard(chosen: String, size: WidgetSizes.GridSize, colors
                             }
                         }
                         CouiText(
-                            text = name,
+                            text = tr(name),
                             kind = CouiTextKind.ItemValue,
                             color = if (on) blue else colors.title,
                             maxLines = 1,

@@ -1,5 +1,6 @@
 package com.widgetlab.app.engine.data
 
+import com.widgetlab.app.engine.trAbout
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -8,7 +9,10 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** A city the world clock can show. The position is only for working out its sunrise and sunset. */
-data class City(val name: String, val zone: String, val lat: Double, val lon: Double)
+data class City(val name: String, val zone: String, val lat: Double, val lon: Double) {
+    /** The name to show. [name] is the English one it is saved and found by. */
+    val shown: String get() = trAbout("city", name)
+}
 
 object Cities {
     val all: List<City> = """

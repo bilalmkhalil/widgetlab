@@ -22,6 +22,9 @@ import android.os.SystemClock
 import android.provider.CalendarContract
 import android.text.format.DateFormat
 import androidx.core.content.ContextCompat
+import com.widgetlab.app.engine.Lang
+import com.widgetlab.app.engine.tr
+import com.widgetlab.app.engine.trCount
 import com.widgetlab.app.engine.store.BoardOptions
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -73,6 +76,8 @@ data class CountdownData(
     val left: Int,
     val today: Boolean = false,
     val rows: List<List<String>> = emptyList(),
+    /** [unit] as it reads under the figure where there is no ring to say what is counted: days left. */
+    val under: String = "",
 )
 
 @Serializable
@@ -94,6 +99,8 @@ data class NextUpData(
     /** The first is the one named above. */
     val events: List<NextEvent> = emptyList(),
     val thenWhen: String = "",
+    /** The time alone, and empty when tomorrow has nothing. */
+    val thenAt: String = "",
     val thenName: String = "",
     val thenPlace: String = "",
 )
@@ -183,9 +190,9 @@ internal fun hourLabel(is24: Boolean, hour: Int): String {
     return if (is24) "%02d:00".format(Locale.US, h) else "${(h + 11) % 12 + 1}" + if (h < 12) "am" else "pm"
 }
 
-private fun grouped(n: Int) = String.format(Locale.getDefault(), "%,d", n)
+private fun grouped(n: Int) = String.format(Lang.locale, "%,d", n)
 
-private fun shortDate(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()))
+private fun shortDate(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("EEE d MMM", Lang.locale))
 
 private inline fun <reified T> MutableMap<String, String>.board(key: String, value: T) {
     put(key, BoardJson.encodeToString(kotlinx.serialization.serializer<T>(), value))
@@ -204,18 +211,19 @@ object CountdownProvider : DataProvider {
             .filter { !it.second.isBefore(today) }
             .sortedBy { it.second }
             // Nothing set yet: the next New Year, which is true for everyone.
-            .ifEmpty { listOf("New Year" to LocalDate.of(today.year + 1, 1, 1)) }
+            .ifEmpty { listOf(tr("New Year") to LocalDate.of(today.year + 1, 1, 1)) }
         val (name, date) = dates.first()
         val days = ChronoUnit.DAYS.between(today, date).toInt()
         fun left(d: LocalDate) = ChronoUnit.DAYS.between(today, d).toInt().let {
-            when (it) { 0 -> "Today"; 1 -> "1 day"; else -> "${grouped(it)} days" }
+            when (it) { 0 -> tr("Today"); else -> trCount(it, "{0} day", "{0} days", grouped(it)) }
         }
         val hours = ceil(ChronoUnit.MINUTES.between(now, date.atStartOfDay()) / 60.0).toInt().coerceAtLeast(1)
         out.board(
             "countdown.data",
             CountdownData(
-                big = when (days) { 0 -> "Today"; 1 -> hours.toString(); else -> grouped(days) },
-                unit = when { days == 0 -> ""; days == 1 -> if (hours == 1) "hour" else "hours"; else -> "days" },
+                big = when (days) { 0 -> tr("Today"); 1 -> hours.toString(); else -> grouped(days) },
+                unit = when (days) { 0 -> ""; 1 -> trCount(hours, "hour", "hours"); else -> trCount(days, "day", "days") },
+                under = when (days) { 0 -> ""; 1 -> trCount(hours, "hour left", "hours left"); else -> trCount(days, "day left", "days left") },
                 name = name,
                 date = shortDate(date),
                 left = days,
@@ -269,7 +277,7 @@ object CalendarProvider : DataProvider {
                 // The room or the street, not the whole address and not a video link.
                 val place = (c.getString(3) ?: "").lineSequence().first().substringBefore(',').trim()
                     .takeUnless { it.contains("://") } ?: ""
-                list += Event(start, end, c.getString(2)?.trim().orEmpty().ifEmpty { "Busy" }, place)
+                list += Event(start, end, c.getString(2)?.trim().orEmpty().ifEmpty { tr("Busy") }, place)
             }
         }
         cached = list
@@ -282,7 +290,7 @@ object CalendarProvider : DataProvider {
 
     override fun collect(context: Context, out: MutableMap<String, String>) {
         if (!hasPermission(context)) {
-            out.board("nextup.data", NextUpData(ask = Ask("Calendar", "Allow access in WidgetLab")))
+            out.board("nextup.data", NextUpData(ask = Ask(tr("Calendar"), tr("Allow access in WidgetLab"))))
             return
         }
         val now = LocalDateTime.now()
@@ -295,18 +303,19 @@ object CalendarProvider : DataProvider {
         fun mins(t: LocalDateTime) = ChronoUnit.MINUTES.between(midnight, t).toInt()
         fun until(t: LocalDateTime) = ceil(ChronoUnit.SECONDS.between(now, t) / 60.0).toInt().coerceAtLeast(1)
         fun span(m: Int) = when {
-            m < 60 -> "$m min"
-            m < 600 -> if (m % 60 == 0) "${m / 60}h" else "${m / 60}h ${m % 60}m"
-            else -> "${m / 60}h"
+            m < 60 -> tr("{0} min", m)
+            m < 600 -> if (m % 60 == 0) tr("{0}h", m / 60) else tr("{0}h {1}m", m / 60, m % 60)
+            else -> tr("{0}h", m / 60)
         }
         val base = NextUpData(
             now = mins(now), is24 = is24(context),
-            thenWhen = then?.let { "Tomorrow, ${clock(it.start)}" } ?: "Tomorrow",
-            thenName = then?.name ?: "Nothing planned",
+            thenWhen = then?.let { tr("Tomorrow, {0}", clock(it.start)) } ?: tr("Tomorrow"),
+            thenAt = then?.let { clock(it.start) } ?: "",
+            thenName = then?.name ?: tr("Nothing planned"),
             thenPlace = then?.place ?: "",
         )
         if (today.isEmpty()) {
-            out.board("nextup.data", base.copy(state = "free", big = "Free"))
+            out.board("nextup.data", base.copy(state = "free", big = tr("Free")))
             return
         }
         // The one happening now, the latest to have started if they overlap; else the next.
@@ -322,9 +331,9 @@ object CalendarProvider : DataProvider {
                 state = if (on != null) "now" else "next",
                 big = span(until(if (on != null) hot.end else hot.start)),
                 name = hot.name,
-                line = (if (on != null) "Until ${clock(hot.end)}" else clock(hot.start)) + place,
-                longLine = (if (on != null) "Until ${clock(hot.end)}" else "${clock(hot.start).removeSuffix("am").removeSuffix("pm")} – ${clock(hot.end)}") + place,
-                more = if (coming == 0) "Last today" else "$coming more today",
+                line = (if (on != null) tr("Until {0}", clock(hot.end)) else clock(hot.start)) + place,
+                longLine = (if (on != null) tr("Until {0}", clock(hot.end)) else "${clock(hot.start).removeSuffix("am").removeSuffix("pm")} – ${clock(hot.end)}") + place,
+                more = if (coming == 0) tr("Last today") else trCount(coming, "{0} more today", "{0} more today"),
                 events = listOf(event(hot)) + rest.map { event(it) },
             ),
         )
@@ -380,13 +389,13 @@ object UsageProvider : DataProvider {
 
     private fun size(bytes: Float): Pair<String, String> = when {
         bytes >= 100 * GB -> (bytes / GB).roundToInt().toString() to "GB"
-        bytes >= GB -> String.format(Locale.getDefault(), "%.1f", bytes / GB) to "GB"
+        bytes >= GB -> String.format(Lang.locale, "%.1f", bytes / GB) to "GB"
         else -> (bytes / MB).roundToInt().toString() to "MB"
     }
 
     override fun collect(context: Context, out: MutableMap<String, String>) {
         if (!hasAccess(context)) {
-            out.board("usage.data", UsageData(ask = Ask("Data usage", "Allow usage access in WidgetLab")))
+            out.board("usage.data", UsageData(ask = Ask(tr("Data usage"), tr("Allow usage access in WidgetLab"))))
             return
         }
         val now = LocalDateTime.now()
@@ -396,7 +405,7 @@ object UsageProvider : DataProvider {
         val passed = ChronoUnit.DAYS.between(start, today).toInt()
         val each = (0..passed).map { bytes(context, start.plusDays(it.toLong()), today) }
         if (each.any { it == null }) {
-            out.board("usage.data", UsageData(ask = Ask("Data usage", "Not available on this phone")))
+            out.board("usage.data", UsageData(ask = Ask(tr("Data usage"), tr("Not available on this phone"))))
             return
         }
         var sum = 0f
@@ -409,19 +418,19 @@ object UsageProvider : DataProvider {
         val (value, unit) = size(sum * GB)
         val (dayV, dayU) = size(each.last()!!.toFloat())
         val left = ChronoUnit.DAYS.between(today, next).toInt()
-        val spent = "$dayV $dayU today"
+        val spent = tr("{0} today", "$dayV $dayU")
         out.board(
             "usage.data",
             UsageData(
                 value = value, unit = unit,
-                a = if (limit > 0) "of $limit GB" else if (start.dayOfMonth == 1) "this month" else "since ${start.format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()))}",
+                a = if (limit > 0) tr("of {0}", "$limit GB") else if (start.dayOfMonth == 1) tr("this month") else tr("since {0}", start.format(DateTimeFormatter.ofPattern("d MMM", Lang.locale))),
                 b = when {
-                    limit > 0 && sum >= limit -> "Over the limit"
-                    limit > 0 && end > limit -> "Slow down"
+                    limit > 0 && sum >= limit -> tr("Over the limit")
+                    limit > 0 && end > limit -> tr("Slow down")
                     else -> spent
                 },
-                ra = if (known) size(end * GB).let { "Heading for ${it.first} ${it.second}" } else "",
-                rb = if (left == 1) "Resets tomorrow" else "Resets in $left days",
+                ra = if (known) size(end * GB).let { tr("Heading for {0}", "${it.first} ${it.second}") } else "",
+                rb = if (left == 1) tr("Resets tomorrow") else trCount(left, "Resets in {0} day", "Resets in {0} days"),
                 series = series.map { (it * 1000).roundToInt() / 1000f },
                 at = (at * 100).roundToInt() / 100f,
                 days = days, limit = limit.toFloat(), end = (end * 1000).roundToInt() / 1000f,
@@ -455,6 +464,10 @@ object SpeedProvider : DataProvider {
     private var counted = -1L
     private var countedAt = 0L
     private var savedAt = 0L
+
+    /** [since] is saved in English, so it is still right after a change of language. */
+    private fun said(since: String) =
+        if (since == "since midnight") tr("since midnight") else tr("since {0}", since.removePrefix("since "))
 
     /** Adds up the day's bytes. The totals restart when the phone does, so a drop is a restart. */
     private fun count(ctx: Context, all: Long) {
@@ -500,7 +513,7 @@ object SpeedProvider : DataProvider {
     /** 24.6 Mbps, or 42 Kbps: most of the time a phone is quiet, and 0.0 says nothing. */
     private fun rate(mbps: Float): Pair<String, String> = when {
         mbps >= 99.95f -> mbps.roundToInt().toString() to "Mbps"
-        mbps >= 0.9995f -> String.format(Locale.getDefault(), "%.1f", mbps) to "Mbps"
+        mbps >= 0.9995f -> String.format(Lang.locale, "%.1f", mbps) to "Mbps"
         else -> (mbps * 1000).roundToInt().toString() to "Kbps"
     }
 
@@ -544,16 +557,16 @@ object SpeedProvider : DataProvider {
                 ups = if (online) ups.map { (it * 1000).roundToInt() / 1000f } else emptyList(),
                 via = when {
                     caps == null -> ""
-                    caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi · last minute"
-                    caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobile · last minute"
-                    caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet · last minute"
-                    else -> "Last minute"
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> tr("{0} · last minute", "Wi-Fi")
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> tr("{0} · last minute", tr("Mobile"))
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> tr("{0} · last minute", "Ethernet")
+                    else -> tr("Last minute")
                 },
-                total = (if (gb >= 1f) String.format(Locale.getDefault(), "%.1f GB", gb) else "${(gb * 1000).roundToInt()} MB") + " $since",
+                total = (if (gb >= 1f) String.format(Lang.locale, "%.1f GB", gb) else "${(gb * 1000).roundToInt()} MB") + " " + said(since),
                 last = sp.getLong("online", 0L).takeIf { it > 0 }?.let {
                     val t = LocalDateTime.ofInstant(Instant.ofEpochMilli(it * 60_000L), ZoneId.systemDefault())
-                    "Last online " + if (t.toLocalDate() == LocalDate.now()) clockLabel(context, t.toLocalTime()) else shortDate(t.toLocalDate())
-                } ?: "No connection",
+                    tr("Last online {0}", if (t.toLocalDate() == LocalDate.now()) clockLabel(context, t.toLocalTime()) else shortDate(t.toLocalDate()))
+                } ?: tr("No connection"),
             ),
         )
     }
@@ -624,11 +637,11 @@ object StepsProvider : DataProvider, SensorEventListener {
 
     override fun collect(context: Context, out: MutableMap<String, String>) {
         if (sensor(context) == null) {
-            out.board("steps.data", StepsData(ask = Ask("Steps", "No step counter on this phone")))
+            out.board("steps.data", StepsData(ask = Ask(tr("Steps"), tr("No step counter on this phone"))))
             return
         }
         if (!hasPermission(context)) {
-            out.board("steps.data", StepsData(ask = Ask("Steps", "Allow access in WidgetLab")))
+            out.board("steps.data", StepsData(ask = Ask(tr("Steps"), tr("Allow access in WidgetLab"))))
             return
         }
         listen(context)
@@ -645,12 +658,12 @@ object StepsProvider : DataProvider, SensorEventListener {
             "steps.data",
             StepsData(
                 value = grouped(steps),
-                a = when { steps >= goal -> "Goal met"; first -> "First day"; else -> "${grouped(goal - steps)} to go" },
-                b = if (steps >= goal && met != null) "at $met" else "Goal ${grouped(goal)}",
+                a = when { steps >= goal -> tr("Goal met"); first -> tr("First day"); else -> tr("{0} to go", grouped(goal - steps)) },
+                b = if (steps >= goal && met != null) tr("at {0}", met) else tr("Goal {0}", grouped(goal)),
                 goal = goal, goalText = grouped(goal),
                 days = days.map { max(0, it) },
-                letters = week.map { it.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()) },
-                average = if (first) "" else "${grouped(recorded.average().roundToInt())} a day",
+                letters = week.map { it.dayOfWeek.getDisplayName(TextStyle.NARROW_STANDALONE, Lang.locale).uppercase(Lang.locale) },
+                average = if (first) "" else tr("{0} a day", grouped(recorded.average().roundToInt())),
             ),
         )
     }
@@ -692,14 +705,14 @@ object WorldClockProvider : DataProvider {
         val h = abs(off) / 60
         val m = abs(off) % 60
         return ClockCity(
-            name = c.name,
+            name = c.shown,
             time = if (h24) "%02d:%02d".format(Locale.US, now.hour, now.minute)
             else "${(now.hour + 11) % 12 + 1}:%02d".format(Locale.US, now.minute),
             half = if (h24) "" else if (now.hour < 12) "am" else "pm",
             diff = when {
-                c.zone == home.zone.id -> "Home"
-                off == 0 -> "Same time"
-                else -> (if (off < 0) "−" else "+") + (if (m == 0) "${h}h" else "$h:%02d".format(Locale.US, m) + "h")
+                c.zone == home.zone.id -> tr("Home")
+                off == 0 -> tr("Same time")
+                else -> (if (off < 0) "−" else "+") + tr("{0}h", if (m == 0) "$h" else "$h:%02d".format(Locale.US, m))
             },
             phase = if (!day) "night" else if (now.hour < 11) "morning" else "day",
             pos = (pos.coerceIn(0f, 1f) * 200).roundToInt() / 200f,

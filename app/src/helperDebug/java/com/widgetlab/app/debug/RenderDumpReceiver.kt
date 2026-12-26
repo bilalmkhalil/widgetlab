@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import com.widgetlab.app.engine.Lang
 import com.widgetlab.app.engine.data.DataRegistry
 import com.widgetlab.app.engine.model.Presets
 import com.widgetlab.app.engine.render.WallpaperAccent
@@ -16,6 +17,7 @@ import java.io.File
  */
 class RenderDumpReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        intent.getStringExtra("lang")?.let { Lang.choose(context, it) }
         val pending = goAsync()
         Thread {
             try {

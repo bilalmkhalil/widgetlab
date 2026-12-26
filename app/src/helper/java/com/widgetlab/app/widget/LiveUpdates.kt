@@ -27,6 +27,7 @@ import com.widgetlab.app.engine.data.Companions
 import com.widgetlab.app.R
 import com.widgetlab.app.bridge.Bridge
 import com.widgetlab.app.engine.render.WallpaperAccent
+import com.widgetlab.app.engine.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -208,8 +209,8 @@ class LiveUpdateService : Service() {
         val nm = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm.getNotificationChannel(CHANNEL) == null) {
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL, "Live widget updates", NotificationManager.IMPORTANCE_MIN).apply {
-                    description = "Shown while WidgetLab keeps your widgets up to date"
+                NotificationChannel(CHANNEL, tr("Live widget updates"), NotificationManager.IMPORTANCE_MIN).apply {
+                    description = tr("Shown while WidgetLab keeps your widgets up to date")
                     setShowBadge(false)
                 },
             )
@@ -219,7 +220,7 @@ class LiveUpdateService : Service() {
         )
         val notification = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_widgets)
-            .setContentTitle("Keeping widgets up to date")
+            .setContentTitle(tr("Keeping widgets up to date"))
             .setContentIntent(open)
             .setOngoing(true)
             .setSilent(true)

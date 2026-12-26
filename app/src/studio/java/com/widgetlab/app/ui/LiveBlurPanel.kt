@@ -82,6 +82,8 @@ import com.widgetlab.app.engine.store.DesignRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.itos.coui.text.Text as CouiText
+import com.widgetlab.app.engine.Lang
+import com.widgetlab.app.engine.tr
 
 /*
  * Live Blur's materials, as drawn on the WidgetLab canvas ("Settings · Live Blur preview"):
@@ -138,7 +140,7 @@ internal fun LiveBlurPanel(selected: GlassVariation, colors: CouiPageColors, onP
         icon = { Icon(imageVector = CouiIcons.Outlined.Info, contentDescription = null, tint = colors.summary) },
         title = {
             SummaryText(
-                "Your launcher blurs the wallpaper and draws the edge. The material sets the tint and glow.",
+                tr("Your launcher blurs the wallpaper and draws the edge. The material sets the tint and glow."),
                 colors,
             )
         },
@@ -154,7 +156,7 @@ private fun Stage(variation: GlassVariation) {
     val values by produceState(emptyMap<String, String>()) {
         value = withContext(Dispatchers.Default) { WidgetHelper.values(ctx) }
     }
-    val bmp = remember(variation, values) {
+    val bmp = remember(variation, values, Lang.current) {
         WidgetRenderer.render(
             ctx, design, TILE_DP, TILE_DP, density, values,
             tile = false, blur = true, glass = variation.specFor(ctx),

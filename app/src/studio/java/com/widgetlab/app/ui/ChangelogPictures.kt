@@ -51,8 +51,18 @@ import com.widgetlab.app.engine.data.ToggleItem
 import com.widgetlab.app.engine.data.TogglesData
 import com.widgetlab.app.engine.data.UsageData
 import com.widgetlab.app.engine.model.Presets
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
 import kotlin.math.sin
 import com.itos.coui.text.Text as CouiText
+import com.widgetlab.app.engine.Lang
+import com.widgetlab.app.engine.PerLanguage
+import com.widgetlab.app.engine.capital
+import com.widgetlab.app.engine.tr
+import com.widgetlab.app.engine.trAbout
+import com.widgetlab.app.engine.trCount
 
 /**
  * The pictures of the releases before 0.7.6, for the Changelog page. They show the widgets as they
@@ -196,7 +206,7 @@ private fun SheetPicture(colors: CouiPageColors) = Stage(foot = 0.dp) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.padding(top = 10.dp, bottom = 12.dp).size(32.dp, 4.dp).background(colors.summary.copy(alpha = 0.35f), CouiCapsuleShape))
-        CouiText(text = "What's new", kind = CouiTextKind.SheetTitle, color = colors.title)
+        CouiText(text = tr("What's new"), kind = CouiTextKind.SheetTitle, color = colors.title)
         Box(
             Modifier.padding(top = 14.dp).fillMaxWidth()
                 .background(colors.card, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)).padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 14.dp),
@@ -276,9 +286,9 @@ private fun WidgetPagePicture(colors: CouiPageColors) = Stage {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Wall(4, listOf(listOf(Piece("world_clock", 4))), colors)
         Row(Modifier.background(Color.Black.copy(alpha = 0.42f), CouiCapsuleShape).padding(3.dp)) {
-            Label("Live Blur", Color.White, Color.Black)
-            Label("Dynamic", Color.Transparent, Color.White)
-            Label("Solid", Color.Transparent, Color.White)
+            Label(tr("Live Blur"), Color.White, Color.Black)
+            Label(tr("Dynamic"), Color.Transparent, Color.White)
+            Label(tr("Solid"), Color.Transparent, Color.White)
         }
     }
 }
@@ -289,13 +299,13 @@ private fun PopUpPicture(colors: CouiPageColors) = Stage {
         Modifier.fillMaxWidth().background(colors.card, CouiShape(24.dp, 3f)).padding(14.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        TitleText("Add to Home screen", colors)
+        TitleText(tr("Add to Home screen"), colors)
         Box(Modifier.fillMaxWidth().clip(CouiShape(18.dp, 3f)).wallpaperBehind().padding(14.dp)) {
             Wall(4, listOf(listOf(Piece("countdown", 4))), colors)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Label("Cancel", colors.title.copy(alpha = 0.08f), colors.title, Modifier.weight(1f))
-            Label("Add", brandBlue(), Color.White, Modifier.weight(1f))
+            Label(tr("Cancel"), colors.title.copy(alpha = 0.08f), colors.title, Modifier.weight(1f))
+            Label(tr("Add"), brandBlue(), Color.White, Modifier.weight(1f))
         }
     }
 }
@@ -321,8 +331,8 @@ private fun NotificationPicture(colors: CouiPageColors) = Stage {
         ) {
             AppIcon(40.dp, 12.dp)
             Column {
-                TitleText("WidgetLab 0.7.5 is out", colors)
-                SummaryText("Tap to see what's new and update", colors)
+                TitleText(tr("WidgetLab {0} is out", "0.7.5"), colors)
+                SummaryText(tr("Tap to see what's new and update"), colors)
             }
         }
         Wall(4, listOf(listOf(Piece("battery_zones", 4, 1))), colors)
@@ -337,7 +347,7 @@ private fun ControlsPicture(colors: CouiPageColors) = Stage {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.background(colors.card, CouiCapsuleShape).padding(horizontal = 22.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(26.dp)) {
                 Destination("WidgetLab", CouiIcons.Filled.Grid, brandBlue())
-                Destination("Settings", CouiIcons.Outlined.Setting, colors.title)
+                Destination(tr("Settings"), CouiIcons.Outlined.Setting, colors.title)
             }
             Box(Modifier.size(52.dp).background(brandBlue(), CouiCapsuleShape), contentAlignment = Alignment.Center) {
                 Icon(imageVector = CouiIcons.Outlined.ListFilter, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
@@ -372,20 +382,20 @@ private fun LooksPicture(colors: CouiPageColors) = Stage {
         Wall(6, listOf(WidgetLook.entries.map { Piece("memory_ticks", look = it) }), colors)
         Row {
             for (look in WidgetLook.entries) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                CouiText(text = look.title.removeSuffix(" Color"), kind = CouiTextKind.Chip, color = Color.White, maxLines = 1)
+                CouiText(text = look.short, kind = CouiTextKind.Chip, color = Color.White, maxLines = 1)
             }
         }
     }
 }
 
 private fun toggles(wifi: Int, bluetooth: Int, torch: Int): Pair<String, String> {
-    fun onOff(v: Int) = if (v == 1) "On" else "Off"
+    fun onOff(v: Int) = if (v == 1) tr("On") else tr("Off")
     return "toggles.data" to BoardJson.encodeToString(
         TogglesData.serializer(),
         TogglesData(
             listOf(
                 ToggleItem("wifi", "Wi-Fi", onOff(wifi), wifi), ToggleItem("bt", "Bluetooth", onOff(bluetooth), bluetooth),
-                ToggleItem("sound", "Sound", "Ring", 0), ToggleItem("torch", "Flashlight", onOff(torch), torch),
+                ToggleItem("sound", tr("Sound"), tr("Ring"), 0), ToggleItem("torch", tr("Flashlight"), onOff(torch), torch),
             ),
             pair = listOf("wifi", "bt"),
         ),
@@ -393,41 +403,46 @@ private fun toggles(wifi: Int, bluetooth: Int, torch: Int): Pair<String, String>
 }
 
 /** Made-up readings for every widget. Nobody's real ones. */
-private val READINGS: Map<String, String> by lazy {
+private val READINGS: Map<String, String> by PerLanguage {
+    // The dates are of a December, and the January after it.
+    fun said(pattern: String, month: Int, day: Int) =
+        LocalDate.of(if (month == 1) 2027 else 2026, month, day).format(DateTimeFormatter.ofPattern(pattern, Lang.locale))
+    fun date(month: Int, day: Int) = said("EEE d MMM", month, day)
+    fun days(n: Int) = trCount(n, "{0} day", "{0} days")
     fun <T> board(key: String, s: kotlinx.serialization.KSerializer<T>, v: T) = key to BoardJson.encodeToString(s, v)
-    val hours = listOf("Now", "3pm", "4pm", "5pm", "6pm", "7pm", "8pm", "9pm", "10pm", "11pm", "12am", "1am")
+    val hours = listOf(tr("Now"), "3pm", "4pm", "5pm", "6pm", "7pm", "8pm", "9pm", "10pm", "11pm", "12am", "1am")
     val used = (0..25).map { 6.2f * it / 25 + 0.25f * sin(it / 2f) * (if (it in 1..24) 1 else 0) }
     val wave = (0 until 60).map { (12 + 11 * sin(it / 3.1) + 5 * sin(it / 1.3)).toFloat().coerceAtLeast(0f) }
     fun load(core: Int) = (0 until 60).joinToString(",") { "${(26 + core * 3 + 16 * sin(it / (3.0 + core * 0.4) + core)).toInt().coerceIn(2, 96)}" }
     ALONE + ONE_ROW + mapOf(
-        board("hours.data", HoursData.serializer(), HoursData(null, listOf(18, 18, 17, 16, 15, 15, 14, 13, 13, 12, 12, 11), listOf(5, 15, 55, 80, 90, 75, 45, 15, 5, 5, 0, 0), hours, "Rain from 4pm", "Dry by 9pm")),
-        board("countdown.data", CountdownData.serializer(), CountdownData("23", "days", "Family trip", "Sun 17 Jan", 23, rows = listOf(listOf("Mum’s birthday", "41 days"), listOf("Passport renewal", "96 days")))),
+        board("hours.data", HoursData.serializer(), HoursData(null, listOf(18, 18, 17, 16, 15, 15, 14, 13, 13, 12, 12, 11), listOf(5, 15, 55, 80, 90, 75, 45, 15, 5, 5, 0, 0), hours, tr("Rain from {0}", "4pm"), tr("Dry by {0}", "9pm"))),
+        board("countdown.data", CountdownData.serializer(), CountdownData("23", trCount(23, "day", "days"), tr("Family trip"), date(1, 17), 23, rows = listOf(listOf(tr("Mum’s birthday"), days(41)), listOf(tr("Passport renewal"), days(96))), under = trCount(23, "day left", "days left"))),
         board(
             "nextup.data", NextUpData.serializer(),
             NextUpData(
-                state = "next", big = "25 min", name = "Design review", line = "2:30pm · Room 4", longLine = "2:30 – 3:15pm · Room 4", more = "3 more today", now = 845,
-                events = listOf(NextEvent(870, 915, "2:30", "Design review"), NextEvent(960, 990, "4:00", "Call"), NextEvent(1020, 1080, "5:00", "Dentist"), NextEvent(1140, 1200, "7:00", "Dinner")),
-                thenWhen = "Tomorrow, 9:00am", thenName = "Team breakfast", thenPlace = "Corner Café",
+                state = "next", big = tr("{0} min", 25), name = tr("Design review"), line = "2:30pm · " + tr("Room 4"), longLine = "2:30 – 3:15pm · " + tr("Room 4"), more = trCount(3, "{0} more today", "{0} more today"), now = 845,
+                events = listOf(NextEvent(870, 915, "2:30", tr("Design review")), NextEvent(960, 990, "4:00", tr("Call")), NextEvent(1020, 1080, "5:00", tr("Dentist")), NextEvent(1140, 1200, "7:00", tr("Dinner"))),
+                thenWhen = tr("Tomorrow, {0}", "9:00am"), thenAt = "9:00am", thenName = tr("Team breakfast"), thenPlace = tr("Corner Café"),
             ),
         ),
-        board("usage.data", UsageData.serializer(), UsageData(value = "6.2", a = "of 10 GB", b = "412 MB today", ra = "Heading for 7.7 GB", rb = "Resets in 7 days", series = used, at = 24.6f, days = 31, limit = 10f, end = 7.7f)),
-        board("speed.data", SpeedData.serializer(), SpeedData(true, "24.6", "3.1", downs = wave, ups = wave.reversed().map { it / 8 }, via = "Wi-Fi · last minute", total = "1.8 GB since midnight")),
-        board("steps.data", StepsData.serializer(), StepsData(value = "6,482", a = "1,518 to go", b = "Goal 8,000", days = listOf(7210, 9350, 5120, 8040, 6900, 8610, 6482), letters = "SSMTWTF".map { "$it" }, average = "7,387 a day")),
+        board("usage.data", UsageData.serializer(), UsageData(value = "6.2", a = tr("of {0}", "10 GB"), b = tr("{0} today", "412 MB"), ra = tr("Heading for {0}", "7.7 GB"), rb = trCount(7, "Resets in {0} day", "Resets in {0} days"), series = used, at = 24.6f, days = 31, limit = 10f, end = 7.7f)),
+        board("speed.data", SpeedData.serializer(), SpeedData(true, "24.6", "3.1", downs = wave, ups = wave.reversed().map { it / 8 }, via = tr("{0} · last minute", "Wi-Fi"), total = "1.8 GB " + tr("since midnight"))),
+        board("steps.data", StepsData.serializer(), StepsData(value = "6,482", a = tr("{0} to go", "1,518"), b = tr("Goal {0}", "8,000"), days = listOf(7210, 9350, 5120, 8040, 6900, 8610, 6482), letters = listOf(6, 7, 1, 2, 3, 4, 5).map { DayOfWeek.of(it).getDisplayName(TextStyle.NARROW_STANDALONE, Lang.locale).uppercase(Lang.locale) }, average = tr("{0} a day", "7,387"))),
         toggles(1, 1, 0),
         "storage.total" to "256 GB", "storage.used" to "118 GB", "storage.used_pct" to "46", "storage.free_value" to "138", "storage.free_unit" to "GB",
-        "device.short_name" to "Your phone", "device.name" to "Your phone", "device.brand" to "OPPO", "device.chip" to "Snapdragon",
-        "device.os" to "ColorOS 17", "device.android" to "Android 17", "device.patch" to "Nov 2026", "device.refresh" to "120 Hz",
-        "device.screen" to "1256 × 2760", "device.uptime" to "3d 4h",
+        "device.short_name" to tr("Your phone"), "device.name" to tr("Your phone"), "device.brand" to "OPPO", "device.chip" to "Snapdragon",
+        "device.os" to "ColorOS 17", "device.android" to "Android 17", "device.patch" to said("LLL yyyy", 11, 1), "device.refresh" to "120 Hz",
+        "device.screen" to "1256 × 2760", "device.uptime" to tr("{0}d {1}h", 3, 4),
         "weather.morning" to "11°", "weather.midday" to "18°", "weather.night" to "9°", "battery.temp_short" to "31°C",
-        "progress.month_days_left" to "16", "date.day" to "15", "date.days_in_month" to "31", "date.month" to "December", "date.month_short" to "Dec", "date.weekday" to "Tuesday",
-        "date.weekday_short" to "Tue", "date.year" to "2026", "date.day_of_year" to "349", "date.days_in_year" to "365", "date.week" to "51",
-        "moon.phase" to "180", "moon.phase_prev" to "944", "moon.phase_next" to "417", "moon.name" to "Waxing Crescent", "moon.name_short" to "Crescent",
-        "moon.lit" to "29%", "moon.age" to "5.3 days", "moon.next" to "Full Moon", "moon.next_date" to "Thu 24 Dec at 1:28", "moon.next_short" to "24 Dec",
-        "moon.other" to "New Moon", "moon.other_short" to "7 Jan", "moon.ev1_phase" to "500", "moon.ev1_short" to "24 Dec", "moon.ev2_phase" to "0", "moon.ev2_short" to "7 Jan",
+        "progress.month_days_left" to "16", "progress.month_days_word" to trCount(16, "day left", "days left"), "date.day" to "15", "date.days_in_month" to "31", "date.month" to said("LLLL", 12, 15).capital(), "date.month_short" to said("LLL", 12, 15), "date.weekday" to said("cccc", 12, 15).capital(),
+        "date.weekday_short" to said("ccc", 12, 15), "date.year" to "2026", "date.day_of_year" to "349", "date.days_in_year" to "365", "date.week" to "51",
+        "moon.phase" to "180", "moon.phase_prev" to "944", "moon.phase_next" to "417", "moon.name" to tr("Waxing Crescent"), "moon.name_short" to tr("Crescent"),
+        "moon.lit" to "29%", "moon.age" to trCount(5.3, "{0} days", "{0} days", String.format(Lang.locale, "%.1f", 5.3)), "moon.next" to tr("Full Moon"), "moon.next_date" to tr("{0} at {1}", date(12, 24), "1:28"), "moon.next_short" to said("d MMM", 12, 24),
+        "moon.other" to tr("New Moon"), "moon.other_short" to said("d MMM", 1, 7), "moon.ev1_phase" to "500", "moon.ev1_short" to said("d MMM", 12, 24), "moon.ev2_phase" to "0", "moon.ev2_short" to said("d MMM", 1, 7),
         "moon.clock" to "9:41",
         "cpu.avg" to "24", "cpu.busiest" to "47", "cpu.usage" to "24", "cpu.clock" to "1.62 GHz", "cpu.clock_top" to "2.80 GHz", "cpu.core_count" to "8", "cpu.clusters" to "4 + 3 + 1",
         "cpu.hist_avg" to load(0), "cpu.hist_busiest" to load(6),
-        "system.load" to "24", "system.load_name" to "CPU", "system.load_icon" to "cpu", "thermal.status" to "Normal", "thermal.pct" to "38",
+        "system.load" to "24", "system.load_name" to "CPU", "system.load_icon" to "cpu", "thermal.status" to trAbout("phone", "Warm"), "thermal.pct" to "38",
     ) + (0 until 8).flatMap { i ->
         listOf("cpu.core$i" to load(i).substringAfterLast(','), "cpu.cap$i" to (if (i < 4) "1.80" else if (i < 7) "2.40" else "2.80"), "cpu.hist$i" to load(i))
     }

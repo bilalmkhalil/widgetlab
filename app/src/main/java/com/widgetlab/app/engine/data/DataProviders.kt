@@ -19,6 +19,11 @@ import android.view.Display
 import android.text.format.DateFormat
 import android.text.format.Formatter
 import androidx.core.content.ContextCompat
+import com.widgetlab.app.engine.Lang
+import com.widgetlab.app.engine.capital
+import com.widgetlab.app.engine.tr
+import com.widgetlab.app.engine.trAbout
+import com.widgetlab.app.engine.trCount
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -81,15 +86,15 @@ object TimeProvider : DataProvider {
     )
 
     override fun collect(context: Context, out: MutableMap<String, String>) {
-        val loc = Locale.getDefault()
+        val loc = Lang.locale
         val date = LocalDateTime.now().toLocalDate()
         out["date.day"] = date.dayOfMonth.toString()
-        out["date.weekday"] = date.dayOfWeek.getDisplayName(TextStyle.FULL, loc)
-        out["date.weekday_short"] = date.dayOfWeek.getDisplayName(TextStyle.SHORT, loc)
-        out["date.month"] = date.month.getDisplayName(TextStyle.FULL, loc)
-        out["date.month_short"] = date.month.getDisplayName(TextStyle.SHORT, loc)
+        out["date.weekday"] = date.dayOfWeek.getDisplayName(TextStyle.FULL_STANDALONE, loc).capital()
+        out["date.weekday_short"] = date.dayOfWeek.getDisplayName(TextStyle.SHORT_STANDALONE, loc)
+        out["date.month"] = date.month.getDisplayName(TextStyle.FULL_STANDALONE, loc).capital()
+        out["date.month_short"] = date.month.getDisplayName(TextStyle.SHORT_STANDALONE, loc)
         out["date.year"] = date.year.toString()
-        out["date.week"] = date.get(WeekFields.of(loc).weekOfWeekBasedYear()).toString()
+        out["date.week"] = date.get(WeekFields.of(Locale.getDefault()).weekOfWeekBasedYear()).toString()
         out["date.day_of_year"] = date.dayOfYear.toString()
         out["date.days_in_year"] = date.lengthOfYear().toString()
         out["date.days_in_month"] = date.lengthOfMonth().toString()
@@ -105,6 +110,7 @@ object ProgressProvider : DataProvider {
         "progress.year" to "% of this year passed",
         "progress.year_days_left" to "Days left in the year",
         "progress.month_days_left" to "Days left in the month",
+        "progress.month_days_word" to "The words after that number (days left)",
         "progress.day_left" to "Time left today (5h 12m)",
     )
 
@@ -119,7 +125,10 @@ object ProgressProvider : DataProvider {
         out["progress.month"] = pct(((date.dayOfMonth - 1) + dayFrac) / date.lengthOfMonth())
         out["progress.year"] = pct(((date.dayOfYear - 1) + dayFrac) / date.lengthOfYear())
         out["progress.year_days_left"] = (date.lengthOfYear() - date.dayOfYear).toString()
-        out["progress.month_days_left"] = (date.lengthOfMonth() - date.dayOfMonth).toString()
+        (date.lengthOfMonth() - date.dayOfMonth).let {
+            out["progress.month_days_left"] = it.toString()
+            out["progress.month_days_word"] = trCount(it, "day left", "days left")
+        }
         out["progress.day_left"] = formatDuration(86_400L - now.toLocalTime().toSecondOfDay())
     }
 }
@@ -165,44 +174,44 @@ object BatteryProvider : DataProvider {
         out["battery.level"] = level.toString()
         out["battery.charging"] = if (charging || full) "1" else "0"
         out["battery.status"] = when {
-            full -> "Fully charged"
-            charging -> "Charging"
-            plugged != 0 -> "Plugged in"
-            else -> "On battery"
+            full -> tr("Fully charged")
+            charging -> tr("Charging")
+            plugged != 0 -> tr("Plugged in")
+            else -> tr("On battery")
         }
         val remaining = if (charging) bm.computeChargeTimeRemaining() else -1
         out["battery.eta"] = when {
-            charging && remaining > 0 -> "Full in ${formatDuration(remaining / 1000)}"
-            charging -> "Charging…"
+            charging && remaining > 0 -> tr("Full in {0}", formatDuration(remaining / 1000))
+            charging -> tr("Charging…")
             // Not charging: the battery's temperature, which only moves slowly (a clock time
             // here would change every minute and say nothing the screen doesn't).
             else -> intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
-                ?.takeIf { it != Int.MIN_VALUE }?.let { "${(it / 10f).roundToInt()}°C" } ?: "On battery"
+                ?.takeIf { it != Int.MIN_VALUE }?.let { "${(it / 10f).roundToInt()}°C" } ?: tr("On battery")
         }
         out["battery.time"] = when {
-            full -> "Fully charged"
-            charging && remaining > 0 -> "Full in ${formatDuration(remaining / 1000)}"
-            charging -> "Charging"
-            plugged != 0 -> "Plugged in"
-            else -> "On battery"
+            full -> tr("Fully charged")
+            charging && remaining > 0 -> tr("Full in {0}", formatDuration(remaining / 1000))
+            charging -> tr("Charging")
+            plugged != 0 -> tr("Plugged in")
+            else -> tr("On battery")
         }
         intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
             ?.takeIf { it != Int.MIN_VALUE }
             ?.let {
-                out["battery.temp"] = String.format(Locale.getDefault(), "%.1f°C", it / 10f)
+                out["battery.temp"] = String.format(Lang.locale, "%.1f°C", it / 10f)
                 out["battery.temp_short"] = "${(it / 10f).roundToInt()}°C"
             }
         intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1)?.takeIf { it > 0 }?.let { mv ->
             val volts = if (mv > 100) mv / 1000f else mv.toFloat()
-            out["battery.voltage"] = String.format(Locale.getDefault(), "%.2f V", volts)
+            out["battery.voltage"] = String.format(Lang.locale, "%.2f V", volts)
         }
         out["battery.health"] = when (intent?.getIntExtra(BatteryManager.EXTRA_HEALTH, 0)) {
-            BatteryManager.BATTERY_HEALTH_GOOD -> "Good"
-            BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Overheat"
-            BatteryManager.BATTERY_HEALTH_DEAD -> "Dead"
-            BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "Over voltage"
-            BatteryManager.BATTERY_HEALTH_COLD -> "Cold"
-            else -> "Unknown"
+            BatteryManager.BATTERY_HEALTH_GOOD -> trAbout("battery", "Good")
+            BatteryManager.BATTERY_HEALTH_OVERHEAT -> trAbout("battery", "Overheat")
+            BatteryManager.BATTERY_HEALTH_DEAD -> trAbout("battery", "Dead")
+            BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> trAbout("battery", "Over voltage")
+            BatteryManager.BATTERY_HEALTH_COLD -> trAbout("battery", "Cold")
+            else -> trAbout("battery", "Unknown")
         }
         // Absent until the phone has been watched long enough to have a run to show; the
         // renderer draws its waiting state when it finds nothing here.
@@ -228,39 +237,39 @@ object BatteryProvider : DataProvider {
             // rather than from a manufacturer's number. "About" is not hedging: the estimate
             // is only as good as the last day, and saying so is more use than a false minute.
             out["battery.left"] = when {
-                full -> "Fully charged"
-                charging && remaining > 0 -> "Full in ${formatDuration(remaining / 1000)}"
-                charging -> "Charging"
+                full -> tr("Fully charged")
+                charging && remaining > 0 -> tr("Full in {0}", formatDuration(remaining / 1000))
+                charging -> tr("Charging")
                 // Below this the arithmetic says days and means nothing; the phone has been
                 // sitting still and the first real use will change the answer completely.
-                rate < 0.4f -> "Days left at this rate"
-                else -> "About ${formatDuration(((level / rate) * 3600f).toLong().coerceAtMost(48 * 3600L), coarse = true)} left"
+                rate < 0.4f -> tr("Days left at this rate")
+                else -> tr("About {0} left", formatDuration(((level / rate) * 3600f).toLong().coerceAtMost(48 * 3600L), coarse = true))
             }
 
             // The same answer for a quarter of a small dial's rim, in whole hours.
             fun hours(ms: Long): String {
                 val min = ms / 60_000L
-                return if (min >= 60) "${(min + 30) / 60}h" else "${min.coerceAtLeast(1)}m"
+                return if (min >= 60) tr("{0}h", (min + 30) / 60) else tr("{0}m", min.coerceAtLeast(1))
             }
             out["battery.left_short"] = when {
-                full -> "Full"
-                charging && remaining > 0 -> "Full in ${hours(remaining)}"
-                charging -> "Charging"
-                rate < 0.4f -> "Days left"
-                else -> "${hours(((level / rate) * 3_600_000f).toLong().coerceAtMost(48 * 3_600_000L))} left"
+                full -> trAbout("battery", "Full")
+                charging && remaining > 0 -> tr("Full in {0}", hours(remaining))
+                charging -> tr("Charging")
+                rate < 0.4f -> tr("Days left")
+                else -> tr("{0} left", hours(((level / rate) * 3_600_000f).toLong().coerceAtMost(48 * 3_600_000L)))
             }
 
             out["battery.screen_on"] = when {
-                tl.screenOnMin >= 1 -> "${formatDuration(tl.screenOnMin * 60L)} on screen"
-                else -> "Screen barely on"
+                tl.screenOnMin >= 1 -> tr("{0} on screen", formatDuration(tl.screenOnMin * 60L))
+                else -> tr("Screen barely on")
             }
         }
         out["battery.plug"] = when {
             plugged and BatteryManager.BATTERY_PLUGGED_AC != 0 -> "AC"
             plugged and BatteryManager.BATTERY_PLUGGED_USB != 0 -> "USB"
-            plugged and BatteryManager.BATTERY_PLUGGED_WIRELESS != 0 -> "Wireless"
-            plugged != 0 -> "Dock"
-            else -> "Unplugged"
+            plugged and BatteryManager.BATTERY_PLUGGED_WIRELESS != 0 -> tr("Wireless")
+            plugged != 0 -> tr("Dock")
+            else -> tr("Unplugged")
         }
     }
 
@@ -341,7 +350,7 @@ object DeviceProvider : DataProvider {
         out["device.os"] = makerOs() ?: "Android ${Build.VERSION.RELEASE}"
         runCatching {
             val patch = LocalDate.parse(Build.VERSION.SECURITY_PATCH)
-            out["device.patch"] = patch.format(DateTimeFormatter.ofPattern("MMM yyyy", Locale.getDefault()))
+            out["device.patch"] = patch.format(DateTimeFormatter.ofPattern("LLL yyyy", Lang.locale))
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && Build.SOC_MODEL.isNotBlank() && Build.SOC_MODEL != Build.UNKNOWN) {
             val maker = when (Build.SOC_MANUFACTURER.lowercase(Locale.ROOT)) {
@@ -356,7 +365,7 @@ object DeviceProvider : DataProvider {
         } else {
             out["device.chip"] = Build.HARDWARE
         }
-        out["device.cores"] = "${Runtime.getRuntime().availableProcessors()} cores"
+        out["device.cores"] = Runtime.getRuntime().availableProcessors().let { trCount(it, "{0} core", "{0} cores") }
         context.getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)?.let { display ->
             val mode = display.mode
             val (a, b) = mode.physicalWidth to mode.physicalHeight
@@ -385,21 +394,21 @@ object DeviceProvider : DataProvider {
         val ramPct = if (mi.totalMem > 0) ((mi.totalMem - mi.availMem) * 100 / mi.totalMem).toInt() else 0
         out["ram.used_pct"] = ramPct.toString()
         out["ram.state"] = when {
-            mi.lowMemory || ramPct >= 90 -> "full"
-            ramPct >= 70 -> "busy"
-            ramPct >= 45 -> "steady"
-            else -> "relaxed"
+            mi.lowMemory || ramPct >= 90 -> trAbout("memory", "full")
+            ramPct >= 70 -> trAbout("memory", "busy")
+            ramPct >= 45 -> trAbout("memory", "steady")
+            else -> trAbout("memory", "relaxed")
         }
 
         val cm = context.getSystemService(ConnectivityManager::class.java)
         val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
         out["net.type"] = when {
-            caps == null -> "Offline"
+            caps == null -> tr("Offline")
             caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobile data"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> tr("Mobile data")
             caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
             caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "VPN"
-            else -> "Online"
+            else -> tr("Online")
         }
         val operator = runCatching {
             context.getSystemService(TelephonyManager::class.java)?.networkOperatorName
@@ -456,7 +465,7 @@ object DeviceProvider : DataProvider {
     }
 
     private fun gbLabel(gb: Double): String =
-        if (gb == Math.floor(gb)) "${gb.toLong()} GB" else String.format(Locale.getDefault(), "%.1f GB", gb)
+        if (gb == Math.floor(gb)) "${gb.toLong()} GB" else String.format(Lang.locale, "%.1f GB", gb)
 }
 
 /**
@@ -570,7 +579,7 @@ object CpuProvider : DataProvider {
                 .joinToString(" + ") { it.value.size.toString() }
             for (i in 0 until count) {
                 val cap = ceilings[i] ?: continue
-                out["cpu.cap$i"] = String.format(Locale.getDefault(), "%.2f", cap / 1_000_000.0)
+                out["cpu.cap$i"] = String.format(Lang.locale, "%.2f", cap / 1_000_000.0)
             }
         }
 
@@ -683,7 +692,7 @@ object CpuProvider : DataProvider {
         runCatching { File(path).readText().trim().toLong() }.getOrNull()
 
     private fun ghzLabel(khz: Double): String =
-        String.format(Locale.getDefault(), "%.2f GHz", khz / 1_000_000.0)
+        String.format(Lang.locale, "%.2f GHz", khz / 1_000_000.0)
 }
 
 /**
@@ -710,10 +719,10 @@ object SystemProvider : DataProvider {
         val pm = context.getSystemService(PowerManager::class.java)
         val status = pm?.currentThermalStatus ?: PowerManager.THERMAL_STATUS_NONE
         out["thermal.status"] = when (status) {
-            PowerManager.THERMAL_STATUS_NONE -> "Cool"
-            PowerManager.THERMAL_STATUS_LIGHT, PowerManager.THERMAL_STATUS_MODERATE -> "Warm"
-            PowerManager.THERMAL_STATUS_SEVERE -> "Hot"
-            else -> "Very hot"
+            PowerManager.THERMAL_STATUS_NONE -> trAbout("phone", "Cool")
+            PowerManager.THERMAL_STATUS_LIGHT, PowerManager.THERMAL_STATUS_MODERATE -> trAbout("phone", "Warm")
+            PowerManager.THERMAL_STATUS_SEVERE -> trAbout("phone", "Hot")
+            else -> trAbout("phone", "Very hot")
         }
         // 1.0 = where Android starts slowing the phone down. NaN when not supported or asked
         // too often; then fall back to the battery temperature (25°C -> 0%, 45°C -> 100%).
@@ -721,7 +730,7 @@ object SystemProvider : DataProvider {
             runCatching { pm?.getThermalHeadroom(0) }.getOrNull()?.takeIf { !it.isNaN() && it > 0f }
         } else null
         val heat = headroom?.let { (it * 100).roundToInt() } ?: run {
-            val t = out["battery.temp"]?.removeSuffix("°C")?.toFloatOrNull()
+            val t = out["battery.temp"]?.removeSuffix("°C")?.replace(',', '.')?.toFloatOrNull()
             t?.let { ((it - 25f) / 20f * 100f).roundToInt() }
         }
         heat?.let { out["thermal.pct"] = it.coerceIn(0, 100).toString() }
@@ -731,7 +740,7 @@ object SystemProvider : DataProvider {
             out["system.load_icon"] = "cpu"
         } else {
             out["system.load"] = out["thermal.pct"] ?: "0"
-            out["system.load_name"] = "Heat"
+            out["system.load_name"] = tr("Heat")
             out["system.load_icon"] = "thermo"
         }
     }
@@ -774,8 +783,8 @@ fun formatDuration(totalSeconds: Long, coarse: Boolean = false): String {
     val h = (totalSeconds % 86_400) / 3_600
     val m = (totalSeconds % 3_600) / 60
     return when {
-        d > 0 -> if (coarse) "${d}d ${h}h" else "${d}d ${h}h ${m}m"
-        h > 0 -> "${h}h ${m}m"
-        else -> "${m}m"
+        d > 0 -> if (coarse) tr("{0}d {1}h", d, h) else tr("{0}d {1}h {2}m", d, h, m)
+        h > 0 -> tr("{0}h {1}m", h, m)
+        else -> tr("{0}m", m)
     }
 }

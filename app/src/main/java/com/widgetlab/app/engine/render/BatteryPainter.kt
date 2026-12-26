@@ -6,6 +6,10 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
+import com.widgetlab.app.engine.Lang
+import com.widgetlab.app.engine.tr
+import com.widgetlab.app.engine.trAbout
+import com.widgetlab.app.engine.trCount
 import com.widgetlab.app.engine.data.BatteryData
 import com.widgetlab.app.engine.data.BatteryDevice
 import com.widgetlab.app.engine.data.BatteryStretch
@@ -75,38 +79,43 @@ internal class BatteryPainter(private val b: BoardPainter, private val d: Batter
         // To ten minutes from an hour up: the estimate is no better than that.
         val m = if (min >= 60) (min + 5) / 10 * 10 else max(1, min)
         return when {
-            m >= 24 * 60 -> "${m / 1440}d" + if (m % 1440 >= 60) " ${m % 1440 / 60}h" else ""
-            m >= 60 -> "${m / 60}h" + if (m % 60 > 0) " ${m % 60}m" else ""
-            else -> "$m min"
+            m >= 24 * 60 -> if (m % 1440 >= 60) tr("{0}d {1}h", m / 1440, m % 1440 / 60) else tr("{0}d", m / 1440)
+            m >= 60 -> if (m % 60 > 0) tr("{0}h {1}m", m / 60, m % 60) else tr("{0}h", m / 60)
+            else -> tr("{0} min", m)
         }
     }
 
     private val left = when {
-        d.full -> Pair2("Full", "charged")
-        d.charging -> d.leftMin?.let { Pair2(span(it), "to full") } ?: Pair2("Charging", "")
-        d.idle -> Pair2("Days", "left")
-        d.leftMin != null -> Pair2(span(d.leftMin), "left")
-        else -> Pair2("Phone", "on battery")
+        d.full -> Pair2(trAbout("battery", "Full"), tr("charged"))
+        d.charging -> d.leftMin?.let { Pair2(span(it), tr("to full")) } ?: Pair2(tr("Charging"), "")
+        d.idle -> Pair2(tr("Days"), tr("left"))
+        d.leftMin != null -> Pair2(span(d.leftMin), tr("left"))
+        else -> Pair2(tr("Phone"), tr("on battery"))
     }
     private val leftLong = when {
-        d.full -> "Fully charged"
-        d.charging -> d.leftMin?.let { "Full in ${span(it)}" } ?: "Charging"
-        d.idle -> "Days left"
-        d.leftMin != null -> "${span(d.leftMin)} left"
-        else -> "On battery"
+        d.full -> tr("Fully charged")
+        d.charging -> d.leftMin?.let { tr("Full in {0}", span(it)) } ?: tr("Charging")
+        d.idle -> tr("Days left")
+        d.leftMin != null -> tr("{0} left", span(d.leftMin))
+        else -> tr("On battery")
     }
     private val leftShort = when {
-        d.full -> "Full"
-        d.charging -> d.leftMin?.let { if (it < 60) "$it min" else "${(it + 30) / 60}h to full" } ?: "Charging"
-        d.idle -> "Days left"
-        d.leftMin != null -> if (d.leftMin < 60) "${d.leftMin}m left" else "${(d.leftMin + 30) / 60}h left"
+        d.full -> trAbout("battery", "Full")
+        d.charging -> d.leftMin?.let { if (it < 60) tr("{0} min", it) else tr("{0} to full", tr("{0}h", (it + 30) / 60)) } ?: tr("Charging")
+        d.idle -> tr("Days left")
+        d.leftMin != null -> tr("{0} left", if (d.leftMin < 60) tr("{0}m", d.leftMin) else tr("{0}h", (d.leftMin + 30) / 60))
         else -> ""
     }
-    private val screen = Pair2(if (d.screenMin > 0) span(d.screenMin) else "", if (d.screenMin > 0) "on screen" else "")
-    private val screenLong = if (d.screenMin > 0) "${span(d.screenMin)} on screen" else ""
-    private val since = if (d.chargedAt.isNotEmpty()) "Charged ${d.chargedAt}" else screenLong
+    /** The time alone, for a place too narrow for the words in some language. */
+    private val leftBare = if (d.full || d.idle || d.leftMin == null) leftShort
+    else if (d.leftMin < 60) tr("{0} min", d.leftMin) else tr("{0}h", (d.leftMin + 30) / 60)
+    private val screen = Pair2(if (d.screenMin > 0) span(d.screenMin) else "", if (d.screenMin > 0) tr("on screen") else "")
+    private val screenLong = if (d.screenMin > 0) tr("{0} on screen", span(d.screenMin)) else ""
+    private val since = if (d.chargedAt.isNotEmpty()) tr("Charged {0}", d.chargedAt) else screenLong
 
-    private fun name(k: String) = when (k) { BatteryDevice.BUDS -> "Earbuds"; BatteryDevice.WATCH -> "Watch"; else -> "Phone" }
+    /** For a language whose word is too long for a narrow column; the icon above it says the rest. */
+    private fun nameShort(k: String) = if (k == BatteryDevice.BUDS) trAbout("short", "Earbuds") else name(k)
+    private fun name(k: String) = when (k) { BatteryDevice.BUDS -> tr("Earbuds"); BatteryDevice.WATCH -> tr("Watch"); else -> tr("Phone") }
 
     // ---------------------------------------------------------------- pieces
 
@@ -115,6 +124,10 @@ internal class BatteryPainter(private val b: BoardPainter, private val d: Batter
 
     private fun sub(s: String, x: Float, y: Float, color: Int = fg2, align: Paint.Align = L, room: Float = w, size: Float = SUB) =
         b.text(s, x, y, size, color, 400, align, room)
+
+    /** The first of [lines] that fits in [room] at the smallest size a line is ever set. */
+    private fun best(room: Float, weight: Int, vararg lines: String) =
+        lines.firstOrNull { b.width(it, BoardPainter.LEAST, weight) <= room } ?: lines.last()
 
     private fun numWidth(z: Float, value: Int, unit: Boolean = true) =
         b.width("$value", z, 600, -0.03f) + if (unit) z * 0.03f + b.width("%", z * 0.5f, 600) else 0f
@@ -324,7 +337,7 @@ internal class BatteryPainter(private val b: BoardPainter, private val d: Batter
             fun body(ink: Int) {
                 val room = pw - 2 * p
                 num(p, 227f, 62f, v, ink, pw > 190f, room = room)
-                lab(if (!small) "Phone" else if (pw > 190f) leftLong else leftShort, p, h - p, ink, room = room, size = if (small) SUB else LAB)
+                lab(if (!small) tr("Phone") else if (pw > 190f) best(room, 600, leftLong, leftShort, leftBare) else best(room, 600, leftShort, leftBare), p, h - p, ink, room = room, size = if (small) SUB else LAB)
                 if (!small) sub(leftLong, p, p + SUB * CAP, ink, room = room)
             }
             if (fg == onPhone) body(fg) else {
@@ -339,7 +352,7 @@ internal class BatteryPainter(private val b: BoardPainter, private val d: Batter
             split(0f, top, w, h, fg, onPhone) { num(pw / 2f + 3f, h / 2f + z * CAP / 2f, z, v, it, align = C, room = pw - 24f) }
         } else {
             val tx = p + num(p, 55f + 46f * CAP / 2f, 46f, v, fg) + 14f
-            val words = if (big) max(lab("Phone", tx, 49f, room = 170f), sub(leftLong, tx, 78f, fg, room = 170f)) + 8f
+            val words = if (big) max(lab(tr("Phone"), tx, 49f, room = 170f), sub(leftLong, tx, 78f, fg, room = 170f)) + 8f
             else if (d.charging) { bolt(tx + 4f, 55f, 30f, fg); 22f } else 6f
             val x0 = tx + words
             c.save()
@@ -365,7 +378,7 @@ internal class BatteryPainter(private val b: BoardPainter, private val d: Batter
                     val room = cw - 2 * (xx - x)
                     glyph(q.kind, xx + glyphW(q.kind, 32f) / 2f, 41f, 32f, ink)
                     num(xx, 227f, 40f, q.level, ink, room = room)
-                    lab(name(q.kind), xx, h - p, ink, room = room, size = if (big) LAB else LEAST_BODY)
+                    lab(if (big) name(q.kind) else best(room, 600, name(q.kind), nameShort(q.kind)), xx, h - p, ink, room = room, size = if (big) LAB else LEAST_BODY)
                 } else {
                     val cx = x + cw / 2f - if (last) 5f else 0f
                     // Off the edge of the fill: above it where that leaves the icon its room, else on it.
@@ -489,7 +502,7 @@ internal class BatteryPainter(private val b: BoardPainter, private val d: Batter
                     // Between the two dials there is room for a short time or a short word, and
                     // where neither is known the dials say enough.
                     val f = when {
-                        d.full -> Pair2("Full", "")
+                        d.full -> Pair2(trAbout("battery", "Full"), "")
                         d.leftMin != null || d.idle -> leftWord()
                         else -> null
                     }
@@ -504,7 +517,7 @@ internal class BatteryPainter(private val b: BoardPainter, private val d: Batter
             return
         }
         val room = w - p - (if (n == 0) 130f else n * step) - x - 10f
-        if (big) { lab("Phone", x, 49f, room = room); sub(leftLong, x, 78f, room = room) }
+        if (big) { lab(tr("Phone"), x, 49f, room = room); sub(leftLong, x, 78f, room = room) }
         else { lab(left.a, x, 49f, room = room); sub(left.b, x, 78f, room = room) }
         if (n == 0) { lab(screen.a, w - p - 12f, 49f, align = R, room = 130f); sub(screen.b, w - p - 12f, 78f, align = R, room = 130f) }
         ds.forEachIndexed { i, q -> dev(w - p - r - (n - 1 - i) * step, q) }
@@ -513,24 +526,24 @@ internal class BatteryPainter(private val b: BoardPainter, private val d: Batter
     /** [left] to the hour, for where a full one is too long: 15h, left. */
     private fun leftWord(): Pair2 {
         val m = d.leftMin
-        return if (m == null || d.full) left else Pair2(if (m < 60) "$m min" else "${(m + 30) / 60}h", left.b)
+        return if (m == null || d.full) left else Pair2(if (m < 60) tr("{0} min", m) else tr("{0}h", (m + 30) / 60), left.b)
     }
 
     /** What is known of a device beyond its level. */
     private fun note(q: BatteryDevice): String {
         val m = q.leftMin
         return when {
-            m != null && low(q.level) -> "${hours(m)} left, charge soon"
-            m != null -> "${hours(m)} left"
-            low(q.level) -> "Charge soon"
-            else -> "Connected"
+            m != null && low(q.level) -> tr("{0} left, charge soon", hours(m))
+            m != null -> tr("{0} left", hours(m))
+            low(q.level) -> tr("Charge soon")
+            else -> tr("Connected")
         }
     }
 
     private fun hours(min: Int) = when {
-        min >= 48 * 60 -> "${(min + 720) / 1440} days"
-        min >= 60 -> "${(min + 30) / 60}h"
-        else -> "$min min"
+        min >= 48 * 60 -> ((min + 720) / 1440).let { trCount(it, "{0} day", "{0} days") }
+        min >= 60 -> tr("{0}h", (min + 30) / 60)
+        else -> tr("{0} min", min)
     }
 
     // ---------------------------------------------------------------- bands
@@ -567,7 +580,7 @@ internal class BatteryPainter(private val b: BoardPainter, private val d: Batter
                 val y = if (n == 0) h - p else base + 19f + LAB * CAP
                 lab(leftLong, p, y, ink, room = w - 2 * p)
                 if (!small) {
-                    lab("Phone", x, p + LAB * CAP, ink, room = room)
+                    lab(tr("Phone"), x, p + LAB * CAP, ink, room = room)
                     sub(if (big && screenLong.isNotEmpty()) screenLong else since, x, base, ink, room = room)
                 } else if (n == 0) sub(since, p, y - 31f, ink, room = w - 2 * p)
                 else if (n == 1) sub(since, p, y + 31f, ink, room = w - 2 * p)
@@ -599,7 +612,7 @@ internal class BatteryPainter(private val b: BoardPainter, private val d: Batter
             } else {
                 val x = p + num(p, 55f + 50f * CAP / 2f, 50f, v, ink) + 16f
                 val room = bw - x - 12f
-                if (bw > 380f) { lab("Phone", x, 49f, ink, room = room); sub(leftLong, x, 78f, ink, room = room) }
+                if (bw > 380f) { lab(tr("Phone"), x, 49f, ink, room = room); sub(leftLong, x, 78f, ink, room = room) }
                 else leftWord().let { lab(it.a, x, 49f, ink, room = room); sub(it.b, x, 78f, ink, room = room) }
             }
         }
@@ -647,7 +660,8 @@ internal class BatteryPainter(private val b: BoardPainter, private val d: Batter
 
     /** The day it falls on, once that is not plain from the time alone. */
     private fun day(min: Int): String =
-        if (min < 20 * 60) "" else " " + listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")[(d.weekday - 1 + (d.now + min) / 1440) % 7]
+        if (min < 20 * 60) "" else " " + java.time.DayOfWeek.of((d.weekday - 1 + (d.now + min) / 1440) % 7 + 1)
+            .getDisplayName(java.time.format.TextStyle.SHORT_STANDALONE, Lang.locale)
 
     /** Moves [xs] apart until no two of [widths] touch, and keeps them all between [lo] and [hi]. */
     private fun spread(xs: List<Float>, widths: List<Float>, lo: Float, hi: Float, gap: Float): List<Float> {
@@ -693,19 +707,22 @@ internal class BatteryPainter(private val b: BoardPainter, private val d: Batter
             if (half.isNotEmpty()) b.text(half, p + tw + 3f, base, z * 30f / 62f, fg, 600)
             x = p + tw + hw * z / 62f + 18f
         } else x = p + num(p, base, 62f, v, fg, room = room) + 18f
-        val verb = if (phone == null) "Phone" else if (phone.up) "Phone full" else "Phone out"
+        // What the time is the time of, and the same without the phone's name where that is too long.
+        val verb = if (phone == null) tr("Phone") to tr("Phone") else if (phone.up) tr("Phone full") to trAbout("battery", "Full")
+            else if (big) tr("Phone runs out") to tr("Runs out") else tr("Phone out") to tr("Out")
         val far = phone?.let { day(it.min) }.orEmpty()
         val wide = w - p - side - x
-        fun fits(long: String, room: Float) = if (b.width(long, LAB, 600) <= room) long else long.removePrefix("Phone ").replaceFirstChar { it.uppercase() }
+        val said = (verb.first + far).let { if (b.width(it, LAB, 600) <= (wide)) it else verb.second + far }
         if (big) {
-            lab(fits(if (phone == null || phone.up) verb + far else "Phone runs out$far", wide), x, p + LAB * CAP, room = wide)
-            sub(if (phone == null) leftLong else "$v% now, " + leftLong.replaceFirstChar { it.lowercase() }, x, base, room = wide)
+            lab(said, x, p + LAB * CAP, room = wide)
+            sub(if (phone == null) leftLong else tr("{0}% now, {1}", v, leftLong.replaceFirstChar { it.lowercase() }), x, base, room = wide)
         } else if (!small) {
-            lab(fits(verb + far, wide), x, p + LAB * CAP, room = wide)
-            sub(if (phone == null) leftLong else "$v% now", x, base, room = wide)
+            lab(said, x, p + LAB * CAP, room = wide)
+            sub(if (phone == null) leftLong else tr("{0}% now", v), x, base, room = wide)
         } else {
             val taken = if (phone == null) 0f else sub("$v%", w - p, 103f, align = R) + 12f
-            lab(if (phone == null) leftLong else verb + far, p, 103f, room = w - 2 * p - taken)
+            val free = w - 2 * p - taken
+            lab(if (phone == null) leftLong else if (b.width(verb.first + far, LAB, 600) <= free) verb.first + far else verb.second + far, p, 103f, room = free)
         }
 
         val nowX = if (big) 204f else if (small) 52f else 112f
@@ -746,7 +763,7 @@ internal class BatteryPainter(private val b: BoardPainter, private val d: Batter
                 b.text(m.label, x0 + iw + 7f, 263f, size, fg, m.weight)
             }
         }
-        if (n == 0) sub("now", nowX, if (small) 266f else 263f, align = C, size = size)
+        if (n == 0) sub(tr("now"), nowX, if (small) 266f else 263f, align = C, size = size)
     }
 
     private fun untilRow(phone: Mark?, marks: List<Mark>, rest: List<BatteryDevice>, horizon: Float) {
@@ -757,8 +774,8 @@ internal class BatteryPainter(private val b: BoardPainter, private val d: Batter
             var x = p + b.text(t, p - 1f, 55f + 50f * CAP / 2f, 50f, fg, 600, spacing = -0.03f)
             if (half.isNotEmpty()) x += 4f + b.text(half, x + 4f, 55f + 50f * CAP / 2f, 25f, fg, 600)
             x += 16f
-            val verb = (if (phone.up) "Phone full" else "Phone out") + day(phone.min)
-            x0 = x + max(lab(verb, x, 49f, room = 175f), sub("$v% now", x, 78f, room = 150f)) + 26f
+            val verb = (if (phone.up) tr("Phone full") else tr("Phone out")) + day(phone.min)
+            x0 = x + max(lab(verb, x, 49f, room = 175f), sub(tr("{0}% now", v), x, 78f, room = 150f)) + 26f
         } else if (!small || n == 0) {
             val z = if (small) 40f else 50f
             x0 = p + num(p, 55f + z * CAP / 2f, z, v, fg) + if (small) 18f else 24f
@@ -786,7 +803,7 @@ internal class BatteryPainter(private val b: BoardPainter, private val d: Batter
             b.dot(xs[i], y, 8f, m.color)
             b.text(m.label, at[i], 92f, LEAST_BODY, fg, m.weight, C)
         }
-        if (n == 0) sub("now", x0 - 5f, 92f, size = LEAST_BODY, room = at.min() - widths[0] / 2f - x0)
+        if (n == 0) sub(tr("now"), x0 - 5f, 92f, size = LEAST_BODY, room = at.min() - widths[0] / 2f - x0)
     }
 
     // ---------------------------------------------------------------- figures
@@ -864,15 +881,15 @@ internal class BatteryPainter(private val b: BoardPainter, private val d: Batter
             if (n == 0) {
                 val z2 = if (big) 42f else 29f
                 val f = listOfNotNull(
-                    if (d.charging) "Full in" to left.a else if (d.leftMin != null || d.idle) "Time left" to left.a else null,
-                    if (d.screenMin > 0) "On screen" to screen.a else null,
+                    if (d.charging) tr("Full in") to left.a else if (d.leftMin != null || d.idle) tr("Time left") to left.a else null,
+                    if (d.screenMin > 0) tr("On screen") to screen.a else null,
                 )
                 val from = end + if (big) 44f else 26f
                 val step = (w - p - from) / 2f + if (big) 24f else 8f
                 f.forEachIndexed { i, (a, value) ->
                     val x = from + i * step
                     val room = if (i == 0) step - 10f else w - 12f - x
-                    sub(if (d.full && i == 0) "Charge" else if (d.charging && d.leftMin == null && i == 0) "Now" else a, x, top, room = room)
+                    sub(if (d.full && i == 0) tr("Charge") else if (d.charging && d.leftMin == null && i == 0) tr("Now") else a, x, top, room = room)
                     b.text(value, x - 1f, base, z2, fg, 600, room = room, spacing = -0.02f)
                 }
             } else if (big) {

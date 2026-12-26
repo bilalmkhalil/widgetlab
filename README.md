@@ -117,6 +117,8 @@ move like ColorOS 17.
 - **What's new.** The first opening after an update shows that version's changes with pictures, once. Swipe it down to close it.
 - **Changelog.** About WidgetLab has every version's changes, newest first.
 - **Settings** has the look of all widgets, the glass, the helper, the permissions, and About WidgetLab.
+- **English and Polish.** A new install asks on its first page, and Settings changes it later, for the app
+  and the widgets together. Adding a language is one file: see [docs/TRANSLATING.md](docs/TRANSLATING.md).
 - **Updates itself.** See [Updates](#updates).
 
 ## Widgets

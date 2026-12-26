@@ -1,5 +1,6 @@
 package com.widgetlab.app.engine.model
 
+import com.widgetlab.app.engine.tr
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -34,6 +35,10 @@ data class WidgetDesign(
     /** Extra layouts for other widget sizes. */
     val layouts: List<SizedLayout> = emptyList(),
 ) {
+    /** [name] and [description] in the chosen language. */
+    val title: String get() = tr(name)
+    val about: String get() = tr(description)
+
     /** Picks the best layout for a size class, falling back to similar ones. */
     fun layoutFor(size: SizeClass): SizedLayout {
         for (c in listOf(size) + size.fallbacks()) {

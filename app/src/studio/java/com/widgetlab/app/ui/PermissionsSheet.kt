@@ -50,22 +50,27 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import com.itos.coui.button.Button as CouiButton
 import com.itos.coui.text.Text as CouiText
+import com.widgetlab.app.engine.phrase
+import com.widgetlab.app.engine.tr
 
 /** Everything the app and its widgets ask for, in the order it is asked. */
-internal enum class Access(val title: String, val why: String, val permission: String?) {
-    NOTIFICATIONS("Notifications", "Tells you when a new version is out", "android.permission.POST_NOTIFICATIONS"),
+internal enum class Access(private val english: String, private val reason: String, val permission: String?) {
+    NOTIFICATIONS(phrase("Notifications"), phrase("Tells you when a new version is out"), "android.permission.POST_NOTIFICATIONS"),
     LOCATION(
-        "Approximate location", "Weather in Today and Rain\u00A0and\u00A0hours. Sent only to the weather service.",
+        phrase("Approximate location"), phrase("Weather in Today and Rain\u00A0and\u00A0hours. Sent only to the weather service."),
         Manifest.permission.ACCESS_COARSE_LOCATION,
     ),
-    CALENDAR("Calendar", "Your next event in Next\u00A0up. Stays on this phone.", Manifest.permission.READ_CALENDAR),
-    STEPS("Physical activity", "The step count in Steps. Stays on this phone.", Manifest.permission.ACTIVITY_RECOGNITION),
+    CALENDAR(phrase("Calendar"), phrase("Your next event in Next\u00A0up. Stays on this phone."), Manifest.permission.READ_CALENDAR),
+    STEPS(phrase("Physical activity"), phrase("The step count in Steps. Stays on this phone."), Manifest.permission.ACTIVITY_RECOGNITION),
 
-    NEARBY("Nearby devices", "Your earbuds and watch in Battery", Manifest.permission.BLUETOOTH_CONNECT),
+    NEARBY(phrase("Nearby devices"), phrase("Your earbuds and watch in Battery"), Manifest.permission.BLUETOOTH_CONNECT),
 
     // Android has no question for these two, only a switch in its Settings.
-    USAGE("Usage access", "Your mobile data in Data\u00A0usage. Opens Android's Settings.", null),
-    SILENCE("Do Not Disturb", "Lets Toggles silence the phone. Opens Android's Settings.", null);
+    USAGE(phrase("Usage access"), phrase("Your mobile data in Data\u00A0usage. Opens Android's Settings."), null),
+    SILENCE(phrase("Do Not Disturb"), phrase("Lets Toggles silence the phone. Opens Android's Settings."), null);
+
+    val title get() = tr(english)
+    val why get() = tr(reason)
 
     /** Notifications come from WidgetLab; the rest is for the widgets, which the helper draws. */
     val own get() = this == NOTIFICATIONS
@@ -180,12 +185,12 @@ internal fun permissionsSheet(resumeTick: Int, hold: Boolean): Boolean {
         showDragHandle = true,
         colors = CouiSheetDefaults.colors(CouiTheme.isDark).copy(surface = colors.background, title = colors.title),
         material = null,
-        titleContent = { CouiText(text = "Permissions", kind = CouiTextKind.SheetTitle) },
-        trailingButton = CouiSheetButton(label = if (askable.isEmpty()) "Done" else "Not now", onClick = { visible.value = false }),
+        titleContent = { CouiText(text = tr("Permissions"), kind = CouiTextKind.SheetTitle) },
+        trailingButton = CouiSheetButton(label = if (askable.isEmpty()) tr("Done") else tr("Not now"), onClick = { visible.value = false }),
     ) {
         SummaryText(
-            "Every one of these is optional. Say no, and only the widget it names goes without. You can change " +
-                "your mind in Settings.",
+            tr("Every one of these is optional. Say no, and only the widget it names goes without. You can change " +
+                "your mind in Settings."),
             colors,
             modifier = Modifier.padding(horizontal = CouiPageDefaults.horizontalMargin + CouiPageDefaults.rowPadding, vertical = 8.dp),
         )
@@ -208,7 +213,7 @@ internal fun permissionsSheet(resumeTick: Int, hold: Boolean): Boolean {
             onClick = { ask(askable) },
             style = CouiButtonStyle.Primary,
             colors = CouiButtonDefaults.primaryColors(accent = brandBlue()),
-        ) { CouiText(text = "Continue", kind = CouiTextKind.Button) }
+        ) { CouiText(text = tr("Continue"), kind = CouiTextKind.Button) }
         Spacer(Modifier.height(BOTTOM_CLEARANCE))
     }
     return visible.value || (due && ready)
@@ -224,9 +229,9 @@ private fun AccessRow(access: Access, held: Boolean, refused: Boolean, colors: C
             Spacer(Modifier.width(TRAILING_GAP))
             CouiText(
                 text = when {
-                    held -> "Allowed"
-                    access.permission == null || refused -> "Open"
-                    else -> "Allow"
+                    held -> tr("Allowed")
+                    access.permission == null || refused -> tr("Open")
+                    else -> tr("Allow")
                 },
                 kind = CouiTextKind.ItemValue,
                 color = if (held) colors.summary else brandBlue(),

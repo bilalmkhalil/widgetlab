@@ -58,6 +58,9 @@ import com.widgetlab.app.widget.WidgetSizes
 import com.widgetlab.app.update.WhatsNew
 import kotlinx.coroutines.delay
 import com.itos.coui.text.Text as CouiText
+import com.widgetlab.app.engine.PerLanguage
+import com.widgetlab.app.engine.tr
+import com.widgetlab.app.engine.trAbout
 
 /**
  * The picture that goes with a change in What's new and on the Changelog page, found by the bold words the change begins
@@ -236,46 +239,46 @@ private fun TextPicture(colors: CouiPageColors) = Row(
 ) {
     val card = Modifier.weight(1f).fillMaxHeight().background(colors.background, CouiShape(20.dp, 3f)).padding(14.dp)
     Column(card) {
-        CouiText(text = "Before", kind = CouiTextKind.GroupTitle, color = colors.summary, modifier = Modifier.padding(bottom = 10.dp))
-        TitleText("Live Blur", colors)
+        CouiText(text = tr("Before"), kind = CouiTextKind.GroupTitle, color = colors.summary, modifier = Modifier.padding(bottom = 10.dp))
+        TitleText(tr("Live Blur"), colors)
         CouiText(
-            text = "Widgets blur your wallpaper live, like Home screen folders, and move with it.",
+            text = tr("Widgets blur your wallpaper live, like Home screen folders, and move with it."),
             kind = CouiTextKind.ItemSummary, color = colors.summary, modifier = Modifier.padding(top = 2.dp),
         )
     }
     Column(card) {
-        CouiText(text = "Now", kind = CouiTextKind.GroupTitle, color = brandBlue(), modifier = Modifier.padding(bottom = 10.dp))
-        TitleText("Live Blur", colors)
+        CouiText(text = tr("Now"), kind = CouiTextKind.GroupTitle, color = brandBlue(), modifier = Modifier.padding(bottom = 10.dp))
+        TitleText(tr("Live Blur"), colors)
         SummaryText(WidgetLook.LIVE_BLUR.summary, colors, Modifier.padding(top = 4.dp))
     }
 }
 
 /** A day with nothing connected. */
-internal val ALONE by lazy {
+internal val ALONE by PerLanguage {
     mapOf(
         "battery.board" to BoardJson.encodeToString(BatteryData.serializer(), BatteryData.SAMPLE.copy(devices = emptyList())),
         "battery.level" to "72", "battery.charging" to "0",
-        "battery.left" to "15h 50m", "battery.left_short" to "15h", "battery.screen_on" to "4h 10m",
+        "battery.left" to tr("{0}h {1}m", 15, 50), "battery.left_short" to tr("{0}h", 15), "battery.screen_on" to tr("{0}h {1}m", 4, 10),
         "battery.timeline" to "180:1.20:0,60:9.50:0,240:0.80:0,45:12.00:0,50:55.00:1,150:2.10:0,70:8.40:0,200:1.00:0",
         "battery.unplug_epoch" to "1798160400000",
     )
 }
 
-internal val ONE_ROW by lazy {
+internal val ONE_ROW by PerLanguage {
     mapOf(
-        "ram.total" to "12 GB", "ram.used" to "6.8 GB", "ram.free" to "5.2 GB", "ram.used_pct" to "57", "ram.state" to "relaxed",
+        "ram.total" to "12 GB", "ram.used" to "6.8 GB", "ram.free" to "5.2 GB", "ram.used_pct" to "57", "ram.state" to trAbout("memory", "relaxed"),
         "sky.phase" to "Midday", "sky.body" to "sun", "sky.pos" to "0.6200", "sky.tone" to "midday|midday|0",
-        "weather.state" to "ok", "weather.temp" to "18", "weather.unit" to "C", "weather.sky" to "Sunny",
-        "weather.humidity" to "52%", "weather.aqi" to "45", "weather.aqi_label" to "Good",
+        "weather.state" to "ok", "weather.temp" to "18", "weather.unit" to "C", "weather.sky" to trAbout("sky", "Sunny"),
+        "weather.humidity" to "52%", "weather.aqi" to "45", "weather.aqi_label" to trAbout("air", "Good"),
         "weather.high" to "19°", "weather.low" to "8°",
         "clock.data" to BoardJson.encodeToString(
             ClockData.serializer(),
             ClockData(
                 listOf(
-                    ClockCity("London", "9:41", "am", "Home", "morning", 0.2f),
-                    ClockCity("Dubai", "1:41", "pm", "+4h", "day", 0.65f),
-                    ClockCity("Tokyo", "6:41", "pm", "+9h", "night", 0.15f),
-                    ClockCity("New York", "4:41", "am", "−5h", "night", 0.8f),
+                    ClockCity(trAbout("city", "London"), "9:41", "am", tr("Home"), "morning", 0.2f),
+                    ClockCity(trAbout("city", "Dubai"), "1:41", "pm", "+4h", "day", 0.65f),
+                    ClockCity(trAbout("city", "Tokyo"), "6:41", "pm", "+9h", "night", 0.15f),
+                    ClockCity(trAbout("city", "New York"), "4:41", "am", "−5h", "night", 0.8f),
                 ),
             ),
         ),

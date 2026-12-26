@@ -8,6 +8,8 @@ import android.location.Location
 import android.location.LocationManager
 import android.util.Log
 import androidx.core.content.ContextCompat
+import com.widgetlab.app.engine.tr
+import com.widgetlab.app.engine.trAbout
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -187,7 +189,7 @@ object WeatherProvider : DataProvider {
             out["weather.sky"] = describe(s.code, day)
             out["weather.humidity"] = "${s.humidity}%"
             out["weather.aqi"] = s.aqi?.toString() ?: "--"
-            out["weather.aqi_label"] = s.aqi?.let { aqiLabel(it) } ?: "Air"
+            out["weather.aqi_label"] = s.aqi?.let { aqiLabel(it) } ?: tr("Air")
             out["weather.high"] = deg(d?.high)
             out["weather.low"] = deg(d?.low)
             out["weather.morning"] = deg(d?.morning)
@@ -208,29 +210,29 @@ object WeatherProvider : DataProvider {
      * forecast hovering around half does not start and stop every hour.
      */
     private fun hours(ctx: Context, snap: Snapshot?, clock: LocalDateTime, permitted: Boolean): HoursData {
-        if (snap == null && !permitted) return HoursData(ask = Ask("Rain", "Allow location in WidgetLab"))
+        if (snap == null && !permitted) return HoursData(ask = Ask(tr("Rain"), tr("Allow location in WidgetLab")))
         val from = clock.withMinute(0).withSecond(0).withNano(0)
         val start = snap?.hours?.indexOfFirst { it.at == from.toString() } ?: -1
         val next = if (start < 0) emptyList() else snap!!.hours.drop(start).take(12)
-        if (snap == null || next.size < 12) return HoursData(ask = Ask("Rain", "Getting the forecast"))
+        if (snap == null || next.size < 12) return HoursData(ask = Ask(tr("Rain"), tr("Getting the forecast")))
         val h24 = android.text.format.DateFormat.is24HourFormat(ctx)
         fun at(i: Int) = hourLabel(h24, from.hour + i)
         val wet = next.map { it.rain }
         val falling = snap.code in 51..99
         val first = if (falling) 0 else wet.indexOfFirst { it >= RAIN_FROM }
-        val word = if (first >= 0 && next[first].snow) "Snow" else "Rain"
+        val snow = first >= 0 && next[first].snow
         val stop = if (first < 0) -1 else (first + 1 until 12).firstOrNull { wet[it] < RAIN_UNTIL } ?: -1
         val (a, b) = when {
-            falling -> (if (word == "Snow") "Snowing" else "Raining") to
-                if (stop < 0) "Past ${at(11)}" else "Stops at ${at(stop)}"
-            first == 0 -> "$word likely" to if (stop < 0) "Past ${at(11)}" else "Until ${at(stop)}"
-            first > 0 -> "$word from ${at(first)}" to if (stop < 0) "Past ${at(11)}" else "Dry by ${at(stop)}"
-            wet.max() >= RAIN_MAYBE -> "Rain possible" to "Around ${at(wet.indexOf(wet.max()))}"
-            else -> "No rain" to "until ${at(12)}"
+            falling -> (if (snow) tr("Snowing") else tr("Raining")) to
+                if (stop < 0) tr("Past {0}", at(11)) else tr("Stops at {0}", at(stop))
+            first == 0 -> (if (snow) tr("Snow likely") else tr("Rain likely")) to if (stop < 0) tr("Past {0}", at(11)) else tr("Until {0}", at(stop))
+            first > 0 -> (if (snow) tr("Snow from {0}", at(first)) else tr("Rain from {0}", at(first))) to if (stop < 0) tr("Past {0}", at(11)) else tr("Dry by {0}", at(stop))
+            wet.max() >= RAIN_MAYBE -> tr("Rain possible") to tr("Around {0}", at(wet.indexOf(wet.max())))
+            else -> tr("No rain") to tr("until {0}", at(12))
         }
         return HoursData(
             temps = listOf(snap.temp.roundToInt()) + next.drop(1).map { it.temp.roundToInt() },
-            rain = wet, labels = listOf("Now") + (1 until 12).map { at(it) }, a = a, b = b,
+            rain = wet, labels = listOf(tr("Now")) + (1 until 12).map { at(it) }, a = a, b = b,
         )
     }
 
@@ -394,26 +396,26 @@ object WeatherProvider : DataProvider {
 
     /** WMO weather codes, in one short word so it fits beside the temperature on a 2x2. */
     private fun describe(code: Int, day: Boolean): String = when (code) {
-        0 -> if (day) "Sunny" else "Clear"
-        1 -> "Fair"
-        2 -> "Cloudy"
-        3 -> "Overcast"
-        45, 48 -> "Fog"
-        in 51..57 -> "Drizzle"
-        in 61..67 -> "Rain"
-        in 71..77, 85, 86 -> "Snow"
-        in 80..82 -> "Showers"
-        in 95..99 -> "Storm"
-        else -> "Weather"
+        0 -> if (day) trAbout("sky", "Sunny") else trAbout("sky", "Clear")
+        1 -> trAbout("sky", "Fair")
+        2 -> trAbout("sky", "Cloudy")
+        3 -> trAbout("sky", "Overcast")
+        45, 48 -> trAbout("sky", "Fog")
+        in 51..57 -> trAbout("sky", "Drizzle")
+        in 61..67 -> trAbout("sky", "Rain")
+        in 71..77, 85, 86 -> trAbout("sky", "Snow")
+        in 80..82 -> trAbout("sky", "Showers")
+        in 95..99 -> trAbout("sky", "Storm")
+        else -> tr("Weather")
     }
 
     /** US AQI bands, named the way the board names them. */
     private fun aqiLabel(aqi: Int): String = when {
-        aqi <= 50 -> "Good"
-        aqi <= 100 -> "Fair"
-        aqi <= 150 -> "Poor"
-        aqi <= 200 -> "Unhealthy"
-        aqi <= 300 -> "Very poor"
-        else -> "Hazardous"
+        aqi <= 50 -> trAbout("air", "Good")
+        aqi <= 100 -> trAbout("air", "Fair")
+        aqi <= 150 -> trAbout("air", "Poor")
+        aqi <= 200 -> trAbout("air", "Unhealthy")
+        aqi <= 300 -> trAbout("air", "Very poor")
+        else -> trAbout("air", "Hazardous")
     }
 }

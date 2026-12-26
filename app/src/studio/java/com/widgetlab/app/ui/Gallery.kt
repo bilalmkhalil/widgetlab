@@ -91,6 +91,8 @@ import com.itos.coui.button.Button as CouiButton
 import com.itos.coui.button.CouiButtonDefaults
 import com.itos.coui.button.CouiButtonStyle
 import com.itos.coui.text.Text as CouiText
+import com.widgetlab.app.engine.Lang
+import com.widgetlab.app.engine.tr
 
 /** The gap between tiles, and the breathing room around a widget inside its tile. */
 private val GAP = 12.dp
@@ -117,6 +119,10 @@ private val TOP_GAP = 18.dp
  * two-column list, and it shows each design at both shapes as you scroll.
  */
 internal fun isWide(index: Int) = index % 3 == 2
+
+/** Found by what it is called and what it says, in the language on screen or in English. */
+internal fun WidgetDesign.matches(query: String) =
+    listOf(title, about, name, description).any { it.contains(query, ignoreCase = true) }
 
 /**
  * The home page: the whole gallery as tiles, each one the real widget drawn by the engine over a
@@ -151,10 +157,10 @@ internal fun WidgetGalleryPage(
     val values by produceState(emptyMap<String, String>(), resumeTick, live) {
         liveValues(ctx, live) { value = it }
     }
-    val designs = remember(all, query) {
+    val designs = remember(all, query, Lang.current) {
         if (query.isBlank()) all
         else all.filter {
-            it.name.contains(query, ignoreCase = true) || it.description.contains(query, ignoreCase = true)
+            it.matches(query)
         }
     }
     val sizes = remember { WidgetSizes.gallery(ctx) }
@@ -204,14 +210,14 @@ internal fun GalleryTile(
     colors: CouiPageColors,
     onOpen: () -> Unit,
 ) {
-    Column(Modifier.clickable(onClickLabel = "Open ${design.name}", onClick = onOpen)) {
+    Column(Modifier.clickable(onClickLabel = tr("Open {0}", design.title), onClick = onOpen)) {
         WidgetOnField(design, values, size, look, variation, size.widthDp, colors.card.toArgb(), Modifier.fillMaxWidth(), onWallpaper = true)
         Spacer(Modifier.height(CAPTION_GAP))
         Row(verticalAlignment = Alignment.CenterVertically) {
             // fill = false so a short name keeps the size tight beside it rather than pushing
             // it to the far edge; a long one still gets the whole row and ellipsises.
             CouiText(
-                text = design.name,
+                text = design.title,
                 kind = CouiTextKind.ItemTitle,
                 color = colors.title,
                 maxLines = 1,
@@ -283,7 +289,7 @@ internal fun DesignDetailPage(
 
     fun add() {
         if (!WidgetHelper.requestPin(ctx, design.id, own[pager.currentPage].columns)) {
-            toast(ctx, "Long-press your Home screen → Widgets → WidgetLab Helper")
+            toast(ctx, tr("Long-press your Home screen → Widgets → WidgetLab Helper"))
         }
     }
 
@@ -334,7 +340,7 @@ internal fun DesignDetailPage(
                                     scaleY = k
                                     alpha = 1f - 0.5f * away
                                 }
-                                .clickable(onClickLabel = "Add ${design.name}") { add() },
+                                .clickable(onClickLabel = tr("Add {0}", design.title)) { add() },
                         ) {
                             WidgetOnField(
                                 design, values, size, look, variation, size.widthDp, colors.card.toArgb(),
@@ -351,7 +357,7 @@ internal fun DesignDetailPage(
                 SegmentedControl(
                     modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 16.dp).fillMaxWidth(),
                     // "Dynamic Color" in full does not fit a third of the picture.
-                    labels = WidgetLook.entries.map { it.title.removeSuffix(" Color") },
+                    labels = WidgetLook.entries.map { it.short },
                     selectedIndex = look.ordinal,
                     onSelected = { look = WidgetLook.entries[it] },
                     backdrop = if (glass) heroBackdrop else null,
@@ -363,7 +369,7 @@ internal fun DesignDetailPage(
 
             // The card: what it shows and the sizes it comes in. Its name is the page's title.
             Group(colors = colors) {
-                Description(design.description, colors)
+                Description(design.about, colors)
                 // The sizes, in step with the slider: pick one to slide to it.
                 if (own.size > 1) SegmentedControl(
                     modifier = Modifier
@@ -374,23 +380,23 @@ internal fun DesignDetailPage(
                     onSelected = { i -> scope.launch { pager.animateScrollToPage(i, animationSpec = settle) } },
                 ) else {
                     Divider()
-                    Item(title = { TitleText("Size", colors) }, trailing = {
+                    Item(title = { TitleText(tr("Size"), colors) }, trailing = {
                         CouiText(text = "${own[0].columns}×${own[0].rows}", kind = CouiTextKind.ItemValue, color = colors.summary)
                     })
                 }
                 if (wantsLocation && !located) {
                     Divider()
                     Note(
-                        if (design.id == "hours") "The forecast needs your location" else "The weather and sunrise need your location",
-                        "It is rounded to about a kilometre and sent to Open-Meteo, a free weather service, about " +
-                            "every five minutes while the screen is on. Nothing else is sent.",
+                        if (design.id == "hours") tr("The forecast needs your location") else tr("The weather and sunrise need your location"),
+                        tr("It is rounded to about a kilometre and sent to Open-Meteo, a free weather service, about " +
+                            "every five minutes while the screen is on. Nothing else is sent."),
                         colors,
                     )
-                    GroupButton("Allow approximate location") { askLocation.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }
+                    GroupButton(tr("Allow approximate location")) { askLocation.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }
                 }
                 if (design.id == "day_arc") {
                     Divider()
-                    LinkRow("Design inspired by", "@visualexplr on X", colors) {
+                    LinkRow(tr("Design inspired by"), tr("@visualexplr on X"), colors) {
                         runCatching {
                             ctx.startActivity(
                                 Intent(Intent.ACTION_VIEW, Uri.parse(TODAY_CREDIT_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -419,7 +425,7 @@ internal fun DesignDetailPage(
         ) {
             Icon(imageVector = CouiIcons.Filled.AddCircle, contentDescription = null, modifier = Modifier.size(24.dp))
             Spacer(Modifier.width(10.dp))
-            CouiText(text = "Add to Home screen", kind = CouiTextKind.Button)
+            CouiText(text = tr("Add to Home screen"), kind = CouiTextKind.Button)
         }
     }
 }
