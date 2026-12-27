@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import com.widgetlab.app.engine.data.BatteryData
 import com.widgetlab.app.engine.data.BoardJson
 import com.widgetlab.app.engine.data.DataRegistry
+import com.widgetlab.app.engine.data.MusicData
 import com.widgetlab.app.engine.model.Presets
 import com.widgetlab.app.engine.render.WidgetRenderer
 import java.io.File
@@ -25,6 +26,7 @@ class PinPictureReceiver : BroadcastReceiver() {
                 val alone = BatteryData.SAMPLE.copy(devices = emptyList())
                 val values = DataRegistry.collect(context) + READINGS +
                     ("battery.board" to BoardJson.encodeToString(BatteryData.serializer(), alone)) +
+                    MusicData.values(MusicData.SAMPLE_2) +
                     BoardSheetReceiver.samples().values.associate { it.first() }
                 // The boxes the Reno 15's launcher gives the two sizes, in its px.
                 for (design in Presets.all + Presets.batteryStyles.drop(1).map { it.second }) for ((cols, w) in listOf(2 to 478, 4 to 1050)) for (dark in listOf(false, true)) {

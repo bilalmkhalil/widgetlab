@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/gen_music_views.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="48" android:viewportHeight="48">
+    <group android:translateX="24" android:translateY="24">
+        <path android:pathData="M-14.3 -17.1H-6.5V17.1H-14.3ZM6.5 -17.1H14.3V17.1H6.5Z" android:fillColor="#FFFFFF" android:strokeColor="#FFFFFF" android:strokeWidth="2.6" android:strokeLineJoin="round" />
+    </group>
+</vector>

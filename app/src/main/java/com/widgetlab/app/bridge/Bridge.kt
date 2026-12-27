@@ -36,6 +36,7 @@ object Bridge {
     const val FORCE = "force"
     const val USAGE = "usage"
     const val SILENCE = "silence"
+    const val MEDIA = "media"
 
     const val PIN_ACTIVITY = "com.widgetlab.app.bridge.PinActivity"
     const val ACCESS_ACTIVITY = "com.widgetlab.app.bridge.AccessActivity"

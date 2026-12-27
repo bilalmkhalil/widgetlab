@@ -91,5 +91,13 @@
             android:layout_height="1dp"
             android:layout_gravity="top|start"
             android:visibility="gone" />
+        <!-- The Music widget's moving parts (layout/music_live.xml) go in here. Last as well. -->
+        <FrameLayout
+            android:id="@+id/widget_music"
+            android:layout_width="1dp"
+            android:layout_height="1dp"
+            android:layout_gravity="center"
+            android:clipChildren="false"
+            android:visibility="gone" />
     </FrameLayout>
 </FrameLayout>

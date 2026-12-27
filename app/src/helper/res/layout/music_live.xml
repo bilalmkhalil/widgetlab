@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/gen_music_views.py. -->
+<!-- What moves on the Music widget, laid over its still picture. MusicViews.kt places and fills it. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/music_live" android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false">
+    <AdapterViewFlipper android:id="@+id/music_back" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone" android:importantForAccessibility="no" />
+    <FrameLayout android:id="@+id/music_edge" android:layout_width="match_parent" android:layout_height="match_parent" />
+    <FrameLayout android:id="@+id/music_burst" android:layout_width="match_parent" android:layout_height="match_parent" android:clipToOutline="true" />
+    <FrameLayout android:id="@+id/music_bar" android:layout_width="1dp" android:layout_height="1dp" android:layout_gravity="top|start" />
+    <FrameLayout android:id="@+id/music_slide" android:layout_width="1dp" android:layout_height="1dp" android:layout_gravity="top|start" android:clipChildren="false" />
+    <FrameLayout android:id="@+id/music_cover" android:layout_width="1dp" android:layout_height="1dp" android:layout_gravity="top|start" android:clipChildren="false" />
+    <FrameLayout android:id="@+id/music_words" android:layout_width="match_parent" android:layout_height="match_parent" />
+    <AdapterViewFlipper android:id="@+id/music_front" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone" />
+    <Chronometer android:id="@+id/music_now" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="top|start" android:singleLine="true" android:includeFontPadding="false" android:textFontWeight="400" />
+    <TextView android:id="@+id/music_end" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="top|end" android:singleLine="true" android:includeFontPadding="false" android:textFontWeight="400" />
+    <FrameLayout android:id="@+id/music_drag" android:layout_width="1dp" android:layout_height="1dp" android:layout_gravity="top|start" android:alpha="0">
+        <FrameLayout android:id="@+id/music_drag_track" android:layout_width="match_parent" android:layout_height="1dp" android:layout_gravity="center_vertical" android:background="@drawable/music_round" />
+        <ImageView android:id="@+id/music_drag_cap" android:layout_width="1dp" android:layout_height="1dp" android:layout_gravity="start|center_vertical" android:src="@drawable/music_cap_left" android:scaleType="fitXY" android:importantForAccessibility="no" />
+        <FrameLayout android:id="@+id/music_drag_list" android:layout_width="1dp" android:layout_height="match_parent" android:layout_gravity="end" />
+        <FrameLayout android:id="@+id/music_drag_above" android:layout_width="match_parent" android:layout_height="1dp" android:layout_gravity="top" android:clickable="true" android:soundEffectsEnabled="false" android:importantForAccessibility="no" />
+        <FrameLayout android:id="@+id/music_drag_below" android:layout_width="match_parent" android:layout_height="1dp" android:layout_gravity="bottom" android:clickable="true" android:soundEffectsEnabled="false" android:importantForAccessibility="no" />
+    </FrameLayout>
+    <FrameLayout android:id="@+id/music_app" android:layout_width="1dp" android:layout_height="1dp" android:layout_gravity="top|start" android:clipChildren="false">
+        <ImageView android:id="@+id/music_app_light" android:layout_width="84dp" android:layout_height="84dp" android:layout_gravity="center" android:src="@drawable/music_light" android:alpha="0"
+            android:duplicateParentState="true" android:stateListAnimator="@animator/music_press_light" android:importantForAccessibility="no" />
+        
+    </FrameLayout>
+    <FrameLayout android:id="@+id/music_prev" android:layout_width="1dp" android:layout_height="1dp" android:layout_gravity="top|start" android:clipChildren="false">
+        <ImageView android:id="@+id/music_prev_light" android:layout_width="150dp" android:layout_height="150dp" android:layout_gravity="center" android:src="@drawable/music_light" android:alpha="0"
+            android:duplicateParentState="true" android:stateListAnimator="@animator/music_press_light" android:importantForAccessibility="no" />
+        <ImageView android:id="@+id/music_prev_icon" android:layout_width="1dp" android:layout_height="1dp" android:layout_gravity="center" android:src="@drawable/ic_music_prev" android:scaleType="fitXY" android:duplicateParentState="true" android:stateListAnimator="@animator/music_press_prev" android:importantForAccessibility="no" />
+    </FrameLayout>
+    <FrameLayout android:id="@+id/music_next" android:layout_width="1dp" android:layout_height="1dp" android:layout_gravity="top|start" android:clipChildren="false">
+        <ImageView android:id="@+id/music_next_light" android:layout_width="150dp" android:layout_height="150dp" android:layout_gravity="center" android:src="@drawable/music_light" android:alpha="0"
+            android:duplicateParentState="true" android:stateListAnimator="@animator/music_press_light" android:importantForAccessibility="no" />
+        <ImageView android:id="@+id/music_next_icon" android:layout_width="1dp" android:layout_height="1dp" android:layout_gravity="center" android:src="@drawable/ic_music_next" android:scaleType="fitXY" android:duplicateParentState="true" android:stateListAnimator="@animator/music_press_next" android:importantForAccessibility="no" />
+    </FrameLayout>
+    <FrameLayout android:id="@+id/music_out" android:layout_width="1dp" android:layout_height="1dp" android:layout_gravity="top|start" android:clipChildren="false">
+        <ImageView android:id="@+id/music_out_light" android:layout_width="84dp" android:layout_height="84dp" android:layout_gravity="center" android:src="@drawable/music_light" android:alpha="0"
+            android:duplicateParentState="true" android:stateListAnimator="@animator/music_press_light" android:importantForAccessibility="no" />
+        <ImageView android:id="@+id/music_out_icon" android:layout_width="1dp" android:layout_height="1dp" android:layout_gravity="center" android:src="@drawable/ic_music_out" android:scaleType="fitXY" android:duplicateParentState="true" android:stateListAnimator="@animator/music_press_icon" android:importantForAccessibility="no" />
+    </FrameLayout>
+    <CheckBox android:id="@+id/music_play" android:layout_width="1dp" android:layout_height="1dp" android:layout_gravity="top|start" android:minWidth="0dp" android:minHeight="0dp" android:padding="0dp" android:button="@null" android:text=""
+        android:background="@drawable/music_toggle_box" android:foreground="@drawable/music_glow_box" android:stateListAnimator="@null" />
+</FrameLayout>

@@ -111,16 +111,19 @@ private class SvgCanvas(private val id: String) : Canvas(Bitmap.createBitmap(8, 
 
     private fun gradient(s: LinearGradient): String {
         val k = next()
-        val (a, b) = (field(s, "mColorLongs") as LongArray).map { Color.toArgb(it) }
+        val colors = (field(s, "mColorLongs") as LongArray).map { Color.toArgb(it) }
+        val stops = field(s, "mPositions") as FloatArray? ?: FloatArray(colors.size) { it / (colors.size - 1f) }
         fun at(name: String) = f(field(s, name) as Float)
-        fun stop(o: Int, c: Int) = "<stop offset=\"$o\" stop-color=\"${hex(c)}\"${alpha(c, "stop-opacity")}></stop>"
-        defs.append("<linearGradient id=\"$k\" gradientUnits=\"userSpaceOnUse\" x1=\"${at("mX0")}\" y1=\"${at("mY0")}\" x2=\"${at("mX1")}\" y2=\"${at("mY1")}\">${stop(0, a)}${stop(1, b)}</linearGradient>")
+        fun stop(o: Float, c: Int) = "<stop offset=\"${f(o)}\" stop-color=\"${hex(c)}\"${alpha(c, "stop-opacity")}></stop>"
+        defs.append("<linearGradient id=\"$k\" gradientUnits=\"userSpaceOnUse\" x1=\"${at("mX0")}\" y1=\"${at("mY0")}\" x2=\"${at("mX1")}\" y2=\"${at("mY1")}\">${colors.indices.joinToString("") { stop(stops[it], colors[it]) }}</linearGradient>")
         return "url(#$k)"
     }
 
     private fun style(p: Paint): String {
         val s = p.shader
-        if (s is LinearGradient) return " fill=\"${gradient(s)}\""
+        if (s is LinearGradient) return gradient(s).let {
+            if (p.style == Paint.Style.STROKE) " fill=\"none\" stroke=\"$it\" stroke-width=\"${f(p.strokeWidth)}\"" else " fill=\"$it\""
+        }
         return if (p.style == Paint.Style.STROKE) " fill=\"none\" stroke=\"${hex(p.color)}\"${alpha(p.color, "stroke-opacity")} stroke-width=\"${f(p.strokeWidth)}\" stroke-linecap=\"round\" stroke-linejoin=\"round\""
         else " fill=\"${hex(p.color)}\"${alpha(p.color, "fill-opacity")}"
     }

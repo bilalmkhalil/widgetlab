@@ -226,6 +226,9 @@ enum class GraphicKind {
      */
     HOURS, COUNTDOWN, NEXT_UP, DATA_USAGE, NET_SPEED, STEPS, WORLD_CLOCK, TOGGLES,
 
+    /** The song that is playing, drawn the same way by MusicPainter from `music.data`. */
+    MUSIC,
+
     /** The Battery widget's styles, drawn the same way by BatteryPainter from `battery.board`. */
     BATTERY_RIBBON, BATTERY_SKYLINE, BATTERY_RING, BATTERY_BANDS, BATTERY_UNTIL, BATTERY_FIGURES,
 }
@@ -397,14 +400,14 @@ sealed interface Element {
 
 /**
  * Whether a design shows something that moves by the second: the CPU's own keys (Cores) or the
- * system load (System), and Network speed. Decided by encoding the design and looking for the keys, so a design of
+ * system load (System), Network speed, and Music. Decided by encoding the design and looking for the keys, so a design of
  * your own, or a copy of one of these, counts too. On the Home screen these redraw every second;
  * a preview of one keeps re-reading instead of settling on a single reading.
  */
 fun showsLiveData(design: WidgetDesign): Boolean =
     runCatching {
         val json = DesignJson.encodeToString(design)
-        json.contains("{cpu.") || json.contains("{system.load") || json.contains("{speed.")
+        json.contains("{cpu.") || json.contains("{system.load") || json.contains("{speed.") || json.contains("{music.")
     }.getOrDefault(false)
 
 /**

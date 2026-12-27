@@ -48,6 +48,18 @@
             android:name=".bridge.BridgeProvider"
             android:authorities="com.widgetlab.helper.bridge"
             android:exported="true" />
+        <!-- The launcher asks it for the pictures in the Music widget's bar, which is how a sliding finger is
+             noticed (MusicDrag). It takes no word from anyone who doesn't know the rows' own token. -->
+        <provider
+            android:name=".widget.MusicDragProvider"
+            android:authorities="com.widgetlab.helper.music"
+            android:exported="true" />
+        <!-- The launcher fetches the Music widget's cover, names and light here the moment a song changes
+             (MusicFeed), from addresses only it is told. -->
+        <provider
+            android:name=".widget.MusicFeedProvider"
+            android:authorities="com.widgetlab.helper.feed"
+            android:exported="true" />
         <activity
             android:name=".bridge.PinActivity"
             android:exported="true"
@@ -114,6 +126,8 @@
             <meta-data android:name="pin.month_dots.4" android:resource="@xml/pin_month_dots_4" />
             <meta-data android:name="pin.moon_phase.2" android:resource="@xml/pin_moon_phase_2" />
             <meta-data android:name="pin.moon_phase.4" android:resource="@xml/pin_moon_phase_4" />
+            <meta-data android:name="pin.music.2" android:resource="@xml/pin_music_2" />
+            <meta-data android:name="pin.music.4" android:resource="@xml/pin_music_4" />
             <meta-data android:name="pin.net_speed.2" android:resource="@xml/pin_net_speed_2" />
             <meta-data android:name="pin.net_speed.4" android:resource="@xml/pin_net_speed_4" />
             <meta-data android:name="pin.next_up.2" android:resource="@xml/pin_next_up_2" />
@@ -145,6 +159,21 @@
             android:excludeFromRecents="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- Music: Android tells only an app with notification access what is playing. Switched on
+             by hand in Settings. No notification is read: it disconnects itself at once. -->
+        <service
+            android:name=".widget.MusicListener"
+            android:exported="false"
+            android:label="@string/music_access"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+        <receiver
+            android:name=".widget.MusicReceiver"
+            android:exported="false" />
 
         <service
             android:name=".widget.LiveUpdateService"

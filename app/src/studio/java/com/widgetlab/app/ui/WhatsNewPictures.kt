@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,6 +52,7 @@ import com.widgetlab.app.engine.data.BatteryData
 import com.widgetlab.app.engine.data.BoardJson
 import com.widgetlab.app.engine.data.ClockCity
 import com.widgetlab.app.engine.data.ClockData
+import com.widgetlab.app.engine.data.MusicData
 import com.widgetlab.app.engine.model.Presets
 import com.widgetlab.app.engine.model.WidgetDesign
 import com.widgetlab.app.engine.render.LAUNCHER_BLUR_CORNER_DP
@@ -65,6 +67,15 @@ import com.itos.coui.text.Text as CouiText
  * the app draws them everywhere, so they are in the chosen look and in the phone's light or dark.
  */
 internal fun pictureOf(change: String): (@Composable (CouiPageColors) -> Unit)? = when (change) {
+    "Music widget" -> { c -> MusicPicture(c) }
+    "A bar you can slide" -> { c -> BarPicture(c) }
+    "Music at every size" -> { c -> MusicSizesPicture(c) }
+    "Shows where it plays" -> { c -> WherePicture(c) }
+    "Colours from the cover" -> { c -> CoversPicture(c) }
+    "Volume sliders in Toggles" -> { c -> SlidersPicture(c) }
+    "Toggles with lit edges" -> { c -> LitTogglesPicture(c) }
+    "Notification access" -> { c -> AccessPicture(c) }
+
     "Six Battery styles" -> { c -> StylesPicture(c) }
     "Earbuds and watch in Battery" -> { c -> DevicesPicture(c) }
     "Every size from 2×1 to 4×2" -> { c -> SizesPicture(c) }
@@ -104,6 +115,136 @@ internal fun Tile(
 
 internal fun sizeOf(ctx: android.content.Context, columns: Int, rows: Int) =
     WidgetSizes.folderBox(ctx, columns, rows).let { (w, h, _) -> WidgetSizes.GridSize(columns, rows, w, h) }
+
+/** The new widget playing, a second at a time. */
+@Composable
+private fun MusicPicture(colors: CouiPageColors) = Stage {
+    val ctx = LocalContext.current
+    val still = remember { Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    var at by remember { mutableIntStateOf(MusicData.SAMPLE_3.at) }
+    LaunchedEffect(still) {
+        while (!still) {
+            delay(1_000)
+            at = (at + 1) % MusicData.SAMPLE_3.length
+        }
+    }
+    Tile(Presets.music, 4, 2, remember(at) { MusicData.values(MusicData.SAMPLE_3.copy(at = at)) }, colors, Modifier.fillMaxWidth())
+}
+
+/** The bar taken from one place in the song to another. */
+@Composable
+private fun BarPicture(colors: CouiPageColors) = Stage {
+    val ctx = LocalContext.current
+    val still = remember { Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    var at by remember { mutableIntStateOf(PLACES[0]) }
+    LaunchedEffect(still) {
+        var i = 0
+        while (!still) {
+            delay(1_300)
+            val from = at
+            val to = PLACES[++i % PLACES.size]
+            for (k in 1..GLIDE) {
+                val left = 1f - k / GLIDE.toFloat()
+                at = (to + (from - to) * left * left * left).toInt()
+                delay(32)
+            }
+        }
+    }
+    Tile(Presets.music, 4, 2, remember(at) { MusicData.values(MusicData.SAMPLE.copy(at = at, out = "phone")) }, colors, Modifier.fillMaxWidth())
+}
+
+/** Seconds into the song, one after the other. */
+private val PLACES = listOf(146, 40, 182, 96)
+
+/** Playing, with no player open, and one row high. */
+@Composable
+private fun MusicSizesPicture(colors: CouiPageColors) = Stage {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Tile(Presets.music, 2, 2, remember { MusicData.values(MusicData.SAMPLE_3.copy(out = "phone")) }, colors, Modifier.weight(1f))
+            Tile(Presets.music, 2, 2, remember { MusicData.values(MusicData.IDLE) }, colors, Modifier.weight(1f))
+        }
+        Tile(Presets.music, 3, 1, remember { MusicData.values(MusicData.SAMPLE_2) }, colors, Modifier.fillMaxWidth())
+    }
+}
+
+/** The same song on the phone's speaker, then in earbuds. */
+@Composable
+private fun WherePicture(colors: CouiPageColors) = Stage {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Tile(Presets.music, 2, 2, remember { MusicData.values(MusicData.SAMPLE_2.copy(out = "phone")) }, colors, Modifier.weight(1f))
+        Icon(
+            imageVector = CouiIcons.Filled.Next, contentDescription = null, tint = Color.White,
+            modifier = Modifier.padding(horizontal = 10.dp).size(20.dp),
+        )
+        Tile(Presets.music, 2, 2, remember { MusicData.values(MusicData.SAMPLE_2) }, colors, Modifier.weight(1f))
+    }
+}
+
+/** The row as the Permissions page has it, once it is allowed. */
+@Composable
+private fun AccessPicture(colors: CouiPageColors) = Stage {
+    Row(
+        Modifier.fillMaxWidth().background(colors.card, CouiShape(16.dp, 3f)).padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            TitleText(Access.MEDIA.title, colors)
+            SummaryText("What is playing, in Music", colors)
+        }
+        CouiText(text = "Allowed", kind = CouiTextKind.ItemValue, color = brandBlue())
+    }
+}
+
+/** The two sliders going from one loudness to the next, and Sound following when there is no ringtone left. */
+@Composable
+private fun SlidersPicture(colors: CouiPageColors) = Stage {
+    val ctx = LocalContext.current
+    val still = remember { Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    var at by remember { mutableStateOf(LOUD[0]) }
+    LaunchedEffect(still) {
+        var i = 0
+        while (!still) {
+            delay(1_500)
+            val from = at
+            val to = LOUD[++i % LOUD.size]
+            for (k in 1..GLIDE) {
+                val part = 1f - (1f - k / GLIDE.toFloat()).let { it * it * it }
+                at = if (k == GLIDE) to else from.first + (to.first - from.first) * part to from.second + (to.second - from.second) * part
+                delay(24)
+            }
+        }
+    }
+    Tile(togglesDesign, 4, 2, remember(at) { mapOf(toggles(1, 1, 0, at.first, at.second)) }, colors, Modifier.fillMaxWidth())
+}
+
+private val togglesDesign get() = Presets.all.first { it.id == Presets.TOGGLES_ID }
+/** How loud media and ringtone are, one after the other. */
+private val LOUD = listOf(0.8f to 0.55f, 0.35f to 0.55f, 0.35f to 0f, 0.6f to 0.75f)
+private const val GLIDE = 18
+
+@Composable
+private fun LitTogglesPicture(colors: CouiPageColors) = Stage {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Tile(togglesDesign, 2, 2, remember { mapOf(toggles(1, 1, 0)) }, colors, Modifier.weight(1f))
+            Tile(togglesDesign, 2, 2, remember { mapOf(toggles(0, 1, 1)) }, colors, Modifier.weight(1f))
+        }
+        Tile(togglesDesign, 4, 1, remember { mapOf(toggles(1, 0, 0)) }, colors, Modifier.fillMaxWidth())
+    }
+}
+
+/** Three songs, each in its own colour, and the smaller sizes with them. */
+@Composable
+private fun CoversPicture(colors: CouiPageColors) = Stage {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Tile(Presets.music, 2, 2, remember { MusicData.values(MusicData.SAMPLE) }, colors, Modifier.weight(1f))
+            Tile(Presets.music, 2, 2, remember { MusicData.values(MusicData.SAMPLE_2) }, colors, Modifier.weight(1f))
+        }
+        Tile(Presets.music, 4, 1, remember { MusicData.values(MusicData.SAMPLE_3) }, colors, Modifier.fillMaxWidth())
+    }
+}
 
 @Composable
 private fun StylesPicture(colors: CouiPageColors) = Stage {

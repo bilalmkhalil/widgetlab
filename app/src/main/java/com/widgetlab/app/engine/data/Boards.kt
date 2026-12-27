@@ -166,6 +166,9 @@ data class TogglesData(
     val pair: List<String> = listOf("wifi", "torch"),
     /** Whether the ringer may be silenced: without it the Sound button asks for access. */
     val canSilence: Boolean = false,
+    /** How loud media and the ringtone are, from 0 to 1, for the two sliders of the 4x2. */
+    val media: Float = 0.8f,
+    val ring: Float = 0.55f,
 )
 
 // ---------------------------------------------------------------- words

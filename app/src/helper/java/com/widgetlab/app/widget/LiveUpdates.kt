@@ -77,7 +77,11 @@ class LiveUpdateService : Service() {
     }
 
     private val switchReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = refresh(force = false, delayMs = 150)
+        override fun onReceive(context: Context, intent: Intent) {
+            // How loud things are shows on the 4x2 Toggles alone, which is told right away.
+            ToggleViews.sync(context)
+            if (intent.action != VOLUME_CHANGED) refresh(force = false, delayMs = 150)
+        }
     }
 
     /** For the Battery widget, which takes in whatever is connected and lets it go again. */
@@ -121,6 +125,7 @@ class LiveUpdateService : Service() {
             addAction(WifiManager.WIFI_STATE_CHANGED_ACTION)
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
             addAction(AudioManager.RINGER_MODE_CHANGED_ACTION)
+            addAction(VOLUME_CHANGED)
             addAction(NotificationManager.ACTION_NOTIFICATION_POLICY_ACCESS_GRANTED_CHANGED)
         }
         ContextCompat.registerReceiver(this, switchReceiver, switches, ContextCompat.RECEIVER_EXPORTED)
@@ -245,6 +250,8 @@ class LiveUpdateService : Service() {
     companion object {
         private const val CHANNEL = "live_updates"
         private const val NOTIFICATION_ID = 1
+        /** Android's own, though it has no public name. */
+        private const val VOLUME_CHANGED = "android.media.VOLUME_CHANGED_ACTION"
 
         /**
          * How often a live widget (Cores, System) is redrawn while it is on the Home screen, so

@@ -5,6 +5,7 @@ import android.app.WallpaperManager
 import android.os.Handler
 import android.os.Looper
 import com.widgetlab.app.engine.data.DataRegistry
+import com.widgetlab.app.engine.data.MusicProvider
 import com.widgetlab.app.engine.render.WallpaperAccent
 import com.widgetlab.app.widget.BlurTarget
 import com.widgetlab.app.widget.LiveUpdateService
@@ -13,6 +14,7 @@ import com.widgetlab.app.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 
 /** The widget helper: it keeps the widgets drawn and current, and has no screens of its own. */
@@ -24,7 +26,11 @@ class HelperApp : Application() {
         // Debug builds only: shouts if a layout edit has put something in front of the view
         // ColorOS blurs, which would turn Live Blur off with nothing in the log.
         BlurTarget.check(this)
-        DataRegistry.onChange = { scope.launch { WidgetUpdater.updateAll(this@HelperApp, force = false) } }
+        DataRegistry.onChange = { com.widgetlab.app.widget.ToggleViews.sync(this); scope.launch { WidgetUpdater.updateAll(this@HelperApp, force = false) } }
+        // Several changes at once make one redraw, of the newest: this holds one at the most.
+        val moves = Channel<Unit>(Channel.CONFLATED)
+        MusicProvider.onMove = { moves.trySend(Unit) }
+        scope.launch { for (move in moves) runCatching { WidgetUpdater.updateMusic(this@HelperApp) } }
         UpdateWorker.schedule(this)
         LiveUpdateService.start(this)
         // New wallpaper, new accent: redraw right away while the helper is running

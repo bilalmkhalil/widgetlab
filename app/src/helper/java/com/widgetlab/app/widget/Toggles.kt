@@ -8,6 +8,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
@@ -34,7 +36,10 @@ object ToggleTaps {
         // The action tells the buttons apart: intents that differ only in extras are one intent.
         return if (atOnce) {
             PendingIntent.getBroadcast(
-                ctx, request, Intent(ctx, ToggleReceiver::class.java).setAction("toggle.$key").putExtra(EXTRA_KEY, key), flags,
+                ctx, request, Intent(ctx, ToggleReceiver::class.java).setAction("switch.$key").putExtra(EXTRA_KEY, key)
+                    // In front: otherwise Android holds a tap back while the phone is busy.
+                    .addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
+                flags,
             )
         } else {
             PendingIntent.getActivity(
@@ -46,12 +51,27 @@ object ToggleTaps {
         }
     }
 
+    /** For the sliders of widget [widgetId]: the launcher adds which, and how loud (see [MusicTaps.SLID]). */
+    fun slide(ctx: Context, widgetId: Int): PendingIntent = PendingIntent.getBroadcast(
+        ctx, widgetId * 8 + 7,
+        Intent(ctx, ToggleReceiver::class.java).setAction("switch.loud").putExtra(EXTRA_KEY, "loud").putExtra(MusicTaps.WIDGET, widgetId).addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+    )
+
     private val KEYS = listOf("wifi", "bt", "sound", "torch")
 }
 
 /** Throws the switch that was tapped. */
 class ToggleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.getStringExtra(ToggleTaps.EXTRA_KEY) == "loud") {
+            val told = intent.getStringExtra(MusicTaps.SLID)?.trim()?.toFloatOrNull()?.toInt() ?: return
+            Log.d("WidgetLabToggles", "told $told")
+            if (!ToggleViews.slid(context, intent.getIntExtra(MusicTaps.WIDGET, 0), told)) {
+                Toast.makeText(context, "To ring again after Silent, allow WidgetLab Helper under Do Not Disturb access", Toast.LENGTH_LONG).show()
+            }
+            return
+        }
         try {
             when (intent.getStringExtra(ToggleTaps.EXTRA_KEY)) {
                 "wifi" -> if (!TogglesProvider.flipWifi(context)) refused(context, "Wi-Fi")
@@ -64,6 +84,10 @@ class ToggleReceiver : BroadcastReceiver() {
             // redraw below puts the button back to what is true.
             Log.w("WidgetLabToggles", "could not switch", t)
         }
+        ToggleViews.sync(context)
+        // Wi-Fi and Bluetooth take a moment; should they not have come round by then, it shows.
+        val app = context.applicationContext
+        Handler(Looper.getMainLooper()).postDelayed({ ToggleViews.sync(app) }, TogglesProvider.SETTLES + 50L)
         val pending = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
             try { WidgetUpdater.updateAll(context, force = false) } finally { pending.finish() }

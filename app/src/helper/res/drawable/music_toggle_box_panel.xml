@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/gen_music_views.py. -->
+<!-- The same on the 2x2, where it is smaller and has no disc round it. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/music_toggle" android:inset="25.7%" />

@@ -173,8 +173,9 @@ object Presets {
         ),
     )
 
-    /** The one design with buttons on it. */
+    /** The two designs with buttons on them. */
     const val TOGGLES_ID = "toggles"
+    const val MUSIC_ID = "music"
 
     // ---------------------------------------------------------------- today (sky dial)
 
@@ -956,7 +957,12 @@ object Presets {
     )
     private val toggles = board(
         TOGGLES_ID, "Toggles", GraphicKind.TOGGLES, "{toggles.data}",
-        "Wi-Fi, Bluetooth, sound and flashlight. Tap a circle to switch it on or off.",
+        "Wi-Fi, Bluetooth, sound and flashlight. Tap a circle to switch it on or off. The 4×2 also has sliders for media and ringtone volume.",
+    )
+
+    val music = board(
+        MUSIC_ID, "Music", GraphicKind.MUSIC, "{music.data}",
+        "What is playing, lit in the colour of its cover. Pause, skip and go back at one tap.",
     )
 
     /**
@@ -982,7 +988,7 @@ object Presets {
         all.firstOrNull { it.id == id } ?: batteryStyles.firstOrNull { it.second.id == id }?.second
 
     val all: List<WidgetDesign> = listOf(
-        battery, today, month, storage, memory, phone, system, cores, moon,
+        battery, today, music, month, storage, memory, phone, system, cores, moon,
         hours, countdown, nextUp, usage, speed, worldClock, steps, toggles,
     )
 }

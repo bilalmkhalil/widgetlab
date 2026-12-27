@@ -4,6 +4,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
         <receiver
+            android:name="com.widgetlab.app.debug.PretendTogglesReceiver"
+            android:exported="true" />
+        <receiver
             android:name=".debug.RenderDumpReceiver"
             android:exported="true" />
         <receiver
@@ -26,6 +29,15 @@
             android:exported="true" />
         <receiver
             android:name=".debug.BoardSvgReceiver"
+            android:exported="true" />
+        <receiver
+            android:name=".debug.MusicSheetReceiver"
+            android:exported="true" />
+        <receiver
+            android:name=".debug.FilmReceiver"
+            android:exported="true" />
+        <receiver
+            android:name=".debug.PretendPlayerReceiver"
             android:exported="true" />
         <activity
             android:name=".debug.HomeStandInActivity"

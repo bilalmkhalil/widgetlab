@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/gen_music_views.py. -->
+<animated-selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/music_on" android:drawable="@drawable/ic_music_pause" android:state_checked="true" />
+    <item android:id="@+id/music_off" android:drawable="@drawable/ic_music_play" />
+    <transition android:fromId="@id/music_off" android:toId="@id/music_on" android:drawable="@drawable/music_play_to_pause" />
+    <transition android:fromId="@id/music_on" android:toId="@id/music_off" android:drawable="@drawable/music_pause_to_play" />
+</animated-selector>

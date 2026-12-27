@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/gen_music_views.py. -->
+<animated-selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/music_down" android:drawable="@drawable/music_glow_full" android:state_pressed="true" />
+    <item android:id="@+id/music_up" android:drawable="@drawable/music_glow_none" />
+    <transition android:fromId="@id/music_up" android:toId="@id/music_down" android:drawable="@drawable/music_glow_on" />
+    <transition android:fromId="@id/music_down" android:toId="@id/music_up" android:drawable="@drawable/music_glow_off" />
+</animated-selector>

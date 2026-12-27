@@ -22,6 +22,7 @@ import com.widgetlab.app.engine.data.ClockCity
 import com.widgetlab.app.engine.data.ClockData
 import com.widgetlab.app.engine.data.CountdownData
 import com.widgetlab.app.engine.data.HoursData
+import com.widgetlab.app.engine.data.MusicData
 import com.widgetlab.app.engine.data.NextUpData
 import com.widgetlab.app.engine.data.SpeedData
 import com.widgetlab.app.engine.data.StepsData
@@ -44,7 +45,7 @@ object ToggleLayout {
     /** A button: the area that takes the tap, and the circle drawn in it. */
     class Spot(val key: String, val x: Float, val y: Float, val w: Float, val h: Float, val cx: Float, val cy: Float, val d: Float)
 
-    /** Words beside (WIDE, and SIDE where it is tighter), icons alone, names under, or one row. */
+    /** Two sliders beside (WIDE), words beside (SIDE), icons alone, names under, or one row. */
     enum class Kind { WIDE, SIDE, SQUARE, NAMED, STRIP, MINI }
 
     fun kind(bw: Float, bh: Float, names: Boolean): Kind = when {
@@ -62,7 +63,7 @@ object ToggleLayout {
         val rows = if (bh == BoardPainter.ONE) 1 else 2
         // Circles alone share the space evenly: the same gap between them as at the edges.
         val d = when (k) {
-            Kind.WIDE -> 106f
+            Kind.WIDE -> SLIDER
             Kind.SIDE -> 80f
             Kind.SQUARE -> (minOf(bw, bh) - 3 * 20f) / 2f
             Kind.NAMED -> 84f
@@ -70,9 +71,8 @@ object ToggleLayout {
         }
         val name = if (k == Kind.NAMED) 27f else 0f
         val gy = (bh - rows * (d + name)) / (rows + 1)
-        val beside = k == Kind.WIDE || k == Kind.SIDE
-        val edge = if (k == Kind.WIDE) 25f else 18f
-        val gx = if (beside) edge else (bw - cols * d) / (cols + 1)
+        val beside = k == Kind.SIDE
+        val gx = when (k) { Kind.SIDE -> 18f; Kind.WIDE -> GAP; else -> (bw - cols * d) / (cols + 1) }
         val cw = if (beside) (bw - gx * (cols + 1)) / cols else d
         return keys.take(cols * rows).mapIndexed { i, key ->
             val x = gx + (i % cols) * (cw + gx)
@@ -80,6 +80,17 @@ object ToggleLayout {
             Spot(key, x, y, cw, d + name, x + d / 2f, y + d / 2f, d)
         }
     }
+
+    /** How tall a slider is, and a circle beside it; and the gap round each of them. */
+    const val SLIDER = 114f
+    const val GAP = 20f
+    /** How large the icon on a slider is; it stands where a circle's would. */
+    const val ICON = 52f
+
+    /** Media above, the ringtone below: right of the circles on the 4x2, and nowhere else. */
+    fun sliders(bw: Float, bh: Float): List<RectF> =
+        if (kind(bw, bh, false) != Kind.WIDE) emptyList()
+        else List(2) { i -> (GAP + i * (SLIDER + GAP)).let { RectF(3 * GAP + 2 * SLIDER, it, bw - GAP, it + SLIDER) } }
 }
 
 /**
@@ -100,9 +111,15 @@ internal class BoardPainter(
     private val onBlur: Boolean,
     /** One row of cells rather than two. Told, not worked out: a 5x2 has the shape of a 2x1. */
     oneRow: Boolean,
+    /** The tile's corner in px, for a drawing that follows its edge. */
+    cornerPx: Float = 0f,
+    /** Leave out what the Home screen moves by itself (the Music widget alone, see [MusicPainter]). */
+    private val still: Boolean = false,
 ) {
     internal val h = if (oneRow) ONE else TWO
-    private val u = heightPx / h
+    /** How many px one unit is. */
+    internal val u = heightPx / h
+    internal val corner = cornerPx / u
     internal val w = widthPx / u
     internal val two = h == TWO
     private val wide = w >= 520f
@@ -131,6 +148,9 @@ internal class BoardPainter(
                 GraphicKind.STEPS -> steps(BoardJson.decodeFromString(StepsData.serializer(), json))
                 GraphicKind.WORLD_CLOCK -> clock(BoardJson.decodeFromString(ClockData.serializer(), json))
                 GraphicKind.TOGGLES -> toggles(BoardJson.decodeFromString(TogglesData.serializer(), json))
+                GraphicKind.MUSIC -> BoardJson.decodeFromString(MusicData.serializer(), json).let { d ->
+                    d.ask?.let { ask(it) } ?: MusicPainter(this, d, still).draw()
+                }
                 GraphicKind.BATTERY_RIBBON, GraphicKind.BATTERY_SKYLINE, GraphicKind.BATTERY_RING, GraphicKind.BATTERY_BANDS,
                 GraphicKind.BATTERY_UNTIL, GraphicKind.BATTERY_FIGURES ->
                     BatteryPainter(this, BoardJson.decodeFromString(BatteryData.serializer(), json), kind).draw()
@@ -894,30 +914,80 @@ internal class BoardPainter(
     // ---------------------------------------------------------------- toggles
 
     private fun toggles(d: TogglesData) {
-        val off = when { clear -> 0x33FFFFFF; light -> 0x12000000; else -> 0x29FFFFFF }
-        val offInk = if (light) 0xFF3A3A42.toInt() else fg
-        val onInk = if (clear) 0xFF1F6BEB.toInt() else Color.WHITE
+        // Those of the 4x2 are drawn in the launcher, see [ToggleSlide].
+        if (still) return
         val kind = ToggleLayout.kind(w, h, d.names)
         for (s in ToggleLayout.spots(d, w, h)) {
             val t = d.items.firstOrNull { it.key == s.key } ?: continue
-            val on = t.value > 0
-            // One shape, on or off: only the fill and the icon's colour say which.
-            dot(s.cx, s.cy, s.d / 2f, if (on) acc else off)
-            glyph(t.key, t.value, s.cx, s.cy, s.d * 0.46f, if (on) onInk else offInk)
+            circle(t.key, t.value, s.cx, s.cy, s.d)
             when (kind) {
-                ToggleLayout.Kind.WIDE, ToggleLayout.Kind.SIDE -> {
-                    val big = kind == ToggleLayout.Kind.WIDE
-                    val x = s.cx + s.d / 2f + if (big) 16f else 10f
+                ToggleLayout.Kind.SIDE -> {
+                    val x = s.cx + s.d / 2f + 10f
                     val room = s.x + s.w - x + 4f
-                    val label = if (big) 26f else 21f
-                    val state = if (big) BODY else SMALL
-                    val tall = label * CAP + 15f + state * CAP
-                    text(t.label, x, s.cy - tall / 2f + label * CAP, label, fg, 600, room = room)
-                    text(t.state, x, s.cy + tall / 2f, state, fg2, room = room)
+                    val tall = 21f * CAP + 15f + SMALL * CAP
+                    text(t.label, x, s.cy - tall / 2f + 21f * CAP, 21f, fg, 600, room = room)
+                    text(t.state, x, s.cy + tall / 2f, SMALL, fg2, room = room)
                 }
                 ToggleLayout.Kind.NAMED -> text(t.label, s.cx, s.y + s.h, SMALL, fg, align = Paint.Align.CENTER, room = s.w + 14f)
                 else -> Unit
             }
+        }
+        val quiet = d.items.any { it.key == "sound" && it.value > 0 }
+        ToggleLayout.sliders(w, h).zip(listOf("media" to d.media, "ring" to if (quiet) 0f else d.ring)).forEach { (r, it) ->
+            val (key, level) = it
+            val to = r.left + r.width() * level.coerceIn(0f, 1f)
+            pane(r, on = false)
+            speaker(key, level, r, on = false)
+            if (to > r.left) {
+                c.save()
+                c.clipRect(r.left, r.top, to, r.bottom)
+                pane(r, on = true)
+                speaker(key, level, r, on = true)
+                c.restore()
+            }
+        }
+    }
+
+    /** A toggle: one shape, on or off, so only the fill and the icon's colour say which. */
+    internal fun circle(key: String, value: Int, cx: Float, cy: Float, d: Float) {
+        pane(RectF(cx - d / 2f, cy - d / 2f, cx + d / 2f, cy + d / 2f), value > 0)
+        glyph(key, value, cx, cy, d * 0.46f, toggleInk(value > 0))
+    }
+
+    /** A slider's icon at the near end of [r], struck through when there is nothing to hear. */
+    internal fun speaker(key: String, level: Float, r: RectF, on: Boolean) =
+        glyph(key, if (level > 0f) 1 else 0, r.left + r.height() / 2f, r.centerY(), ToggleLayout.ICON, toggleInk(on))
+
+    private fun toggleInk(on: Boolean) = when { on -> if (clear) 0xFF1F6BEB.toInt() else Color.WHITE; light -> 0xFF3A3A42.toInt(); else -> fg }
+
+    /**
+     * A round-ended shape, lit or not, with the contour glow a Home screen folder has: a fine line all
+     * the way round, brightest along the top and bottom and faint at the sides, and softer below.
+     * Measured on the phone, as two rings one in the other.
+     */
+    internal fun pane(r: RectF, on: Boolean) {
+        val round = min(r.width(), r.height()) / 2f
+        shape.color = when {
+            // Not quite white on live blur, or there would be no white line to see on it.
+            on -> if (clear) 0xD6FFFFFF.toInt() else acc
+            clear -> 0x33FFFFFF
+            light -> 0x12000000
+            else -> 0x29FFFFFF
+        }
+        c.drawRoundRect(r, round, round, shape)
+        // White light on a pale grey needs an edge to stand against.
+        val plain = light && !on
+        fun ring(inset: Float, width: Float, ink: Paint) {
+            val i = inset + width / 2f
+            c.drawRoundRect(RectF(r).apply { inset(i, i) }, round - i, round - i, ink)
+        }
+        if (plain) ring(0f, 1f, stroke(0x12000000, 1f))
+        val more = when { plain || on && clear -> 3f; on -> 1.25f; else -> 1f }
+        for ((width, glow) in listOf(2.5f to GLOW_SOFT, 1.25f to GLOW_SHARP)) {
+            val colors = IntArray(glow.size) { ColorUtils.setAlphaComponent(Color.WHITE, (glow[it] * more * 255f).roundToInt().coerceAtMost(255)) }
+            ring(if (plain) 1f else 0f, width, stroke(Color.WHITE, width).apply {
+                shader = LinearGradient(0f, r.top, 0f, r.bottom, colors, GLOW_AT, Shader.TileMode.CLAMP)
+            })
         }
     }
 
@@ -933,18 +1003,19 @@ internal class BoardPainter(
         g.solid?.let {
             shape.color = ink
             c.drawPath(it, shape)
-            c.drawPath(it, stroke(ink, 1.2f))
+            if (g.fat) c.drawPath(it, stroke(ink, 1.2f))
         }
         g.line?.let { c.drawPath(it, stroke(ink, g.width)) }
-        if (g.slash) {
-            val cut = Path().apply { moveTo(4f, 3.5f); lineTo(20.5f, 20.5f) }
+        if (g.slash != null) {
+            val (x0, y0, x1, y1) = g.slash
+            val cut = Path().apply { moveTo(x0, y0); lineTo(x1, y1) }
             c.drawPath(cut, stroke(Color.BLACK, 5.4f).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) })
             c.drawPath(cut, stroke(ink, 2f))
         }
         c.restore()
     }
 
-    private class Glyph(solid: String? = null, line: String? = null, val width: Float = 2f, val slash: Boolean = false) {
+    private class Glyph(solid: String? = null, line: String? = null, val width: Float = 2f, val slash: List<Float>? = null, val fat: Boolean = true) {
         val solid: Path? = solid?.let { PathParser.createPathFromPathData(it) }
         val line: Path? = line?.let { PathParser.createPathFromPathData(it) }
     }
@@ -986,8 +1057,24 @@ internal class BoardPainter(
 
         private const val BELL = "M12 3.2a5.8 5.8 0 0 0-5.8 5.8c0 3.6-.9 5.3-1.8 6.3-.4.5-.1 1.2.6 1.2h14c.7 0 1-.7.6-1.2-.9-1-1.8-2.7-1.8-6.3A5.8 5.8 0 0 0 12 3.2zM10 19.4h4a2 2 0 0 1-4 0z"
 
+        /** The lines that strike an icon through. A handset lies the way of the first, so it gets the other. */
+        private val DOWN = listOf(4f, 3.5f, 20.5f, 20.5f)
+        private val UP = listOf(19.6f, 4.4f, 4.4f, 19.6f)
+        private const val NOTE = "M9.3 5.6L19.4 3.3V8L9.3 10.3ZM3.6 17.6a3.1 3.1 0 1 0 6.2 0a3.1 3.1 0 1 0-6.2 0zM13.7 15.4a3.1 3.1 0 1 0 6.2 0a3.1 3.1 0 1 0-6.2 0z"
+        private const val STEMS = "M9.3 17.6V6.3L19.4 4v11.4"
+        private const val HANDSET = "M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"
+
+        /** The contour glow's two rings: how white they are at [GLOW_AT] of the way down. */
+        private val GLOW_AT = floatArrayOf(0f, 0.07f, 0.2f, 0.35f, 0.5f, 0.65f, 0.8f, 0.93f, 1f)
+        private val GLOW_SHARP = floatArrayOf(0.30f, 0.22f, 0.11f, 0.075f, 0.06f, 0.06f, 0.07f, 0.12f, 0.18f)
+        private val GLOW_SOFT = floatArrayOf(0.06f, 0.05f, 0.04f, 0.035f, 0.03f, 0.035f, 0.055f, 0.15f, 0.25f)
+
         private val GLYPHS by lazy {
             mapOf(
+                "media1" to Glyph(NOTE, STEMS, 2.2f, fat = false),
+                "media0" to Glyph(NOTE, STEMS, 2.2f, DOWN, fat = false),
+                "ring1" to Glyph(HANDSET, "M13.6 3.4a7.4 7.4 0 0 1 7 7M13.6 7.3a3.5 3.5 0 0 1 3.1 3.1", fat = false),
+                "ring0" to Glyph(HANDSET, slash = UP, fat = false),
                 "wifi0" to Glyph("M12 19.3l-2.5-2.6a3.6 3.6 0 0 1 5 0z", "M2.8 9.4a13 13 0 0 1 18.4 0M6.2 13.2a8.2 8.2 0 0 1 11.6 0", 2.5f),
                 "bt0" to Glyph(line = "M6.8 7.6l10.4 8.8L12 21V3l5.2 4.6L6.8 16.4", width = 2.2f),
                 "sound0" to Glyph(BELL),
@@ -995,7 +1082,7 @@ internal class BoardPainter(
                     "M9.3 4.5h5.4a1.2 1.2 0 0 1 1.2 1.2v12.6a1.2 1.2 0 0 1-1.2 1.2H9.3a1.2 1.2 0 0 1-1.2-1.2V5.7a1.2 1.2 0 0 1 1.2-1.2z",
                     "M4.6 8.5v7M19.4 8.5v7M1.6 10.6v2.8M22.4 10.6v2.8",
                 ),
-                "sound2" to Glyph(BELL, slash = true),
+                "sound2" to Glyph(BELL, slash = DOWN),
                 "torch0" to Glyph("M7 3.4h10v1.8H7zM7 8.4h10l-2.3 3.3v7.9a1.2 1.2 0 0 1-1.2 1.2h-3a1.2 1.2 0 0 1-1.2-1.2v-7.9z"),
                 "torch1" to Glyph(
                     "M7.2 8.2h9.6v1.3l-2.3 3v7.3a1.2 1.2 0 0 1-1.2 1.2h-2.6a1.2 1.2 0 0 1-1.2-1.2v-7.3l-2.3-3z",

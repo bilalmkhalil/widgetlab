@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/gen_music_views.py. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content">
+    <FrameLayout android:id="@+id/music_row" android:layout_width="match_parent" android:layout_height="1px">
+        <FrameLayout android:id="@+id/music_row_reach" android:layout_width="match_parent" android:layout_height="1px" android:layout_gravity="top">
+            <ImageView android:id="@+id/music_row_glow" android:stateListAnimator="@animator/music_held_glow" android:layout_width="match_parent" android:layout_height="1px" android:layout_gravity="bottom" android:scaleType="fitXY" android:importantForAccessibility="no" />
+        </FrameLayout>
+        <FrameLayout android:id="@+id/music_row_fill" android:layout_width="1px" android:layout_height="1px" android:layout_gravity="top|center_horizontal" android:background="@drawable/music_cap">
+            <ImageView android:id="@+id/music_row_lit" android:layout_width="match_parent" android:layout_height="1px" android:layout_gravity="bottom" android:src="@drawable/music_lit_down" android:scaleType="fitXY" android:importantForAccessibility="no" />
+        </FrameLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:baselineAligned="false">
+            <FrameLayout android:id="@+id/music_slice_0" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_2" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_3" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_4" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_5" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_6" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_7" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_8" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_9" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_10" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_11" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_12" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_13" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_14" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_15" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_16" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_17" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_18" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_19" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_20" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_21" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_22" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_23" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_24" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_25" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_26" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_27" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_28" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_29" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_30" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_31" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_32" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_33" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_34" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_35" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_36" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_37" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_38" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/music_slice_39" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+        </LinearLayout>
+        <ImageView android:id="@+id/music_row_mark" android:layout_width="1px" android:layout_height="1px" android:importantForAccessibility="no" />
+    </FrameLayout>
+</FrameLayout>

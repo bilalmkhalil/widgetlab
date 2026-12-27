@@ -103,6 +103,12 @@ android {
     }
 
     buildTypes {
+        // -PreleaseKey: a debug build that installs over a release one, for trying it on the phone.
+        debug {
+            if (providers.gradleProperty("releaseKey").isPresent && signing.getProperty("storeFile") != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
         release {
             isMinifyEnabled = false
             if (signing.getProperty("storeFile") != null) {
@@ -185,6 +191,11 @@ dependencies {
     "studioImplementation"(libs.androidx.compose.foundation)
     "studioImplementation"(libs.androidx.compose.material3)
     "studioImplementation"(libs.androidx.compose.ui.tooling.preview)
+    // The Music widget's light is COUI-Kit's (see ConeShader), and the helper draws it too. Only
+    // that one class runs there, so it goes without the rest of Compose, which would double the
+    // helper: the geometry is all it needs.
+    "helperImplementation"(libs.coui) { isTransitive = false }
+    "helperImplementation"(libs.androidx.compose.ui.geometry)
     // The ColorOS look. coui-material3 makes COUI components follow our MaterialTheme, so the
     // wallpaper's dynamic colour still drives the accent.
     "studioImplementation"(libs.coui)

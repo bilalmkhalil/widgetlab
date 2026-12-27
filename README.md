@@ -82,7 +82,7 @@ with its own icon.
 | | WidgetLab | WidgetLab Helper |
 | --- | --- | --- |
 | Package | `com.widgetlab.app` | `com.heytap.quicksearchbox` |
-| What it does | The catalog, each widget's options, the settings, updates | Draws the widgets, reads their data, handles the Toggles buttons, looks for new releases while WidgetLab is closed |
+| What it does | The catalog, each widget's options, the settings, updates | Draws the widgets, reads their data, handles the Toggles and Music buttons, looks for new releases while WidgetLab is closed |
 | What you see | Its own icon, and a place in recent apps | No icon and no screens of its own, only the widgets |
 | Permissions | Internet, notifications, installing its updates | The ones the widgets need |
 | Built for | Android 16 (`targetSdk` 36) | Android 9 (`targetSdk` 28), so that Wi-Fi and Bluetooth switch with one tap |
@@ -130,6 +130,7 @@ move like ColorOS 17.
 | **Memory** | How busy memory is, in a word and a row of ticks |
 | **Storage** | Free space, and how full the phone is, on a capacity bar |
 | **Today** | The day as a dial, the sun crossing by day and the moon by night, with the weather, humidity and air quality |
+| **Music** | The song that is playing, its cover and how far in it is, in the colour of the cover, with buttons to pause, skip and choose where it plays, and a bar to slide |
 | **Rain and hours** | The next twelve hours: temperature as a line, chance of rain as bars, and when it starts or stops |
 | **Countdown** | Days to a date you choose, one lit tick for each |
 | **Next up** | The next calendar event, how long until it, and the rest of the day |
@@ -137,7 +138,7 @@ move like ColorOS 17.
 | **Network speed** | Download and upload over the last minute |
 | **World clock** | Up to four cities, each under its own sky |
 | **Steps** | Today's steps and the week, each day filling up to your goal |
-| **Toggles** | Wi-Fi, Bluetooth, sound and flashlight buttons; one tap switches |
+| **Toggles** | Wi-Fi, Bluetooth, sound and flashlight buttons; one tap switches. The 4×2 also slides the media and ringtone volume |
 | **Month** | Every day of the month as a dot: gone, today, still to come |
 | **Phone** | Your phone at a glance: name, system, chip, memory, screen and uptime |
 
@@ -183,7 +184,7 @@ app/src/studio/    WidgetLab
   update/            Checking for, downloading and installing updates
 
 app/src/helper/    WidgetLab Helper
-  widget/            AppWidget plumbing, live updates, blur target, Toggles, ReleaseWatch
+  widget/            AppWidget plumbing, live updates, blur target, Toggles, Music, ReleaseWatch
   bridge/            Answering WidgetLab, and asking for permissions
 ```
 
@@ -250,7 +251,9 @@ WidgetLab itself asks to install the helper and its own updates, and to send a n
 update is out. The helper's permissions: network and Wi-Fi state, foreground service (for live updates) and
 boot-completed. These are asked for on the first run, and on the page of the widget that needs them: approximate
 location (Today, Rain and hours), calendar (Next up), physical activity (Steps), usage access (Data
-usage), and Bluetooth and Do Not Disturb access (Toggles). The approximate location goes to
+usage), Bluetooth and Do Not Disturb access (Toggles), and notification access (Music). Android tells only
+an app with notification access what is playing. The helper disconnects from the notifications as soon as
+Android connects it, and reads none of them. The approximate location goes to
 Open-Meteo for the weather. WidgetLab and the helper ask GitHub whether there is a newer release. Nothing else
 leaves the phone.
 
@@ -258,7 +261,21 @@ leaves the phone.
 
 <!-- changelog:start (filled in from CHANGELOG.md by tools/bump_version.py; edit it there) -->
 
-### Latest: 0.7.6 (2026-12-26)
+### Latest: 0.7.7 (2026-12-27)
+
+- **Music widget.** ColorOS's music alert as a widget: the song, its cover, and light flowing along the bar. Pause and skip answer at once, the cover turns over for the next song, and tapping the player's icon opens the player.
+- **A bar you can slide.** Slide or tap to go anywhere in the song. The bar gets thicker under your finger, leans along with it and springs back, as it does in the alert.
+- **Music at every size.** From 2×1 to 4×2. The 2×2 looks like the music tile of the control panel. With no player open you see the empty player, its buttons switched off.
+- **Shows where it plays.** The sound icon turns into earbuds or headphones when you connect them. Tap it to choose where the music plays.
+- **Colours from the cover.** The bar, its light and the edge of the widget take a soft shade of the album cover's main colour, and change with every song.
+- **Volume sliders in Toggles.** The 4×2 now has two sliders in place of the words: media above, ringtone below. Slide or tap to set the volume. They stretch a little when you pull past the end, as ColorOS's own do. With the ringtone all the way down the phone vibrates instead, and the Sound button shows it.
+- **Toggles with lit edges.** Every button and slider has the soft light along its edge that ColorOS's folders have, at every size.
+- **Notification access.** Android gives what is playing together with it. Switch it on from the Music page or in Permissions; WidgetLab never reads a notification.
+
+<details>
+<summary>Earlier releases</summary>
+
+### 0.7.6 (2026-12-26)
 
 - **Six Battery styles.** Ribbon, Skyline, Day ring, Bands, Until and Figures. Choose one on the Battery page, or in the list when you add it.
 - **Earbuds and watch in Battery.** Each joins with its own level when it connects, and leaves when it disconnects.
@@ -267,9 +284,6 @@ leaves the phone.
 - **Changelog in About.** Every release so far with its pictures, newest first. What's new shows only the latest one.
 - **Text that is easier to read.** Explanations across the app are larger, better spaced and shorter, and What's new has pictures.
 - Fixed: What's new went blank when the phone turned or changed between light and dark while it was open
-
-<details>
-<summary>Earlier releases</summary>
 
 ### 0.7.5 (2026-12-25)
 
@@ -315,12 +329,6 @@ leaves the phone.
 - Fixed: the Today widget's sun and sky were off after travelling, as they followed the phone's time zone
 - Fixed: on a very narrow 2×1 the Today widget could draw its figures at no size
 - Fixed: a rare race when the phone's location arrived late
-
-### 0.1.0 (2026-12-11)
-
-- **The first nine widgets.** System, Cores, Moon phase, Battery, Memory, Storage, Today, Month and Phone.
-- **Real live blur.** Widgets wear the launcher's own blur, so they blur what is behind them and move with the wallpaper.
-- **Three looks.** Live Blur, Dynamic Color or Solid, each with its own layout at every size.
 
 </details>
 

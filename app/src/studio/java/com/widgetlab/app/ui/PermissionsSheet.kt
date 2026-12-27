@@ -63,7 +63,8 @@ internal enum class Access(val title: String, val why: String, val permission: S
 
     NEARBY("Nearby devices", "Your earbuds and watch in Battery", Manifest.permission.BLUETOOTH_CONNECT),
 
-    // Android has no question for these two, only a switch in its Settings.
+    // Android has no question for these three, only a switch in its Settings.
+    MEDIA("Notification access", "What is playing, in Music. No notification is read. Opens Android's Settings.", null),
     USAGE("Usage access", "Your mobile data in Data\u00A0usage. Opens Android's Settings.", null),
     SILENCE("Do Not Disturb", "Lets Toggles silence the phone. Opens Android's Settings.", null);
 
@@ -72,13 +73,14 @@ internal enum class Access(val title: String, val why: String, val permission: S
 
     fun held(ctx: Context) = when (this) {
         NOTIFICATIONS -> UpdateCheckWorker.mayNotify(ctx)
+        MEDIA -> WidgetHelper.hasMedia(ctx)
         USAGE -> WidgetHelper.hasUsageAccess(ctx)
         SILENCE -> WidgetHelper.canSilence(ctx)
         else -> WidgetHelper.holds(ctx, permission!!)
     }
 
     companion object {
-        /** Those this phone knows. Not for the main thread: two of them are the helper's to say. */
+        /** Those this phone knows. Not for the main thread: three of them are the helper's to say. */
         fun all(ctx: Context) = entries.filter { it != NOTIFICATIONS || Build.VERSION.SDK_INT >= 33 }.associateWith { it.held(ctx) }
     }
 }
@@ -194,6 +196,7 @@ internal fun permissionsSheet(resumeTick: Int, hold: Boolean): Boolean {
                 if (i > 0) Divider()
                 AccessRow(access, yes, access.name in refused, colors) {
                     when {
+                        access == Access.MEDIA -> openMediaAccess(ctx)
                         access == Access.USAGE -> openUsageAccess(ctx)
                         access == Access.SILENCE -> openSilenceAccess(ctx)
                         // Android stops asking after a second no; its page for the app still can.

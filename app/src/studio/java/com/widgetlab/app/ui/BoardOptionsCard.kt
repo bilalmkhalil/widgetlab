@@ -1,6 +1,7 @@
 package com.widgetlab.app.ui
 
 import android.Manifest
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -20,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +57,7 @@ import com.itos.coui.textfield.UnderlinedTextField
 import com.widgetlab.app.bridge.Bridge
 import com.widgetlab.app.helper.WidgetHelper
 import com.widgetlab.app.engine.data.Cities
+import com.widgetlab.app.engine.data.MusicProvider
 import com.widgetlab.app.engine.model.Presets
 import com.widgetlab.app.engine.store.BoardOptions
 import com.widgetlab.app.engine.store.CountdownDate
@@ -132,6 +135,21 @@ internal fun BoardOptionsCard(designId: String, resumeTick: Int, colors: CouiPag
             })
         }
         "world_clock" -> Group(colors = colors) { ClockOptions(ctx, colors, changed) }
+        Presets.MUSIC_ID -> {
+            val allowed = remember(resumeTick) { WidgetHelper.hasMedia(ctx) }
+            var tried by rememberSaveable { mutableStateOf(false) }
+            if (!allowed) Group(colors = colors) {
+                Note(
+                    "Show what is playing",
+                    if (tried) {
+                        "Is the switch grey? Open App settings, tap the three dots at the top, choose Allow restricted settings, then try again."
+                    } else "Android gives this together with notification access. WidgetLab never reads your notifications.",
+                    colors,
+                )
+                GroupButton("Open Notification access") { openMediaAccess(ctx); tried = true }
+                if (tried) GroupButton("App settings") { openHelperInfo(ctx) }
+            }
+        }
         Presets.TOGGLES_ID -> Group(colors = colors) { ToggleOptions(ctx, resumeTick, colors, changed) }
     }
 }
@@ -162,8 +180,20 @@ private fun Permission(permission: String, button: String, colors: CouiPageColor
     }
     Note(what, if (refused) "$why If Android no longer asks, switch it on in the helper's settings." else why, colors)
     GroupButton(button) { ask.launch(permission) }
-    if (refused) GroupButton("App settings") {
-        runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${Bridge.HELPER}"))) }
+    if (refused) GroupButton("App settings") { openHelperInfo(ctx) }
+}
+
+private fun openHelperInfo(ctx: Context) {
+    runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${Bridge.HELPER}"))) }
+}
+
+/** The helper's own switch for it where the phone has such a page, else the list of apps. */
+internal fun openMediaAccess(ctx: Context) {
+    val own = Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+        .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, ComponentName(Bridge.HELPER, MusicProvider.LISTENER).flattenToString())
+    if (runCatching { ctx.startActivity(own) }.isFailure) {
+        runCatching { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+            .onFailure { toast(ctx, "Settings → Notification access → WidgetLab Helper") }
     }
 }
 

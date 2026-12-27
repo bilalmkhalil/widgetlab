@@ -11,6 +11,7 @@ import android.os.Process
 import com.widgetlab.app.engine.data.CalendarProvider
 import com.widgetlab.app.engine.data.Companions
 import com.widgetlab.app.engine.data.DataRegistry
+import com.widgetlab.app.engine.data.MusicProvider
 import com.widgetlab.app.engine.data.TogglesProvider
 import com.widgetlab.app.engine.data.UsageProvider
 import com.widgetlab.app.engine.data.WeatherProvider
@@ -55,6 +56,7 @@ class BridgeProvider : ContentProvider() {
                 Bridge.ACCESS -> Bundle().apply {
                     putBoolean(Bridge.USAGE, UsageProvider.hasAccess(ctx))
                     putBoolean(Bridge.SILENCE, TogglesProvider.canSilence(ctx))
+                    putBoolean(Bridge.MEDIA, MusicProvider.hasAccess(ctx))
                 }
                 Bridge.GRANTED -> {
                     CalendarProvider.forget()

@@ -115,6 +115,9 @@ object WidgetHelper {
     fun hasUsageAccess(ctx: Context) = call(ctx, Bridge.ACCESS)?.getBoolean(Bridge.USAGE) == true
     fun canSilence(ctx: Context) = call(ctx, Bridge.ACCESS)?.getBoolean(Bridge.SILENCE) == true
 
+    /** Whether the helper may see what is playing. */
+    fun hasMedia(ctx: Context) = call(ctx, Bridge.ACCESS)?.getBoolean(Bridge.MEDIA) == true
+
     /** A permission was answered with yes: have the helper read what it opens. */
     suspend fun granted(ctx: Context) = withContext(Dispatchers.IO) { call(ctx, Bridge.GRANTED) }
 

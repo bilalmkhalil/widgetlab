@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/gen_music_views.py. -->
+<!-- The icon in the middle of the round button. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/music_toggle" android:inset="21.2%" />
