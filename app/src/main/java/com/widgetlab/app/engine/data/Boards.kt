@@ -194,7 +194,7 @@ private fun grouped(n: Int) = String.format(Locale.getDefault(), "%,d", n)
 
 private fun shortDate(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()))
 
-private inline fun <reified T> MutableMap<String, String>.board(key: String, value: T) {
+internal inline fun <reified T> MutableMap<String, String>.board(key: String, value: T) {
     put(key, BoardJson.encodeToString(kotlinx.serialization.serializer<T>(), value))
 }
 

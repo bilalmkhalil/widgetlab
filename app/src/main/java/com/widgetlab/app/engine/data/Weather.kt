@@ -55,6 +55,7 @@ object WeatherProvider : DataProvider {
         "weather.temp" to "Temperature now (18)",
         "weather.unit" to "C or F",
         "weather.sky" to "The weather in a word (Sunny)",
+        "weather.code" to "The weather as the WMO numbers it (2)",
         "weather.humidity" to "Relative humidity (52%)",
         "weather.aqi" to "US air quality index (45)",
         "weather.aqi_label" to "Air quality in a word (Good)",
@@ -185,6 +186,7 @@ object WeatherProvider : DataProvider {
             out["weather.temp"] = s.temp.roundToInt().toString()
             out["weather.unit"] = s.unit
             out["weather.sky"] = describe(s.code, day)
+            out["weather.code"] = s.code.toString()
             out["weather.humidity"] = "${s.humidity}%"
             out["weather.aqi"] = s.aqi?.toString() ?: "--"
             out["weather.aqi_label"] = s.aqi?.let { aqiLabel(it) } ?: "Air"
@@ -329,9 +331,10 @@ object WeatherProvider : DataProvider {
         }
     }
 
+    internal fun usesFahrenheit() = Locale.getDefault().country in setOf("US", "LR", "MM", "BS", "KY", "PW", "FM", "MH")
+
     private fun fetch(lat: Double, lon: Double): Snapshot? {
-        val country = Locale.getDefault().country
-        val fahrenheit = country in setOf("US", "LR", "MM", "BS", "KY", "PW", "FM", "MH")
+        val fahrenheit = usesFahrenheit()
         val unit = if (fahrenheit) "F" else "C"
         val at = "latitude=%.2f&longitude=%.2f".format(Locale.US, lat, lon)
         val f = get(
@@ -393,7 +396,7 @@ object WeatherProvider : DataProvider {
         this[k]?.let { runCatching { it.jsonPrimitive.doubleOrNull }.getOrNull() }
 
     /** WMO weather codes, in one short word so it fits beside the temperature on a 2x2. */
-    private fun describe(code: Int, day: Boolean): String = when (code) {
+    internal fun describe(code: Int, day: Boolean): String = when (code) {
         0 -> if (day) "Sunny" else "Clear"
         1 -> "Fair"
         2 -> "Cloudy"

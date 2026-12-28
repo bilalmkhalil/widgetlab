@@ -127,9 +127,9 @@ internal fun isWide(index: Int) = index % 3 == 2
  * only fills in if somebody keeps asking. One second is the preview's own beat; a placed widget
  * is slower, since this only runs while the page is actually on screen.
  */
-internal suspend fun liveValues(ctx: Context, live: Boolean, onValues: (Map<String, String>) -> Unit) {
+internal suspend fun liveValues(ctx: Context, live: Boolean, cities: Boolean = false, onValues: (Map<String, String>) -> Unit) {
     while (true) {
-        onValues(withContext(Dispatchers.Default) { WidgetHelper.values(ctx) })
+        onValues(withContext(Dispatchers.Default) { WidgetHelper.values(ctx, cities) })
         if (!live) return
         delay(1_000L)
     }
@@ -246,14 +246,16 @@ internal fun DesignDetailPage(
     colors: CouiPageColors,
 ) {
     val ctx = LocalContext.current
-    // Battery comes in styles, each drawn by a design of its own; every other widget is just itself.
+    // Some come in styles, each drawn by a design of its own; every other widget is just itself.
     var chosen by rememberSaveable(designId) { mutableStateOf(designId) }
     val design = remember(chosen) { DesignRepository.find(ctx, chosen) }
     // Always re-read here, as on the home page (which always has a live design on it): the
     // CPU test alone left System, memory and the rest frozen on their first reading.
     val live = true
-    val values by produceState(emptyMap<String, String>(), resumeTick, designId, live) {
-        liveValues(ctx, live) { value = it }
+    // Only this style has the cities sent for their weather, so only on its page are they asked about.
+    val cities = chosen == Presets.WEATHER_CLOCK_TWO_ID
+    val values by produceState(emptyMap<String, String>(), resumeTick, designId, live, cities) {
+        liveValues(ctx, live, cities) { value = it }
     }
     val sizes = remember { WidgetSizes.gallery(ctx) }
     val own = remember(design, sizes) { sizesFor(design, sizes) }
@@ -274,7 +276,7 @@ internal fun DesignDetailPage(
 
     // Today's weather needs the phone's approximate location; asked for here, on its own page,
     // where it is plain what it is for.
-    val wantsLocation = design.id == "day_arc" || design.id == "hours"
+    val wantsLocation = design.id in WANTS_LOCATION
     var located by remember(resumeTick) { mutableStateOf(WidgetHelper.holds(ctx, Manifest.permission.ACCESS_COARSE_LOCATION)) }
     val askLocation = rememberLauncherForActivityResult(WidgetHelper.Ask()) { granted ->
         located = granted
@@ -381,12 +383,19 @@ internal fun DesignDetailPage(
                 if (wantsLocation && !located) {
                     Divider()
                     Note(
-                        if (design.id == "hours") "The forecast needs your location" else "The weather and sunrise need your location",
+                        when (design.id) {
+                            "hours" -> "The forecast needs your location"
+                            "day_arc" -> "The weather and sunrise need your location"
+                            // The sizes on this page have none.
+                            "clock_roman" -> "At 4×1 it shows the weather, which needs your location"
+                            else -> "The weather needs your location"
+                        },
                         "It is rounded to about a kilometre and sent to Open-Meteo, a free weather service, about " +
-                            "every five minutes while the screen is on. Nothing else is sent.",
+                            "every five minutes while the screen is on. " +
+                            if (design.id == Presets.WEATHER_CLOCK_TWO_ID) "The two cities are sent too, and nothing else." else "Nothing else is sent.",
                         colors,
                     )
-                    GroupButton("Allow approximate location") { askLocation.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }
+                    GroupButton("Allow approximate location") { WidgetHelper.ask(ctx, askLocation, Manifest.permission.ACCESS_COARSE_LOCATION) }
                 }
                 if (design.id == "day_arc") {
                     Divider()
@@ -399,8 +408,8 @@ internal fun DesignDetailPage(
                     }
                 }
             }
-            if (designId == Presets.battery.id) BatteryStyleCard(chosen, own[start], colors) { chosen = it }
-            BoardOptionsCard(designId, resumeTick, colors)
+            Presets.stylesOf(designId)?.let { StyleCard(it, chosen, own[start], colors) { id -> chosen = id } }
+            BoardOptionsCard(chosen, resumeTick, colors)
             // Room under the card for the Add button, which floats over the page.
             Spacer(Modifier.height(inner.calculateBottomPadding() + 92.dp))
         }
@@ -423,6 +432,11 @@ internal fun DesignDetailPage(
         }
     }
 }
+
+/** The widgets that show the weather where the phone is. */
+private val WANTS_LOCATION = setOf(
+    "day_arc", "hours", "clock_weather", "clock_marks", "clock_roman", "weather_clock", Presets.WEATHER_CLOCK_TWO_ID, "weather_clock_sky",
+)
 
 /** The picture panel's height. */
 private val HERO_HEIGHT = 340.dp

@@ -55,7 +55,7 @@ import com.itos.coui.text.Text as CouiText
 internal enum class Access(val title: String, val why: String, val permission: String?) {
     NOTIFICATIONS("Notifications", "Tells you when a new version is out", "android.permission.POST_NOTIFICATIONS"),
     LOCATION(
-        "Approximate location", "Weather in Today and Rain\u00A0and\u00A0hours. Sent only to the weather service.",
+        "Approximate location", "Weather in Today, Rain\u00A0and\u00A0hours and the clocks. Sent only to the weather service.",
         Manifest.permission.ACCESS_COARSE_LOCATION,
     ),
     CALENDAR("Calendar", "Your next event in Next\u00A0up. Stays on this phone.", Manifest.permission.READ_CALENDAR),

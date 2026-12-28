@@ -5,9 +5,14 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.*
 import com.widgetlab.app.engine.data.BoardJson
+import com.widgetlab.app.engine.data.ClocksData
+import com.widgetlab.app.engine.data.ClocksProvider
 import com.widgetlab.app.engine.data.TogglesData
+import com.widgetlab.app.engine.model.Element
 import com.widgetlab.app.engine.model.GraphicKind
+import com.widgetlab.app.engine.model.Presets
 import com.widgetlab.app.engine.render.BoardPainter
+import com.widgetlab.app.engine.render.PhoneFonts
 import com.widgetlab.app.engine.render.ResolvedPalette
 import com.widgetlab.app.engine.render.WidgetRenderer
 import java.io.File
@@ -38,6 +43,15 @@ class BoardSvgReceiver : BroadcastReceiver() {
                         BoardPainter(c, w, BoardPainter.TWO, pal, mode == "blur", oneRow = false).draw(kinds.getValue(id), json)
                         File(dir, "$name.svg").writeText(c.svg(w, BoardPainter.TWO))
                     }
+                }
+                val clocks = (Presets.clockStyles + Presets.weatherClockStyles).map { it.second } + Presets.find("city_clock")!!
+                for (design in clocks) for (mode in listOf("dark", "light", "blur")) for ((size, px) in listOf("4x2" to 1050f, "2x2" to 478f)) {
+                    val name = "${design.id}_0_${mode}_$size"
+                    val w = px / 506f * BoardPainter.TWO
+                    val c = SvgCanvas(name)
+                    val painter = BoardPainter(c, w, BoardPainter.TWO, WidgetRenderer.boardPalette(context, design.id, mode), mode == "blur", oneRow = false)
+                    painter.draw((design.root as Element.Column).children.filterIsInstance<Element.Graphic>().first().kind, ClocksData.sampleValues.getValue(ClocksProvider.KEY))
+                    File(dir, "$name.svg").writeText(c.svg(w, BoardPainter.TWO))
                 }
                 File(dir, "done.txt").writeText("ok")
             } catch (t: Throwable) {
@@ -85,6 +99,11 @@ private class SvgCanvas(private val id: String) : Canvas(Bitmap.createBitmap(8, 
 
     override fun save(): Int { levels.add(Level()); return super.save() }
     override fun saveLayer(bounds: RectF?, paint: Paint?): Int { levels.add(Level()); return super.save() }
+    override fun saveLayerAlpha(l: Float, t: Float, r: Float, b: Float, alpha: Int): Int {
+        levels.add(Level())
+        open("<g opacity=\"${f(alpha / 255f)}\">")
+        return super.save()
+    }
     override fun restore() {
         val l = levels.removeLast()
         repeat(l.opens) { l.out.append("</g>") }
@@ -92,7 +111,8 @@ private class SvgCanvas(private val id: String) : Canvas(Bitmap.createBitmap(8, 
         super.restore()
     }
     override fun translate(dx: Float, dy: Float) { open("<g transform=\"translate(${f(dx)} ${f(dy)})\">"); super.translate(dx, dy) }
-    override fun scale(sx: Float, sy: Float) { if (sx != 1f || sy != 1f) open("<g transform=\"scale(${String.format(Locale.US, "%.4f", sx)})\">"); super.scale(sx, sy) }
+    override fun scale(sx: Float, sy: Float) { if (sx != 1f || sy != 1f) open("<g transform=\"scale(${String.format(Locale.US, if (sx == sy) "%.4f" else "%.4f %.4f", sx, sy)})\">"); super.scale(sx, sy) }
+    override fun rotate(degrees: Float) { open("<g transform=\"rotate(${f(degrees)})\">"); super.rotate(degrees) }
     override fun clipRect(l: Float, t: Float, r: Float, b: Float): Boolean {
         val k = next()
         defs.append("<clipPath id=\"$k\"><rect x=\"${f(l)}\" y=\"${f(t)}\" width=\"${f(r - l)}\" height=\"${f(b - t)}\"></rect></clipPath>")
@@ -124,7 +144,7 @@ private class SvgCanvas(private val id: String) : Canvas(Bitmap.createBitmap(8, 
         if (s is LinearGradient) return gradient(s).let {
             if (p.style == Paint.Style.STROKE) " fill=\"none\" stroke=\"$it\" stroke-width=\"${f(p.strokeWidth)}\"" else " fill=\"$it\""
         }
-        return if (p.style == Paint.Style.STROKE) " fill=\"none\" stroke=\"${hex(p.color)}\"${alpha(p.color, "stroke-opacity")} stroke-width=\"${f(p.strokeWidth)}\" stroke-linecap=\"round\" stroke-linejoin=\"round\""
+        return if (p.style == Paint.Style.STROKE) " fill=\"none\" stroke=\"${hex(p.color)}\"${alpha(p.color, "stroke-opacity")} stroke-width=\"${f(p.strokeWidth)}\" stroke-linecap=\"${p.strokeCap.name.lowercase()}\" stroke-linejoin=\"${p.strokeJoin.name.lowercase()}\""
         else " fill=\"${hex(p.color)}\"${alpha(p.color, "fill-opacity")}"
     }
 
@@ -170,6 +190,9 @@ private class SvgCanvas(private val id: String) : Canvas(Bitmap.createBitmap(8, 
         val anchor = when (paint.textAlign) { Paint.Align.CENTER -> " text-anchor=\"middle\""; Paint.Align.RIGHT -> " text-anchor=\"end\""; else -> "" }
         val ls = if (paint.letterSpacing != 0f) " letter-spacing=\"${f(paint.letterSpacing * paint.textSize)}\"" else ""
         val s = text.replace("&", "&amp;").replace("<", "&lt;")
-        out.append("<text x=\"${f(x)}\" y=\"${f(y)}\" font-size=\"${f(paint.textSize)}\" font-weight=\"${paint.typeface?.weight ?: 400}\"$anchor$ls${style(paint)}>$s</text>")
+        // Set narrower, round the point it is drawn from.
+        val thin = if (paint.textScaleX != 1f) " transform=\"translate(${f(x)} 0) scale(${f(paint.textScaleX)} 1) translate(${f(-x)} 0)\"" else ""
+        val face = if (paint.typeface === PhoneFonts.roman) " font-family=\"Noto Serif, serif\"" else ""
+        out.append("<text$thin$face x=\"${f(x)}\" y=\"${f(y)}\" font-size=\"${f(paint.textSize)}\" font-weight=\"${paint.typeface?.weight ?: 400}\"$anchor$ls${style(paint)}>$s</text>")
     }
 }

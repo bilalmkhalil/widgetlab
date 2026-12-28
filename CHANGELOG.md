@@ -2,6 +2,14 @@
 
 Every release of WidgetLab, newest first. How the version number is chosen: [docs/VERSIONING.md](docs/VERSIONING.md).
 
+## 0.7.8 (2026-12-28)
+
+- **City clock.** A dial for each of your cities, dark where it is night. The 2×2 has one large dial, the 4×2 four, each with its day and how many hours it is away.
+- **Clock in five styles.** Weather, Marks, Roman, Digits and Alarm. Choose one on the Clock page. Alarm shows your next alarm and how long until it.
+- **Weather clock.** Tall digits behind the hands, with the date and the weather. Plain, for two cities side by side, or on a sky that follows the weather.
+- **Hands that move.** The hands turn by themselves on the Home screen, the second hand too, in Live Blur, Dynamic Color and Solid.
+- Fixed: allowing location, calendar or steps without the widget helper closed WidgetLab. It now offers to install the helper
+
 ## 0.7.7.1 (2026-12-28)
 
 - **Buttons that press.** The round buttons of Toggles answer as those of the control center do: they sink and light up under your finger, spring back, and change colour as you let go. At every size.

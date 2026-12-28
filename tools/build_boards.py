@@ -168,6 +168,41 @@ def toggles(src: Path) -> str:
   }''')
 
 
+def clocks(src: Path) -> str:
+    '''City clock, Clock and Weather clock on one board, in every style.'''
+    def tile(id_, mode, size, cap=""):
+        svg = (src / f"{id_}_0_{mode}_{size}.svg").read_text()
+        w = svg.split('width="', 1)[1].split('"', 1)[0]
+        return captioned(f'<div style="position: relative; flex: 0 0 auto; width: {w}px; height: 288px; border-radius: 48px; overflow: hidden; '
+                         f'{TILE[mode]}; box-shadow: {SHADOW.get(mode, "0 6px 20px rgba(20,20,22,0.10)")}">\n{svg}\n</div>', cap)
+
+    def rows(*r):
+        return '<div style="display: flex; flex-direction: column; gap: 24px">\n' + "\n".join(r) + "\n</div>"
+
+    head = '''<header style="display: flex; flex-direction: column; gap: 8px; max-width: 800px">
+<h1 style="margin: 0; font-size: 40px; font-weight: 600; letter-spacing: -0.8px">Clock widgets in the app</h1>
+<p style="margin: 0; font-size: 17px; line-height: 1.5; color: #5C5C66">Three widgets after ColorOS 17’s own clocks. On the Home screen Android turns the hands, seconds too, so they move by themselves.</p>
+</header>'''
+    body = "\n".join([
+        head,
+        sec("City clock", "one dial on the 2 × 2, four on the 4 × 2; of several, those where it is night are dark",
+            row([tile("city_clock", "dark", "4x2", "4 × 2 dark"), tile("city_clock", "dark", "2x2", "2 × 2 dark"), tile("city_clock", "light", "2x2", "2 × 2 light")])),
+        sec("Clock", "five styles, chosen on its page", rows(
+            row([tile("clock_weather", "dark", "4x2", "Weather"), tile("clock_marks", "dark", "2x2", "Marks"), tile("clock_roman", "dark", "2x2", "Roman")]),
+            row([tile("clock_weather", "light", "4x2", "Weather, light"), tile("clock_digits", "light", "2x2", "Digits"), tile("clock_alarm", "light", "2x2", "Alarm: the next one and how long until it")]))),
+        sec("Weather clock", "three styles; Sky takes its colours from the weather, by day and by night", rows(
+            row([tile("weather_clock", "light", "4x2", "Plain, light"), tile("weather_clock", "dark", "2x2", "Plain, dark"), tile("weather_clock_sky", "dark", "2x2", "Sky")]),
+            row([tile("weather_clock_two", "dark", "4x2", "Two cities"), tile("weather_clock_two", "dark", "2x2", "Two cities, dark"), tile("weather_clock_two", "light", "2x2", "Two cities, light")]))),
+        sec("Live Blur", "in white, with the second hand blue; only the widget itself has a lit edge", rows(
+            wall([tile("city_clock", "blur", "4x2"), tile("weather_clock_two", "blur", "2x2"), tile("weather_clock_sky", "blur", "2x2")]),
+            wall([tile("weather_clock", "blur", "4x2"), tile("clock_weather", "blur", "2x2"), tile("clock_alarm", "blur", "2x2")]))),
+    ])
+    return page("Clock widgets", CLOCKS_H, body)
+
+
+CLOCKS_H = 2960
+
+
 def main(src: Path, out: Path):
     out.mkdir(parents=True, exist_ok=True)
 
@@ -197,7 +232,8 @@ def main(src: Path, out: Path):
                           sec("Live Blur", "on the wallpaper, drawn all in white", wall([tile(id_, 0, "blur", "4x2"), tile(id_, 0, "blur", "2x2")]))])
         (out / f"{file}.dc.html").write_text(page(name, H, body))
     (out / "TogglesWidget.dc.html").write_text(toggles(src))
-    print("built", len(BOARDS) + 1, "boards")
+    (out / "ClockWidgets.dc.html").write_text(clocks(src))
+    print("built", len(BOARDS) + 2, "boards")
 
 
 if __name__ == "__main__":

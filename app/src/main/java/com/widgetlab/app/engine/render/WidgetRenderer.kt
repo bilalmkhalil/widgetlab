@@ -677,7 +677,9 @@ internal class LayoutEngine(
             GraphicKind.HOURS, GraphicKind.COUNTDOWN, GraphicKind.NEXT_UP, GraphicKind.DATA_USAGE,
             GraphicKind.NET_SPEED, GraphicKind.STEPS, GraphicKind.WORLD_CLOCK, GraphicKind.TOGGLES, GraphicKind.MUSIC,
             GraphicKind.BATTERY_RIBBON, GraphicKind.BATTERY_SKYLINE, GraphicKind.BATTERY_RING, GraphicKind.BATTERY_BANDS,
-            GraphicKind.BATTERY_UNTIL, GraphicKind.BATTERY_FIGURES -> {
+            GraphicKind.BATTERY_UNTIL, GraphicKind.BATTERY_FIGURES,
+            GraphicKind.CITY_CLOCK, GraphicKind.CLOCK_MARKS, GraphicKind.CLOCK_ROMAN, GraphicKind.CLOCK_DIGITS,
+            GraphicKind.CLOCK_ALARM, GraphicKind.WEATHER_CLOCK, GraphicKind.WEATHER_CLOCK_TWO, GraphicKind.WEATHER_CLOCK_SKY -> {
                 c.save()
                 c.translate(x, y)
                 BoardPainter(
@@ -1524,7 +1526,7 @@ internal class LayoutEngine(
         fun paint(size: Float, weight: Int, color: Int = Color.WHITE) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = size
             this.color = color
-            typeface = Typeface.create(Typeface.DEFAULT, weight, false)
+            typeface = PhoneFonts.sans(weight)
         }
         val capBounds = android.graphics.Rect()
         fun cap(p: Paint): Float { p.getTextBounds("H", 0, 1, capBounds); return capBounds.height().toFloat() }

@@ -62,6 +62,7 @@ class HomeStandInActivity : Activity() {
         // `--es look SOLID`, for the looks without blur.
         intent.getStringExtra("look")?.let { AppSettings.setLook(this, WidgetLook.valueOf(it)) }
         val design = Presets.find(intent.getStringExtra("design")) ?: Presets.all.last()
+        com.widgetlab.app.engine.data.CityWeather.wanted = { design.id == Presets.WEATHER_CLOCK_TWO_ID }
         // Every size it can be dragged to, the usual two first.
         // `--ez drag true`: each goes through all the sizes, one after the other, as under a finger.
         val drag = intent.getBooleanExtra("drag", false)
@@ -115,6 +116,8 @@ class HomeStandInActivity : Activity() {
                         }
                     }
                 }
+                // `--ez once true`: sent a single time, for what the launcher moves by itself.
+                if (intent.getBooleanExtra("once", false)) break
                 turn.tryAcquire(1_000, TimeUnit.MILLISECONDS)
                 turn.drainPermits()
             }

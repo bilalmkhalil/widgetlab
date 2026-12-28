@@ -62,6 +62,8 @@ import com.widgetlab.app.engine.data.BatteryData
 import com.widgetlab.app.engine.data.BoardJson
 import com.widgetlab.app.engine.data.ClockCity
 import com.widgetlab.app.engine.data.ClockData
+import com.widgetlab.app.engine.data.ClocksData
+import com.widgetlab.app.engine.data.ClocksProvider
 import com.widgetlab.app.engine.data.MusicData
 import com.widgetlab.app.engine.data.TogglesData
 import com.widgetlab.app.engine.model.Presets
@@ -83,6 +85,11 @@ import com.itos.coui.text.Text as CouiText
  * the app draws them everywhere, so they are in the chosen look and in the phone's light or dark.
  */
 internal fun pictureOf(change: String): (@Composable (CouiPageColors) -> Unit)? = when (change) {
+    "City clock" -> { c -> CitiesPicture(c) }
+    "Clock in five styles" -> { c -> ClocksPicture(c) }
+    "Weather clock" -> { c -> WeatherClocksPicture(c) }
+    "Hands that move" -> { c -> HandsPicture(c) }
+
     "Buttons that press" -> { c -> PressPicture(c) }
     "Icons from the control center" -> { c -> IconsPicture(c) }
     "Accent or multicolour" -> { c -> ColoursPicture(c) }
@@ -106,6 +113,58 @@ internal fun pictureOf(change: String): (@Composable (CouiPageColors) -> Unit)? 
 }
 
 private val EDGE = 16.dp
+
+@Composable
+private fun CitiesPicture(colors: CouiPageColors) = Stage {
+    val design = remember { Presets.find("city_clock")!! }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Tile(design, 4, 2, ClocksData.sampleValues, colors, Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Tile(design, 2, 2, ClocksData.sampleValues, colors, Modifier.weight(1f))
+            Tile(design, 2, 1, ClocksData.sampleValues, colors, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun ClocksPicture(colors: CouiPageColors) = Stage {
+    val styles = remember { Presets.clockStyles.map { it.second } }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (d in styles.take(3)) Tile(d, 2, 2, ClocksData.sampleValues, colors, Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (d in styles.drop(3)) Tile(d, 2, 2, ClocksData.sampleValues, colors, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun WeatherClocksPicture(colors: CouiPageColors) = Stage {
+    val styles = remember { Presets.weatherClockStyles.map { it.second } }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Tile(styles[1], 4, 2, ClocksData.sampleValues, colors, Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (i in listOf(0, 2)) Tile(styles[i], 2, 2, ClocksData.sampleValues, colors, Modifier.weight(1f))
+        }
+    }
+}
+
+/** The clock as it is right now, its second hand moving once a second as it does on the Home screen. */
+@Composable
+private fun HandsPicture(colors: CouiPageColors) = Stage {
+    val ctx = LocalContext.current
+    val still = remember { Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    var second by remember { mutableIntStateOf(ClocksData.SAMPLE.second.coerceAtLeast(0)) }
+    LaunchedEffect(still) {
+        while (!still) {
+            delay(1_000)
+            second = (second + 1) % 60
+        }
+    }
+    val values = remember(second) { mapOf(ClocksProvider.KEY to BoardJson.encodeToString(ClocksData.serializer(), ClocksData.SAMPLE.copy(second = second))) }
+    Tile(remember { Presets.clockStyles.first { it.first == "Marks" }.second }, 4, 2, values, colors, Modifier.fillMaxWidth())
+}
 
 /** One button after the other pressed, as [TogglePress] has it on the Home screen: it sinks, springs back and changes. */
 @Composable

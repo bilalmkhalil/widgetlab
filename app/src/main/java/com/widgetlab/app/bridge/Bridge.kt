@@ -21,7 +21,7 @@ object Bridge {
     const val EXPORT = "export"
     /** WidgetLab's choices, a Bundle per file; the helper saves them and redraws the widgets. */
     const val APPLY = "apply"
-    /** The live values the widgets are drawn from, as strings. */
+    /** The live values the widgets are drawn from, as strings. With [CITIES], the weather in the two cities too. */
     const val VALUES = "values"
     /** Whether each access that is not an ordinary permission is held, as booleans. */
     const val ACCESS = "access"
@@ -34,6 +34,8 @@ object Bridge {
     const val NEWS_AUTHORITY = "com.widgetlab.app.news"
 
     const val FORCE = "force"
+    /** The two-city Weather clock is on screen, so its cities may be sent for their weather. */
+    const val CITIES = "cities"
     const val USAGE = "usage"
     const val SILENCE = "silence"
     const val MEDIA = "media"

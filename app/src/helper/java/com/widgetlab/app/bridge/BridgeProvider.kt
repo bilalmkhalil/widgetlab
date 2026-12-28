@@ -9,6 +9,7 @@ import android.os.Binder
 import android.os.Bundle
 import android.os.Process
 import com.widgetlab.app.engine.data.CalendarProvider
+import com.widgetlab.app.engine.data.CityWeather
 import com.widgetlab.app.engine.data.Companions
 import com.widgetlab.app.engine.data.DataRegistry
 import com.widgetlab.app.engine.data.MusicProvider
@@ -51,6 +52,7 @@ class BridgeProvider : ContentProvider() {
                     Bundle()
                 }
                 Bridge.VALUES -> Bundle().apply {
+                    if (extras?.getBoolean(Bridge.CITIES) == true) CityWeather.looking()
                     for ((k, v) in DataRegistry.collect(ctx)) putString(k, v)
                 }
                 Bridge.ACCESS -> Bundle().apply {

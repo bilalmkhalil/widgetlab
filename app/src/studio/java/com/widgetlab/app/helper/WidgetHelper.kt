@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.util.Log
+import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContract
 import com.widgetlab.app.BuildConfig
 import com.widgetlab.app.bridge.Bridge
@@ -103,9 +104,10 @@ object WidgetHelper {
     /**
      * The live values the previews are drawn from: the helper's, since it holds the permissions and
      * the history. Without it, what any app can read, so the catalog is not blank meanwhile.
+     * [cities] only while the two-city Weather clock is on screen: it has those cities sent.
      */
-    fun values(ctx: Context): Map<String, String> {
-        val b = call(ctx, Bridge.VALUES) ?: return DataRegistry.collect(ctx)
+    fun values(ctx: Context, cities: Boolean = false): Map<String, String> {
+        val b = call(ctx, Bridge.VALUES, Bundle().apply { putBoolean(Bridge.CITIES, cities) }) ?: return DataRegistry.collect(ctx)
         return b.keySet().associateWith { b.getString(it).orEmpty() }
     }
 
@@ -137,6 +139,11 @@ object WidgetHelper {
                 0,
             )
         }.isSuccess
+    }
+
+    /** Has the helper ask Android for [permission]; without a helper, asks for that first. */
+    fun ask(ctx: Context, by: ActivityResultLauncher<String>, permission: String) {
+        if (state(ctx) == State.READY) by.launch(permission) else HelperInstaller.nudge()
     }
 
     /** Asks for a permission on the helper's behalf: Android's own question, answered yes or no. */

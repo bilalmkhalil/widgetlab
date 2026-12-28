@@ -79,7 +79,7 @@ internal fun BoardOptionsCard(designId: String, resumeTick: Int, colors: CouiPag
     /** The placed widgets follow every change at once; the preview above re-reads by itself. */
     val changed: () -> Unit = { scope.launch { WidgetHelper.updateAll(ctx, force = false) } }
     when (designId) {
-        Presets.battery.id -> {
+        in Presets.batteryStyles.map { it.second.id } -> {
             var allowed by remember(resumeTick) { mutableStateOf(WidgetHelper.holds(ctx, Manifest.permission.BLUETOOTH_CONNECT)) }
             if (!allowed) Group(colors = colors) {
                 Permission(
@@ -134,7 +134,28 @@ internal fun BoardOptionsCard(designId: String, resumeTick: Int, colors: CouiPag
                 BoardOptions.setStepGoal(ctx, goal); changed()
             })
         }
-        "world_clock" -> Group(colors = colors) { ClockOptions(ctx, colors, changed) }
+        "world_clock" -> Group(colors = colors) {
+            CityOptions(ctx, colors, "Smaller sizes show the first two cities.", changed)
+            Divider()
+            var four by remember { mutableStateOf(BoardOptions.clockFour(ctx)) }
+            SwitchRow("Four cities on the 2×2", "When off, it shows two with their skies", colors, four) {
+                four = it
+                BoardOptions.setClockFour(ctx, it)
+                changed()
+            }
+        }
+        "city_clock" -> Group(colors = colors) {
+            CityOptions(ctx, colors, "The 2×2 shows the first city. World clock and Weather clock use the same cities.", changed)
+            Spacer(Modifier.height(4.dp))
+        }
+        Presets.WEATHER_CLOCK_TWO_ID -> Group(colors = colors) {
+            CityOptions(
+                ctx, colors,
+                "It shows the first two cities. Their weather comes from Open-Meteo, which is sent the cities. World clock and City clock use the same cities.",
+                changed,
+            )
+            Spacer(Modifier.height(4.dp))
+        }
         Presets.MUSIC_ID -> {
             val allowed = remember(resumeTick) { WidgetHelper.hasMedia(ctx) }
             var tried by rememberSaveable { mutableStateOf(false) }
@@ -179,7 +200,7 @@ private fun Permission(permission: String, button: String, colors: CouiPageColor
         onAnswer(it)
     }
     Note(what, if (refused) "$why If Android no longer asks, switch it on in the helper's settings." else why, colors)
-    GroupButton(button) { ask.launch(permission) }
+    GroupButton(button) { WidgetHelper.ask(ctx, ask, permission) }
     if (refused) GroupButton("App settings") { openHelperInfo(ctx) }
 }
 
@@ -323,19 +344,18 @@ private fun CountdownOptions(ctx: Context, colors: CouiPageColors, changed: () -
     }
 }
 
-// ---------------------------------------------------------------- world clock
+// ---------------------------------------------------------------- the cities of the clocks
 
 @Composable
-private fun ClockOptions(ctx: Context, colors: CouiPageColors, changed: () -> Unit) {
+private fun CityOptions(ctx: Context, colors: CouiPageColors, note: String, changed: () -> Unit) {
     var cities by remember { mutableStateOf(BoardOptions.cities(ctx).filter { Cities.find(it) != null }.take(4)) }
-    var four by remember { mutableStateOf(BoardOptions.clockFour(ctx)) }
     var picking by remember { mutableStateOf(-1) }
     fun save(next: List<String>) {
         cities = next
         BoardOptions.setCities(ctx, next)
         changed()
     }
-    Note("Smaller sizes show the first two cities.", colors)
+    Note(note, colors)
     cities.forEachIndexed { i, id ->
         Divider()
         Item(
@@ -349,16 +369,10 @@ private fun ClockOptions(ctx: Context, colors: CouiPageColors, changed: () -> Un
             },
         )
     }
-    Divider()
     if (cities.size < 4) {
+        Divider()
         Spacer(Modifier.height(10.dp))
         GroupButton("Add a city") { picking = cities.size }
-        Divider()
-    }
-    SwitchRow("Four cities on the 2×2", "When off, it shows two with their skies", colors, four) {
-        four = it
-        BoardOptions.setClockFour(ctx, it)
-        changed()
     }
     val items = remember(cities, picking) {
         // Not a city that is already up, under its own name or as the phone's own.

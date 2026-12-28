@@ -50,7 +50,6 @@ import com.itos.coui.scroll.rememberCouiOverscrollEffect
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.topappbar.TopAppBar
 import com.widgetlab.app.bridge.Bridge
-import com.widgetlab.app.engine.data.BatteryData
 import com.widgetlab.app.engine.model.Presets
 import com.widgetlab.app.engine.store.DesignRepository
 import com.widgetlab.app.helper.WidgetHelper
@@ -91,10 +90,11 @@ private const val TILE_H_DP = 160f
 private fun PickerScreen(current: String, onSave: (String) -> Unit, onCancel: () -> Unit) {
     val ctx = LocalContext.current
     val colors = CouiPageDefaults.themeColors()
-    // Every style of Battery on its own here: this is where the one placed is chosen or changed.
+    // Every style on its own here: this is where the one placed is chosen or changed.
     val designs = remember {
-        Presets.batteryStyles.map { (style, d) -> "${d.name}, $style" to d } +
-            DesignRepository.all(ctx).filter { it.id != Presets.battery.id }.map { it.name to it }
+        DesignRepository.all(ctx).flatMap { d ->
+            Presets.stylesOf(d.id)?.map { (style, s) -> "${s.name}, $style" to s } ?: listOf(d.name to d)
+        }
     }
     var designId by remember { mutableStateOf(current) }
     val values by produceState(emptyMap<String, String>()) {
@@ -168,8 +168,7 @@ private fun PickerScreen(current: String, onSave: (String) -> Unit, onCancel: ()
                         contentAlignment = Alignment.Center,
                     ) {
                         val scale = maxWidth.value / TILE_DP
-                        // Battery's with earbuds and a watch connected, which is what sets its styles apart.
-                        val shown = if (Presets.batteryStyles.any { it.second === d }) BatteryData.sampleValues else values
+                        val shown = styleSample(d.id) ?: values
                         WidgetImage(rememberWidgetBitmap(d, TILE_DP, TILE_H_DP, shown, scale), TILE_DP, TILE_H_DP, scale)
                     }
                     Row(Modifier.padding(start = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {

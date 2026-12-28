@@ -110,6 +110,18 @@
             <meta-data android:name="pin.battery_until.4" android:resource="@xml/pin_battery_until_4" />
             <meta-data android:name="pin.battery_zones.2" android:resource="@xml/pin_battery_zones_2" />
             <meta-data android:name="pin.battery_zones.4" android:resource="@xml/pin_battery_zones_4" />
+            <meta-data android:name="pin.city_clock.2" android:resource="@xml/pin_city_clock_2" />
+            <meta-data android:name="pin.city_clock.4" android:resource="@xml/pin_city_clock_4" />
+            <meta-data android:name="pin.clock_alarm.2" android:resource="@xml/pin_clock_alarm_2" />
+            <meta-data android:name="pin.clock_alarm.4" android:resource="@xml/pin_clock_alarm_4" />
+            <meta-data android:name="pin.clock_digits.2" android:resource="@xml/pin_clock_digits_2" />
+            <meta-data android:name="pin.clock_digits.4" android:resource="@xml/pin_clock_digits_4" />
+            <meta-data android:name="pin.clock_marks.2" android:resource="@xml/pin_clock_marks_2" />
+            <meta-data android:name="pin.clock_marks.4" android:resource="@xml/pin_clock_marks_4" />
+            <meta-data android:name="pin.clock_roman.2" android:resource="@xml/pin_clock_roman_2" />
+            <meta-data android:name="pin.clock_roman.4" android:resource="@xml/pin_clock_roman_4" />
+            <meta-data android:name="pin.clock_weather.2" android:resource="@xml/pin_clock_weather_2" />
+            <meta-data android:name="pin.clock_weather.4" android:resource="@xml/pin_clock_weather_4" />
             <meta-data android:name="pin.countdown.2" android:resource="@xml/pin_countdown_2" />
             <meta-data android:name="pin.countdown.4" android:resource="@xml/pin_countdown_4" />
             <meta-data android:name="pin.cpu_cores.2" android:resource="@xml/pin_cpu_cores_2" />
@@ -142,6 +154,12 @@
             <meta-data android:name="pin.system_stats.4" android:resource="@xml/pin_system_stats_4" />
             <meta-data android:name="pin.toggles.2" android:resource="@xml/pin_toggles_2" />
             <meta-data android:name="pin.toggles.4" android:resource="@xml/pin_toggles_4" />
+            <meta-data android:name="pin.weather_clock.2" android:resource="@xml/pin_weather_clock_2" />
+            <meta-data android:name="pin.weather_clock.4" android:resource="@xml/pin_weather_clock_4" />
+            <meta-data android:name="pin.weather_clock_sky.2" android:resource="@xml/pin_weather_clock_sky_2" />
+            <meta-data android:name="pin.weather_clock_sky.4" android:resource="@xml/pin_weather_clock_sky_4" />
+            <meta-data android:name="pin.weather_clock_two.2" android:resource="@xml/pin_weather_clock_two_2" />
+            <meta-data android:name="pin.weather_clock_two.4" android:resource="@xml/pin_weather_clock_two_4" />
             <meta-data android:name="pin.world_clock.2" android:resource="@xml/pin_world_clock_2" />
             <meta-data android:name="pin.world_clock.4" android:resource="@xml/pin_world_clock_4" />
             <!-- /pin pictures -->

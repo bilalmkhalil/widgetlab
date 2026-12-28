@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import com.widgetlab.app.engine.data.DataRegistry
 import com.widgetlab.app.engine.data.MusicProvider
+import com.widgetlab.app.engine.model.Presets
 import com.widgetlab.app.engine.render.WallpaperAccent
 import com.widgetlab.app.widget.BlurTarget
 import com.widgetlab.app.widget.LiveUpdateService
@@ -23,10 +24,14 @@ class HelperApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.widgetlab.app.engine.render.PhoneFonts.start(this)
         // Debug builds only: shouts if a layout edit has put something in front of the view
         // ColorOS blurs, which would turn Live Blur off with nothing in the log.
         BlurTarget.check(this)
         DataRegistry.onChange = { com.widgetlab.app.widget.ToggleViews.sync(this); scope.launch { WidgetUpdater.updateAll(this@HelperApp, force = false) } }
+        com.widgetlab.app.engine.data.CityWeather.wanted = { ctx ->
+            WidgetUpdater.ids(ctx).any { com.widgetlab.app.engine.store.WidgetStore.get(ctx, it)?.designId == Presets.WEATHER_CLOCK_TWO_ID }
+        }
         // Several changes at once make one redraw, of the newest: this holds one at the most.
         val moves = Channel<Unit>(Channel.CONFLATED)
         MusicProvider.onMove = { moves.trySend(Unit) }

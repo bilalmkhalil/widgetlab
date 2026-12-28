@@ -20,6 +20,7 @@ import com.widgetlab.app.engine.data.BatteryData
 import com.widgetlab.app.engine.data.BoardJson
 import com.widgetlab.app.engine.data.ClockCity
 import com.widgetlab.app.engine.data.ClockData
+import com.widgetlab.app.engine.data.ClocksData
 import com.widgetlab.app.engine.data.CountdownData
 import com.widgetlab.app.engine.data.HoursData
 import com.widgetlab.app.engine.data.MusicData
@@ -113,7 +114,7 @@ internal class BoardPainter(
     oneRow: Boolean,
     /** The tile's corner in px, for a drawing that follows its edge. */
     cornerPx: Float = 0f,
-    /** Leave out what the Home screen moves by itself (the Music widget alone, see [MusicPainter]). */
+    /** Leave out what the Home screen moves by itself (Music, see [MusicPainter], and the hands of the clocks). */
     private val still: Boolean = false,
 ) {
     internal val h = if (oneRow) ONE else TWO
@@ -154,6 +155,7 @@ internal class BoardPainter(
                 GraphicKind.BATTERY_RIBBON, GraphicKind.BATTERY_SKYLINE, GraphicKind.BATTERY_RING, GraphicKind.BATTERY_BANDS,
                 GraphicKind.BATTERY_UNTIL, GraphicKind.BATTERY_FIGURES ->
                     BatteryPainter(this, BoardJson.decodeFromString(BatteryData.serializer(), json), kind).draw()
+                in ClockPainter.KINDS -> ClockPainter(this, BoardJson.decodeFromString(ClocksData.serializer(), json), kind).draw(hands = !still)
                 else -> Unit
             }
         }
@@ -165,7 +167,7 @@ internal class BoardPainter(
     internal fun paint(size: Float, weight: Int, color: Int, spacing: Float = 0f) = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
         textSize = size
         this.color = color
-        typeface = Typeface.create(Typeface.DEFAULT, weight, false)
+        typeface = PhoneFonts.sans(weight)
         letterSpacing = spacing
         // Dark ink sits on a white button or chip, where a dark halo is only a smudge.
         if (pal.halo != 0 && ColorUtils.calculateLuminance(color or 0xFF000000.toInt()) > 0.4) setShadowLayer(5f, 0f, 0f, pal.halo)
@@ -989,14 +991,17 @@ internal class BoardPainter(
             else -> 0x29FFFFFF
         }
         c.drawRoundRect(r, round, round, shape)
-        // White light on a pale grey needs an edge to stand against.
         val plain = light && !on
+        rim(r, round, plain, when { plain || on && clear -> 3f; on -> 1.25f; else -> 1f })
+    }
+
+    /** The light alone, round the edge of [r]. [plain]: on a pale grey, where white light needs an edge to stand against. */
+    internal fun rim(r: RectF, round: Float, plain: Boolean, more: Float) {
         fun ring(inset: Float, width: Float, ink: Paint) {
             val i = inset + width / 2f
             c.drawRoundRect(RectF(r).apply { inset(i, i) }, round - i, round - i, ink)
         }
         if (plain) ring(0f, 1f, stroke(0x12000000, 1f))
-        val more = when { plain || on && clear -> 3f; on -> 1.25f; else -> 1f }
         for ((width, glow) in listOf(2.5f to GLOW_SOFT, 1.25f to GLOW_SHARP)) {
             val colors = IntArray(glow.size) { ColorUtils.setAlphaComponent(Color.WHITE, (glow[it] * more * 255f).roundToInt().coerceAtMost(255)) }
             ring(if (plain) 1f else 0f, width, stroke(Color.WHITE, width).apply {
@@ -1067,7 +1072,7 @@ internal class BoardPainter(
         /** How tall a capital is for its size in the phone's own font. */
         internal val CAP: Float by lazy {
             val b = android.graphics.Rect()
-            TextPaint().apply { textSize = 200f; typeface = Typeface.DEFAULT }.getTextBounds("H", 0, 1, b)
+            TextPaint().apply { textSize = 200f; typeface = PhoneFonts.plain ?: Typeface.DEFAULT }.getTextBounds("H", 0, 1, b)
             (b.height() / 200f).takeIf { it in 0.5f..0.9f } ?: 0.711f
         }
 

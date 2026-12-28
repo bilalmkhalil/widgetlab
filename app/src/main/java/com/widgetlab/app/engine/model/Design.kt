@@ -231,6 +231,14 @@ enum class GraphicKind {
 
     /** The Battery widget's styles, drawn the same way by BatteryPainter from `battery.board`. */
     BATTERY_RIBBON, BATTERY_SKYLINE, BATTERY_RING, BATTERY_BANDS, BATTERY_UNTIL, BATTERY_FIGURES,
+
+    /**
+     * The clocks after ColorOS 17's own, drawn the same way by ClockPainter, all from `clocks.data`:
+     * the cities' dials, the five styles of Clock, and the three of Weather clock.
+     */
+    CITY_CLOCK,
+    CLOCK_MARKS, CLOCK_ROMAN, CLOCK_DIGITS, CLOCK_ALARM,
+    WEATHER_CLOCK, WEATHER_CLOCK_TWO, WEATHER_CLOCK_SKY,
 }
 
 @Serializable
@@ -411,13 +419,13 @@ fun showsLiveData(design: WidgetDesign): Boolean =
     }.getOrDefault(false)
 
 /**
- * Whether a design paints its own tile, sky and all: Today and World clock. Such a
+ * Whether a design paints its own tile, sky and all: Today, World clock and the Weather clock's Sky. Such a
  * design is laid on no tile of the look's own: one underneath would show as a pale rim round
  * the corners, where both outlines are only partly covered.
  */
 fun paintsOwnTile(design: WidgetDesign): Boolean =
     runCatching {
-        DesignJson.encodeToString(design).let { it.contains("\"SKY_DIAL\"") || it.contains("\"WORLD_CLOCK\"") }
+        DesignJson.encodeToString(design).let { it.contains("\"SKY_DIAL\"") || it.contains("\"WORLD_CLOCK\"") || it.contains("\"WEATHER_CLOCK_SKY\"") }
     }.getOrDefault(false)
 
 val DesignJson = Json {

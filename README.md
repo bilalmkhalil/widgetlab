@@ -137,6 +137,9 @@ move like ColorOS 17.
 | **Data usage** | Mobile data this month, and where it is heading |
 | **Network speed** | Download and upload over the last minute |
 | **World clock** | Up to four cities, each under its own sky |
+| **City clock** | A dial for each of your cities, dark where it is night, with its day and how far away its time is |
+| **Clock** | A clock with moving hands in five styles: Weather, Marks, Roman, Digits and Alarm, which shows your next alarm |
+| **Weather clock** | Tall digits behind the hands, with the date and the weather: Plain, Two cities, or on a Sky that follows the weather |
 | **Steps** | Today's steps and the week, each day filling up to your goal |
 | **Toggles** | Wi-Fi, Bluetooth, sound and flashlight buttons; one tap switches. The 4×2 also slides the media and ringtone volume. Lit in the phone's accent colour, or each button in its control center colour |
 | **Month** | Every day of the month as a dot: gone, today, still to come |
@@ -250,26 +253,34 @@ which is what the Toggles widget does. Raising it breaks both buttons.
 WidgetLab itself asks to install the helper and its own updates, and to send a notification when an
 update is out. The helper's permissions: network and Wi-Fi state, foreground service (for live updates) and
 boot-completed. These are asked for on the first run, and on the page of the widget that needs them: approximate
-location (Today, Rain and hours), calendar (Next up), physical activity (Steps), usage access (Data
+location (Today, Rain and hours, Clock and Weather clock), calendar (Next up), physical activity (Steps), usage access (Data
 usage), Bluetooth and Do Not Disturb access (Toggles), and notification access (Music). Android tells only
 an app with notification access what is playing. The helper disconnects from the notifications as soon as
 Android connects it, and reads none of them. The approximate location goes to
-Open-Meteo for the weather. WidgetLab and the helper ask GitHub whether there is a newer release. Nothing else
+Open-Meteo for the weather, as do the two cities of the Weather clock that shows them, while it is on the Home screen or its page is open in WidgetLab. WidgetLab and the helper ask GitHub whether there is a newer release. Nothing else
 leaves the phone.
 
 ## Changelog
 
 <!-- changelog:start (filled in from CHANGELOG.md by tools/bump_version.py; edit it there) -->
 
-### Latest: 0.7.7.1 (2026-12-28)
+### Latest: 0.7.8 (2026-12-28)
+
+- **City clock.** A dial for each of your cities, dark where it is night. The 2×2 has one large dial, the 4×2 four, each with its day and how many hours it is away.
+- **Clock in five styles.** Weather, Marks, Roman, Digits and Alarm. Choose one on the Clock page. Alarm shows your next alarm and how long until it.
+- **Weather clock.** Tall digits behind the hands, with the date and the weather. Plain, for two cities side by side, or on a sky that follows the weather.
+- **Hands that move.** The hands turn by themselves on the Home screen, the second hand too, in Live Blur, Dynamic Color and Solid.
+- Fixed: allowing location, calendar or steps without the widget helper closed WidgetLab. It now offers to install the helper
+
+<details>
+<summary>Earlier releases</summary>
+
+### 0.7.7.1 (2026-12-28)
 
 - **Buttons that press.** The round buttons of Toggles answer as those of the control center do: they sink and light up under your finger, spring back, and change colour as you let go. At every size.
 - **Icons from the control center.** Wi-Fi, Bluetooth, sound and flashlight have the shapes of the phone's own buttons, silent and vibrate too. The media slider now shows a speaker.
 - **Accent or multicolour.** Toggles lights up in your phone's own accent colour. Or switch on Multicolour buttons on its page for the colours of the control center: Wi-Fi and Bluetooth blue, sound red, the flashlight violet.
 - Fixed: a volume slider could stay where it was when the volume went back to an earlier level somewhere else
-
-<details>
-<summary>Earlier releases</summary>
 
 ### 0.7.7 (2026-12-27)
 
@@ -299,27 +310,6 @@ leaves the phone.
 - **Permissions page.** Settings shows what is allowed, and lets you allow the rest.
 - **Hourly update checks.** New versions are looked for every hour, no longer every minute.
 - Fixed: a new version could be announced before its file was on GitHub, and tapping the notification then said there was nothing new
-
-### 0.7.4 (2026-12-25)
-
-- **Eight new widgets.** Rain and hours, Countdown, Next up, Data usage, Network speed, World clock, Steps and Toggles, in all three looks.
-- **Toggles at one tap.** Wi-Fi, Bluetooth, sound and the flashlight switch straight away, with no pop-up and no question.
-- **Canvas view.** An endless board of all your widgets. Drag it any way you like and pinch to zoom.
-- **Slider view.** One widget at a time at life size, with its description and sizes below. Swipe for the next.
-- **A page for every widget.** Swipe through its sizes, and try it in Live Blur, Dynamic Color or Solid.
-- **Add to Home screen.** The pop-up shows the widget you picked, at the size you picked, and adds it at that size.
-- **Two sizes, 2×2 and 4×2.** Every widget comes in both. One-row sizes and 3×2 are no longer offered.
-- **An app of its own.** WidgetLab has its own icon and shows in recent apps. A small helper without an icon draws the widgets.
-- **Updates itself.** WidgetLab looks for new versions, tells you with a notification, then downloads the new one and hands it to Android to install.
-- **ColorOS controls throughout.** Buttons, bars, switches, cards and menus now come from COUI-Kit and move like the system's own.
-- **List, Canvas or Slider.** The blue button beside the navigation bar switches between them, and the app remembers your choice.
-- **Options for each widget.** Dates for Countdown, cities for World clock, a data limit, a step goal and more, on the widget's own page.
-- **Helper in Settings.** See whether WidgetLab Helper is installed and what it is for, or install it if you skipped it.
-- **About WidgetLab.** A new page with the version, a check for updates, the developer, the source code and the credits.
-- **Quick checks to begin with.** This version looks for updates every minute, the next one every hour.
-- Fixed: with the Folder material, the Today widget's sky stopped short of the left and right edges
-- Fixed: searching in Slider view while on a later widget could close the app
-- Fixed: the note about location on the weather widgets now gives the real interval, every five minutes
 
 </details>
 

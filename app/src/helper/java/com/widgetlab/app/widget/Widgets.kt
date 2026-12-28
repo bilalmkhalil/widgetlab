@@ -356,7 +356,13 @@ object WidgetUpdater {
             ToggleViews.of(ctx, id, it, w, h, oneRow, key, mayRest, liveBlur, if (liveBlur) palette(true) to null else palette(false) to palette(true))
                 ?: return Built(null, tick = true)
         }
-        val pass = if (spot != null || live != null || slides != null) WidgetRenderer.Pass.BASE else WidgetRenderer.Pass.ALL
+        // The clocks' hands, which Android turns by itself (see ClockViews).
+        val clock = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) ClockViews.kind(design) else null
+        val hands = clock?.let { kind ->
+            fun palette(dark: Boolean) = WidgetRenderer.palette(ctx, design, dark, liveBlur, glass)
+            ClockViews.data(values)?.let { ClockViews.of(ctx, kind, it, w, h, oneRow, liveBlur, palette(liveBlur), palette(true)) }
+        }
+        val pass = if (spot != null || live != null || slides != null || hands != null) WidgetRenderer.Pass.BASE else WidgetRenderer.Pass.ALL
         fun pictures(): List<Pair<Int, android.graphics.Bitmap>> = if (liveBlur) {
             listOf(R.id.widget_image to WidgetRenderer.render(ctx, design, w, h, d, values, tile = false, blur = true, pass = pass, glass = glass))
         } else {
@@ -423,6 +429,12 @@ object WidgetUpdater {
                 setViewLayoutWidth(R.id.widget_music, w, TypedValue.COMPLEX_UNIT_DIP)
                 setViewLayoutHeight(R.id.widget_music, h, TypedValue.COMPLEX_UNIT_DIP)
                 slides()
+            } else if (hands != null) {
+                setViewVisibility(R.id.widget_music, View.VISIBLE)
+                setViewLayoutWidth(R.id.widget_music, w, TypedValue.COMPLEX_UNIT_DIP)
+                setViewLayoutHeight(R.id.widget_music, h, TypedValue.COMPLEX_UNIT_DIP)
+                removeAllViews(R.id.widget_music)
+                hands()
             } else {
                 setViewVisibility(R.id.widget_music, View.GONE)
                 removeAllViews(R.id.widget_music)

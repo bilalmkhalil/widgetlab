@@ -56,7 +56,7 @@ class BoardSheetReceiver : BroadcastReceiver() {
     }
 
     private fun draw(ctx: Context, id: String, value: Pair<String, String>, w: Float, h: Float, d: Float, mode: String): Bitmap {
-        val design = Presets.all.first { it.id == id }
+        val design = Presets.find(id)!!
         val out = Bitmap.createBitmap((w * d).toInt(), (h * d).toInt(), Bitmap.Config.ARGB_8888)
         if (mode == "blur") Canvas(out).drawColor(0xFF6E5748.toInt())
         val bmp = WidgetRenderer.render(

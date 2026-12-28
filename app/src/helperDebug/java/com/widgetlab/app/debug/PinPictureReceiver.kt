@@ -6,6 +6,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import com.widgetlab.app.engine.data.BatteryData
 import com.widgetlab.app.engine.data.BoardJson
+import com.widgetlab.app.engine.data.ClocksData
 import com.widgetlab.app.engine.data.DataRegistry
 import com.widgetlab.app.engine.data.MusicData
 import com.widgetlab.app.engine.model.Presets
@@ -26,10 +27,10 @@ class PinPictureReceiver : BroadcastReceiver() {
                 val alone = BatteryData.SAMPLE.copy(devices = emptyList())
                 val values = DataRegistry.collect(context) + READINGS +
                     ("battery.board" to BoardJson.encodeToString(BatteryData.serializer(), alone)) +
-                    MusicData.values(MusicData.SAMPLE_2) +
+                    MusicData.values(MusicData.SAMPLE_2) + ClocksData.sampleValues +
                     BoardSheetReceiver.samples().values.associate { it.first() }
                 // The boxes the Reno 15's launcher gives the two sizes, in its px.
-                for (design in Presets.all + Presets.batteryStyles.drop(1).map { it.second }) for ((cols, w) in listOf(2 to 478, 4 to 1050)) for (dark in listOf(false, true)) {
+                for (design in (Presets.all + Presets.styled.flatten().map { it.second }).distinctBy { it.id }) for ((cols, w) in listOf(2 to 478, 4 to 1050)) for (dark in listOf(false, true)) {
                     val bmp = WidgetRenderer.render(
                         context, design, w / DENSITY, 506 / DENSITY, DENSITY, values, dark = dark,
                         tileColor = if (dark) 0xFF1C1C1E.toInt() else -1,
