@@ -378,7 +378,9 @@ private fun LooksPicture(colors: CouiPageColors) = Stage {
     }
 }
 
-internal fun toggles(wifi: Int, bluetooth: Int, torch: Int, media: Float = 0.8f, ring: Float = 0.55f): Pair<String, String> {
+internal fun toggles(
+    wifi: Int, bluetooth: Int, torch: Int, media: Float = 0.8f, ring: Float = 0.55f, colorful: Boolean = false, accent: Int = 0,
+): Pair<String, String> {
     fun onOff(v: Int) = if (v == 1) "On" else "Off"
     return "toggles.data" to BoardJson.encodeToString(
         TogglesData.serializer(),
@@ -387,7 +389,7 @@ internal fun toggles(wifi: Int, bluetooth: Int, torch: Int, media: Float = 0.8f,
                 ToggleItem("wifi", "Wi-Fi", onOff(wifi), wifi), ToggleItem("bt", "Bluetooth", onOff(bluetooth), bluetooth),
                 ToggleItem("sound", "Sound", if (ring > 0f) "Ring" else "Vibrate", if (ring > 0f) 0 else 1), ToggleItem("torch", "Flashlight", onOff(torch), torch),
             ),
-            pair = listOf("wifi", "bt"), media = media, ring = ring,
+            pair = listOf("wifi", "bt"), media = media, ring = ring, colorful = colorful, accent = accent,
         ),
     )
 }

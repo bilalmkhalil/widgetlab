@@ -82,6 +82,9 @@ internal class LiveDrawing(private val width: Int, private val height: Int) {
     /** The same with a bounce of 0.3: it swings over by a twentieth once. Fitted within 2.5 %. */
     fun bouncy(s: Sum, from: Float): Sum = curved(s, 0.55f, from, 0.3f, 0.4f, 0.2f, 1.3f)
 
+    /** Lets go as a button of ColorOS's control center does: a quarter too far at two thirds of the way, and back. Fitted within 4 %. */
+    fun swinging(s: Sum, seconds: Float, from: Float): Sum = curved(s, seconds, from, 0.4f, 0.73f, 0.26f, 1.69f)
+
     /** Follows [s] at an even pace, so it is there [seconds] later: a clock that runs only while something is awaited. */
     fun evenly(s: Sum, seconds: Float, from: Float): Sum = curved(s, seconds, from, 1 / 3f, 1 / 3f, 2 / 3f, 2 / 3f)
 

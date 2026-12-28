@@ -138,7 +138,7 @@ move like ColorOS 17.
 | **Network speed** | Download and upload over the last minute |
 | **World clock** | Up to four cities, each under its own sky |
 | **Steps** | Today's steps and the week, each day filling up to your goal |
-| **Toggles** | Wi-Fi, Bluetooth, sound and flashlight buttons; one tap switches. The 4×2 also slides the media and ringtone volume |
+| **Toggles** | Wi-Fi, Bluetooth, sound and flashlight buttons; one tap switches. The 4×2 also slides the media and ringtone volume. Lit in the phone's accent colour, or each button in its control center colour |
 | **Month** | Every day of the month as a dot: gone, today, still to come |
 | **Phone** | Your phone at a glance: name, system, chip, memory, screen and uptime |
 
@@ -261,7 +261,17 @@ leaves the phone.
 
 <!-- changelog:start (filled in from CHANGELOG.md by tools/bump_version.py; edit it there) -->
 
-### Latest: 0.7.7 (2026-12-27)
+### Latest: 0.7.7.1 (2026-12-28)
+
+- **Buttons that press.** The round buttons of Toggles answer as those of the control center do: they sink and light up under your finger, spring back, and change colour as you let go. At every size.
+- **Icons from the control center.** Wi-Fi, Bluetooth, sound and flashlight have the shapes of the phone's own buttons, silent and vibrate too. The media slider now shows a speaker.
+- **Accent or multicolour.** Toggles lights up in your phone's own accent colour. Or switch on Multicolour buttons on its page for the colours of the control center: Wi-Fi and Bluetooth blue, sound red, the flashlight violet.
+- Fixed: a volume slider could stay where it was when the volume went back to an earlier level somewhere else
+
+<details>
+<summary>Earlier releases</summary>
+
+### 0.7.7 (2026-12-27)
 
 - **Music widget.** ColorOS's music alert as a widget: the song, its cover, and light flowing along the bar. Pause and skip answer at once, the cover turns over for the next song, and tapping the player's icon opens the player.
 - **A bar you can slide.** Slide or tap to go anywhere in the song. The bar gets thicker under your finger, leans along with it and springs back, as it does in the alert.
@@ -271,9 +281,6 @@ leaves the phone.
 - **Volume sliders in Toggles.** The 4×2 now has two sliders in place of the words: media above, ringtone below. Slide or tap to set the volume. They stretch a little when you pull past the end, as ColorOS's own do. With the ringtone all the way down the phone vibrates instead, and the Sound button shows it.
 - **Toggles with lit edges.** Every button and slider has the soft light along its edge that ColorOS's folders have, at every size.
 - **Notification access.** Android gives what is playing together with it. Switch it on from the Music page or in Permissions; WidgetLab never reads a notification.
-
-<details>
-<summary>Earlier releases</summary>
 
 ### 0.7.6 (2026-12-26)
 
@@ -313,22 +320,6 @@ leaves the phone.
 - Fixed: with the Folder material, the Today widget's sky stopped short of the left and right edges
 - Fixed: searching in Slider view while on a later widget could close the app
 - Fixed: the note about location on the weather widgets now gives the real interval, every five minutes
-
-### 0.3.2 (2026-12-15)
-
-- **Today, as a dial.** The sun or the moon rides across the sky, with live weather, humidity and air quality.
-- **Battery, over the last day.** Time left and screen-on time, with the day drawn as a ribbon.
-- **System, redrawn.** Every size wears the dial, with each reading named beside or around it.
-- **Live Blur on a wallpaper.** The app previews the glass over a mountain wallpaper, in all five materials.
-- **Only sizes that fit.** Widgets go up to 4×2. The 4×3, 4×4 and tall sizes, which the Home screen never let you place, are gone.
-- **Live readings.** Cores and System update every second on the Home screen, and Today fetches the weather every 5 minutes.
-- **Brand blue.** The same blue throughout the app.
-- Fixed: the glass tint bleeding past the widget's corners on the Home screen
-- Fixed: the Today dial stopping short of the widget's edges
-- Fixed: the battery's time left read too short after using the phone while charging
-- Fixed: the Today widget's sun and sky were off after travelling, as they followed the phone's time zone
-- Fixed: on a very narrow 2×1 the Today widget could draw its figures at no size
-- Fixed: a rare race when the phone's location arrived late
 
 </details>
 

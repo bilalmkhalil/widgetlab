@@ -267,7 +267,7 @@ object WidgetUpdater {
         val data = when {
             toggles == null -> keysOf(design, SizeClass.of(w, h)).joinToString("|") { values[it].orEmpty() }
             // What it shows it is told as it changes, see [ToggleViews].
-            ownsToggles(ctx, w, h) -> "${toggles.canSilence} ${TogglesProvider.canSwitchBluetooth(ctx)} ${ToggleViews.stamp(id)}"
+            ToggleViews.own -> "${ToggleViews.fixed(ctx, toggles)} ${ToggleViews.stamp(id)}"
             // How loud things are shows on the 4x2 alone.
             else -> toggles.copy(media = 0f, ring = 0f).toString()
         }
@@ -278,11 +278,6 @@ object WidgetUpdater {
             "$look ${WallpaperAccent.accent(ctx, true)} ${WallpaperAccent.accent(ctx, false)}"
         }
         return "${design.id} $w $h $looks $data" + if (design.id == Presets.MUSIC_ID) " ${MusicViews.stamp}" else ""
-    }
-
-    private fun ownsToggles(ctx: Context, reportedW: Float, reportedH: Float): Boolean {
-        val (w, h) = WidgetSizes.box(ctx, reportedW, reportedH).render
-        return ToggleViews.own(w, h, SizeClass.of(w, h).let { it == SizeClass.MINI || it == SizeClass.STRIP })
     }
 
     /**
@@ -353,12 +348,12 @@ object WidgetUpdater {
         val layout = if (liveBlur) R.layout.widget_root_frosted else R.layout.widget_root_frosted_plain
         if (mayRest && live?.still == true) return Built(null, tick = true)
         if (mayTick) live?.tick?.let { return Built(RemoteViews(ctx.packageName, layout).apply(it), tick = true) }
-        val toggles = if (design.id == Presets.TOGGLES_ID && ToggleViews.own(w, h, oneRow)) ToggleViews.data(values) else null
+        val toggles = if (design.id == Presets.TOGGLES_ID && ToggleViews.own) ToggleViews.data(values) else null
         if (toggles == null) ToggleViews.forget(id)
         val slides = toggles?.let {
             fun palette(dark: Boolean) = WidgetRenderer.palette(ctx, design, dark, liveBlur, glass)
             val key = "$w $h $look ${AppSettings.variation(ctx)} ${WallpaperAccent.blur(ctx).run { "$accent $backdrop" }} ${WallpaperAccent.accent(ctx, true)} ${WallpaperAccent.accent(ctx, false)} $box"
-            ToggleViews.of(ctx, id, it, w, h, key, mayRest, liveBlur, if (liveBlur) palette(true) to null else palette(false) to palette(true))
+            ToggleViews.of(ctx, id, it, w, h, oneRow, key, mayRest, liveBlur, if (liveBlur) palette(true) to null else palette(false) to palette(true))
                 ?: return Built(null, tick = true)
         }
         val pass = if (spot != null || live != null || slides != null) WidgetRenderer.Pass.BASE else WidgetRenderer.Pass.ALL
@@ -509,7 +504,7 @@ object WidgetUpdater {
             Button(
                 android.graphics.RectF(s.x * k, s.y * k, (s.x + s.w) * k, (s.y + s.h) * k),
                 // What it is by now isn't known to the views, where the launcher draws it.
-                if (ToggleViews.own(w, h, oneRow)) item.label else "${item.label}, ${item.state}", ToggleTaps.intent(ctx, id, s.key, data.canSilence),
+                if (ToggleViews.own) item.label else "${item.label}, ${item.state}", ToggleTaps.intent(ctx, id, s.key, data.canSilence),
             )
         }
     }

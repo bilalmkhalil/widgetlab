@@ -1,13 +1,19 @@
 package com.widgetlab.app.ui
 
+import android.graphics.Bitmap
 import android.provider.Settings
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -27,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -34,8 +41,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -53,12 +63,18 @@ import com.widgetlab.app.engine.data.BoardJson
 import com.widgetlab.app.engine.data.ClockCity
 import com.widgetlab.app.engine.data.ClockData
 import com.widgetlab.app.engine.data.MusicData
+import com.widgetlab.app.engine.data.TogglesData
 import com.widgetlab.app.engine.model.Presets
 import com.widgetlab.app.engine.model.WidgetDesign
+import com.widgetlab.app.engine.render.BoardPainter
 import com.widgetlab.app.engine.render.LAUNCHER_BLUR_CORNER_DP
+import com.widgetlab.app.engine.render.ToggleColors
+import com.widgetlab.app.engine.render.ToggleLayout
+import com.widgetlab.app.engine.render.WidgetRenderer
 import com.widgetlab.app.widget.WidgetSizes
 import com.widgetlab.app.update.WhatsNew
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 import com.itos.coui.text.Text as CouiText
 
 /**
@@ -67,6 +83,10 @@ import com.itos.coui.text.Text as CouiText
  * the app draws them everywhere, so they are in the chosen look and in the phone's light or dark.
  */
 internal fun pictureOf(change: String): (@Composable (CouiPageColors) -> Unit)? = when (change) {
+    "Buttons that press" -> { c -> PressPicture(c) }
+    "Icons from the control center" -> { c -> IconsPicture(c) }
+    "Accent or multicolour" -> { c -> ColoursPicture(c) }
+
     "Music widget" -> { c -> MusicPicture(c) }
     "A bar you can slide" -> { c -> BarPicture(c) }
     "Music at every size" -> { c -> MusicSizesPicture(c) }
@@ -86,6 +106,81 @@ internal fun pictureOf(change: String): (@Composable (CouiPageColors) -> Unit)? 
 }
 
 private val EDGE = 16.dp
+
+/** One button after the other pressed, as [TogglePress] has it on the Home screen: it sinks, springs back and changes. */
+@Composable
+private fun PressPicture(colors: CouiPageColors) = Stage {
+    val ctx = LocalContext.current
+    val density = LocalDensity.current.density
+    val dark = isSystemInDarkTheme()
+    val size = remember { sizeOf(ctx, 4, 1) }
+    val look = remember { AppSettings.look(ctx) }
+    val still = remember { Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    val on = remember { mutableStateListOf(true, false, false, false) }
+    val depth = remember { List(4) { Animatable(0f) } }
+    LaunchedEffect(still) {
+        var i = 0
+        while (!still) {
+            delay(700)
+            val k = PRESSED[i++ % PRESSED.size]
+            depth[k].animateTo(1f, tween(130, easing = FastOutSlowInEasing))
+            on[k] = !on[k]
+            depth[k].animateTo(0f, tween(470, easing = CubicBezierEasing(0.4f, 0.73f, 0.26f, 1.69f)))
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // The tile alone, and the buttons over it.
+        Tile(togglesDesign, 4, 1, remember { mapOf("toggles.data" to BoardJson.encodeToString(TogglesData.serializer(), TogglesData(emptyList()))) }, colors, Modifier.fillMaxWidth(), look)
+        val tall = maxWidth.value * size.heightDp / size.widthDp
+        val unit = tall / BoardPainter.ONE
+        val spots = remember(maxWidth) { toggles(1, 0, 0).let { ToggleLayout.spots(BoardJson.decodeFromString(TogglesData.serializer(), it.second), maxWidth.value / unit, BoardPainter.ONE) } }
+        val pictures = remember(maxWidth, dark, look) {
+            val blur = look == WidgetLook.LIVE_BLUR
+            val pal = WidgetRenderer.palette(ctx, togglesDesign, dark, blur, if (blur) AppSettings.variation(ctx).specFor(ctx) else null)
+            spots.map { s ->
+                List(2) { v ->
+                    val px = (s.d * unit * density).roundToInt()
+                    Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888).also { b ->
+                        val c = android.graphics.Canvas(b)
+                        c.scale(px / s.d, px / s.d)
+                        BoardPainter(c, maxWidth.value / unit, BoardPainter.ONE, pal, blur, oneRow = true).circle(s.key, if (s.key == "sound") 2 * v else v, s.d / 2f, s.d / 2f, s.d)
+                    }.asImageBitmap()
+                }
+            }
+        }
+        spots.forEachIndexed { i, s ->
+            Crossfade(
+                on[i], animationSpec = tween(220), label = "button",
+                modifier = Modifier.offset(((s.cx - s.d / 2f) * unit).dp, ((s.cy - s.d / 2f) * unit).dp).size((s.d * unit).dp)
+                    .graphicsLayer { (1f - 0.068f * depth[i].value).let { scaleX = it; scaleY = it } },
+            ) { Image(pictures[i][if (it) 1 else 0], null, Modifier.fillMaxWidth()) }
+        }
+    }
+}
+private val PRESSED = listOf(1, 3, 2, 0, 3, 1, 0, 2)
+
+/** Every shape there is now: ringing and silent, off and on, and the two sliders. */
+@Composable
+private fun IconsPicture(colors: CouiPageColors) = Stage {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Tile(togglesDesign, 4, 2, remember { mapOf(toggles(1, 0, 1, 0.7f, 0f)) }, colors, Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Tile(togglesDesign, 2, 1, remember { mapOf(toggles(1, 1, 0)) }, colors, Modifier.weight(1f))
+            Tile(togglesDesign, 2, 1, remember { mapOf(toggles(0, 0, 0)) }, colors, Modifier.weight(1f))
+        }
+    }
+}
+
+/** The same buttons in the phone's accent, and each in its own colour. */
+@Composable
+private fun ColoursPicture(colors: CouiPageColors) = Stage {
+    val ctx = LocalContext.current
+    val accent = remember { ToggleColors.accent(ctx) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Tile(togglesDesign, 4, 1, remember { mapOf(toggles(1, 1, 1, accent = accent)) }, colors, Modifier.fillMaxWidth())
+        Tile(togglesDesign, 4, 1, remember { mapOf(toggles(1, 1, 1, colorful = true)) }, colors, Modifier.fillMaxWidth())
+    }
+}
 
 /** The wallpaper the widgets stand on. The words beside it say it all, so it is not read aloud. */
 @Composable

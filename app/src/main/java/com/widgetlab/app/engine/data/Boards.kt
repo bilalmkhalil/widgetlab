@@ -169,6 +169,10 @@ data class TogglesData(
     /** How loud media and the ringtone are, from 0 to 1, for the two sliders of the 4x2. */
     val media: Float = 0.8f,
     val ring: Float = 0.55f,
+    /** Every button lights up in its own colour, as in the control center, and not all in [accent]. */
+    val colorful: Boolean = false,
+    /** The phone's own accent colour, or 0 for the app's. */
+    val accent: Int = 0,
 )
 
 // ---------------------------------------------------------------- words

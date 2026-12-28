@@ -33,6 +33,15 @@ class HelperApp : Application() {
         scope.launch { for (move in moves) runCatching { WidgetUpdater.updateMusic(this@HelperApp) } }
         UpdateWorker.schedule(this)
         LiveUpdateService.start(this)
+        // The phone's accent, which the Toggles widget lights up in, has been changed.
+        runCatching {
+            contentResolver.registerContentObserver(
+                android.provider.Settings.Secure.getUriFor(com.widgetlab.app.engine.render.ToggleColors.SETTING), false,
+                object : android.database.ContentObserver(Handler(Looper.getMainLooper())) {
+                    override fun onChange(self: Boolean) = DataRegistry.changed(this@HelperApp)
+                },
+            )
+        }
         // New wallpaper, new accent: redraw right away while the helper is running
         // (the 15-minute refresh picks it up otherwise). Only reads the wallpaper's colours.
         runCatching {

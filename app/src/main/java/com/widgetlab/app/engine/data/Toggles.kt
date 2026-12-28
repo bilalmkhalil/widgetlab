@@ -23,6 +23,9 @@ import kotlin.math.abs
 object TogglesProvider : DataProvider {
     override val keys = mapOf("toggles.data" to "Wi-Fi, Bluetooth, sound and flashlight, on or off")
 
+    /** Debug builds: switches that only pretend, for a simulator that has none. */
+    @Volatile internal var pretend: java.util.concurrent.ConcurrentHashMap<String, Int>? = null
+
     @Volatile private var torchOn = false
     private var torchId: String? = null
     private var watching = false
@@ -57,7 +60,7 @@ object TogglesProvider : DataProvider {
 
     /** Silencing the ringer counts as Do Not Disturb, which Android asks the user to allow once. */
     fun canSilence(ctx: Context): Boolean =
-        runCatching { ctx.getSystemService(NotificationManager::class.java)?.isNotificationPolicyAccessGranted }.getOrNull() == true
+        pretend != null || runCatching { ctx.getSystemService(NotificationManager::class.java)?.isNotificationPolicyAccessGranted }.getOrNull() == true
 
     // On their way on count as on, so a circle fills at the tap and not a second or two later.
     private fun wifiOn(ctx: Context): Boolean = runCatching {
@@ -74,25 +77,29 @@ object TogglesProvider : DataProvider {
     /**
      * Switches Wi-Fi, with no question asked. Android allows that only to an app built for
      * Android 9 or older, which is why targetSdk is 28 (see app/build.gradle.kts). False if the
-     * phone refused, as it does in airplane mode.
+     * phone refused, as it does in airplane mode. Goes [to] where that is given, and over otherwise.
      */
     @Suppress("DEPRECATION")
-    fun flipWifi(ctx: Context): Boolean {
-        val on = !settled("wifi", wifiOn(ctx))
+    fun flipWifi(ctx: Context, to: Boolean? = null): Boolean {
+        pretend?.let { return true.also { _ -> it["wifi"] = to(to, it["wifi"]) } }
+        val on = to ?: !settled("wifi", wifiOn(ctx))
         return (ctx.applicationContext.getSystemService(WifiManager::class.java)?.setWifiEnabled(on) == true).also { if (it) flipped("wifi", on) }
     }
+    private fun to(to: Boolean?, was: Int?) = if (to ?: (was != 1)) 1 else 0
     private fun flipped(key: String, on: Boolean) { thrown[key] = on to android.os.SystemClock.elapsedRealtime() }
 
     /** The same for Bluetooth, which Android allows an app built for Android 12 or older. */
     @SuppressLint("MissingPermission") // asked for in ToggleActivity before this is reached
     @Suppress("DEPRECATION")
-    fun flipBluetooth(ctx: Context): Boolean {
+    fun flipBluetooth(ctx: Context, to: Boolean? = null): Boolean {
+        pretend?.let { return true.also { _ -> it["bt"] = to(to, it["bt"]) } }
         val adapter = ctx.getSystemService(BluetoothManager::class.java)?.adapter ?: return false
-        val on = !settled("bt", bluetoothOn(ctx))
+        val on = to ?: !settled("bt", bluetoothOn(ctx))
+        if (on == bluetoothOn(ctx)) return true
         return (if (on) adapter.enable() else adapter.disable()).also { if (it) flipped("bt", on) }
     }
 
-    fun canSwitchBluetooth(ctx: Context): Boolean =
+    fun canSwitchBluetooth(ctx: Context): Boolean = pretend != null ||
         ContextCompat.checkSelfPermission(ctx, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
 
     override fun collect(context: Context, out: MutableMap<String, String>) {
@@ -169,15 +176,17 @@ object TogglesProvider : DataProvider {
     }
 
     fun data(context: Context): TogglesData {
-        val wifi = settled("wifi", wifiOn(context))
-        val bt = settled("bt", bluetoothOn(context))
+        val pretend = pretend
+        val wifi = pretend?.let { it["wifi"] == 1 } ?: settled("wifi", wifiOn(context))
+        val bt = pretend?.let { it["bt"] == 1 } ?: settled("bt", bluetoothOn(context))
+        val torchOn = pretend?.let { it["torch"] == 1 } ?: torchOn
         val am = context.getSystemService(AudioManager::class.java)
-        val ringer = when (am?.ringerMode) {
+        val ringer = pretend?.get("sound") ?: when (am?.ringerMode) {
             AudioManager.RINGER_MODE_VIBRATE -> 1
             AudioManager.RINGER_MODE_SILENT -> 2
             else -> 0
         }
-        val id = torch(context)
+        val id = if (pretend != null) "" else torch(context)
         fun onOff(on: Boolean) = if (on) "On" else "Off"
         return TogglesData(
             items = listOf(
@@ -191,24 +200,28 @@ object TogglesProvider : DataProvider {
             canSilence = canSilence(context),
             media = loud(am, AudioManager.STREAM_MUSIC),
             ring = loud(am, AudioManager.STREAM_RING),
+            colorful = com.widgetlab.app.engine.store.BoardOptions.toggleColorful(context),
+            accent = com.widgetlab.app.engine.render.ToggleColors.accent(context),
         )
     }
 
-    /** Ring, then vibrate, then silent, then ring again. Skips vibrate on a device that can't. */
-    fun nextSound(ctx: Context) {
+    /** Ring, then vibrate, then silent, then ring again. Skips vibrate on a device that can't. Or straight [to] one of them. */
+    fun nextSound(ctx: Context, to: Int? = null) {
+        pretend?.let { it["sound"] = to ?: ((it["sound"] ?: 0) + 1) % 3; return }
         val am = ctx.getSystemService(AudioManager::class.java) ?: return
         @Suppress("DEPRECATION")
         val buzzes = ctx.getSystemService(Vibrator::class.java)?.hasVibrator() == true
-        am.ringerMode = when (am.ringerMode) {
+        am.ringerMode = if (to != null) listOf(AudioManager.RINGER_MODE_NORMAL, AudioManager.RINGER_MODE_VIBRATE, AudioManager.RINGER_MODE_SILENT)[to.coerceIn(0, 2)] else when (am.ringerMode) {
             AudioManager.RINGER_MODE_NORMAL -> if (buzzes) AudioManager.RINGER_MODE_VIBRATE else AudioManager.RINGER_MODE_SILENT
             AudioManager.RINGER_MODE_VIBRATE -> AudioManager.RINGER_MODE_SILENT
             else -> AudioManager.RINGER_MODE_NORMAL
         }
     }
 
-    fun flipTorch(ctx: Context) {
+    fun flipTorch(ctx: Context, to: Boolean? = null) {
+        pretend?.let { it["torch"] = to(to, it["torch"]); return }
         val id = torch(ctx) ?: return
-        val on = !torchOn
+        val on = to ?: !torchOn
         ctx.getSystemService(CameraManager::class.java)?.setTorchMode(id, on)
         torchOn = on
     }

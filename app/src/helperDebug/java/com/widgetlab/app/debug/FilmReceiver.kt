@@ -78,7 +78,52 @@ class FilmReceiver : BroadcastReceiver() {
         })
     }
 
+    /**
+     * Presses round button [key] of the Toggles widget for [hold] ms, and lets go [aside] px beside
+     * it, and films it off the screen: files/press_MS.png for every frame.
+     */
+    private fun press(context: Context, key: String, widget: Int, hold: Int, aside: Int) {
+        val host = HomeStandInActivity.shown?.getChildAt(widget) as? ViewGroup ?: return
+        val tile = host.findViewById<View>(R.id.toggles_press) ?: return
+        val data = com.widgetlab.app.engine.data.TogglesProvider.data(context)
+        val high = with(com.widgetlab.app.engine.render.BoardPainter) { if (tile.height < tile.width / 2.5f && widget > 2) ONE else TWO }
+        val px = tile.height / high
+        val spot = com.widgetlab.app.engine.render.ToggleLayout.spots(data, tile.width / px, high).first { it.key == key }
+        val window = (host.context as Activity).window
+        val at = IntArray(2).also(tile::getLocationInWindow)
+        val (x, y) = at[0] + spot.cx * px to at[1] + spot.cy * px
+        val r = (spot.d * px * 0.62f).toInt()
+        val box = Rect(x.toInt() - r, y.toInt() - r, x.toInt() + r, y.toInt() + r)
+        File(context.filesDir, "press").apply { deleteRecursively(); mkdirs() }
+        val frames = ArrayList<Pair<Long, Bitmap>>()
+        val start = SystemClock.uptimeMillis()
+        fun touch(what: Int, x: Float) = MotionEvent.obtain(start, SystemClock.uptimeMillis(), what, x, y, 0).let {
+            window.decorView.dispatchTouchEvent(it)
+            it.recycle()
+        }
+        touch(MotionEvent.ACTION_DOWN, x)
+        var down = true
+        Choreographer.getInstance().postFrameCallback(object : Choreographer.FrameCallback {
+            override fun doFrame(now: Long) {
+                val t = SystemClock.uptimeMillis() - start
+                if (down && t >= hold) {
+                    if (aside != 0) touch(MotionEvent.ACTION_MOVE, x + aside)
+                    touch(MotionEvent.ACTION_UP, x + aside)
+                    down = false
+                }
+                val shot = Bitmap.createBitmap(box.width(), box.height(), Bitmap.Config.ARGB_8888)
+                PixelCopy.request(window, box, shot, { if (it == PixelCopy.SUCCESS) frames += t to shot }, host.handler)
+                if (t < hold + 900) return Choreographer.getInstance().postFrameCallback(this)
+                thread {
+                    for ((ms, b) in frames.toList()) File(context.filesDir, "press/%04d.png".format(ms)).outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    File(context.filesDir, "press/done").createNewFile()
+                }
+            }
+        })
+    }
+
     override fun onReceive(context: Context, intent: Intent) {
+        intent.getStringExtra("press")?.let { return press(context, it, intent.getIntExtra("widget", 0), intent.getIntExtra("hold", 60), intent.getIntExtra("aside", 0)) }
         intent.getStringExtra("drag")?.let { return drag(context, it, intent.getIntExtra("widget", 0), intent.getIntExtra("every", 60), intent.getFloatExtra("down", 0f)) }
         val key = intent.getStringExtra("key") ?: "next"
         val ms = intent.getIntExtra("ms", 1_600)

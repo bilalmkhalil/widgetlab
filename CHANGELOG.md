@@ -2,6 +2,13 @@
 
 Every release of WidgetLab, newest first. How the version number is chosen: [docs/VERSIONING.md](docs/VERSIONING.md).
 
+## 0.7.7.1 (2026-12-28)
+
+- **Buttons that press.** The round buttons of Toggles answer as those of the control center do: they sink and light up under your finger, spring back, and change colour as you let go. At every size.
+- **Icons from the control center.** Wi-Fi, Bluetooth, sound and flashlight have the shapes of the phone's own buttons, silent and vibrate too. The media slider now shows a speaker.
+- **Accent or multicolour.** Toggles lights up in your phone's own accent colour. Or switch on Multicolour buttons on its page for the colours of the control center: Wi-Fi and Bluetooth blue, sound red, the flashlight violet.
+- Fixed: a volume slider could stay where it was when the volume went back to an earlier level somewhere else
+
 ## 0.7.7 (2026-12-27)
 
 - **Music widget.** ColorOS's music alert as a widget: the song, its cover, and light flowing along the bar. Pause and skip answer at once, the cover turns over for the next song, and tapping the player's icon opens the player.

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Two drawings, for light and for dark, as tall as the list under them leaves them; its row says how tall that is. See SlideHold.press. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/press_hold" android:layout_width="1dp" android:layout_height="1dp" android:layout_gravity="top|start"
+    android:orientation="vertical" android:baselineAligned="false">
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <FrameLayout android:id="@+id/slide_light" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="visible" />
+        <FrameLayout android:id="@+id/slide_dark" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone" />
+    </FrameLayout>
+    <ListView android:id="@+id/press_flag" android:layout_width="match_parent" android:layout_height="wrap_content" android:divider="@null" android:dividerHeight="0dp"
+        android:padding="0dp" android:alpha="0" android:focusable="false" android:scrollbars="none" android:overScrollMode="never" android:importantForAccessibility="noHideDescendants" />
+</LinearLayout>

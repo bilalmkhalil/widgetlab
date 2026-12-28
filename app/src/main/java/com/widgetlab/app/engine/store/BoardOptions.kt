@@ -52,6 +52,10 @@ object BoardOptions {
     fun toggleNames(ctx: Context) = prefs(ctx).getBoolean("toggle_names", false)
     fun setToggleNames(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("toggle_names", on).apply()
 
+    /** A colour for each button, as in the control center, and not the phone's accent for all. */
+    fun toggleColorful(ctx: Context) = prefs(ctx).getBoolean("toggle_colorful", false)
+    fun setToggleColorful(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("toggle_colorful", on).apply()
+
     /** The two buttons a 2x1 has room for. */
     fun togglePair(ctx: Context): List<String> =
         prefs(ctx).getString("toggle_pair", null)?.split('|')?.takeIf { it.size == 2 } ?: listOf("wifi", "torch")

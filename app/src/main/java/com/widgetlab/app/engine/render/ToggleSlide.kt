@@ -12,14 +12,13 @@ import java.io.ByteArrayOutputStream
 import kotlin.math.roundToInt
 
 /**
- * The Toggles widget's 4x2 as one drawing the launcher plays by itself (see [LiveDrawing]), so that
- * its two sliders go with the finger: the launcher holds back whatever a widget is sent for a second
+ * The two sliders of the Toggles widget's 4x2 as one drawing the launcher plays by itself (see
+ * [LiveDrawing]), so that they go with the finger: the launcher holds back whatever a widget is sent for a second
  * and a half. They move as COUI-Kit's do: thicker while held, leaning a little after the finger,
  * pulled past their end and springing back. The phone hears of every step as the finger passes it.
  *
- * The circles are in it for the same reason: a switch thrown, here or anywhere else, shows at once.
- * Their taps are not. Those stay views of their own, so that a finger that begins on the left half
- * still turns the launcher's page.
+ * The circles are a drawing of their own (see [TogglePress]), which does not hold on to a finger, so
+ * that one that begins on the left half still turns the launcher's page.
  *
  * It lies on its side, like the Music widget's (see [SlideHold]).
  */
@@ -33,21 +32,22 @@ internal object ToggleSlide {
     const val MEDIA_END = 3
     const val RING_END = 4
 
-    // What it can be told, as one number: how loud both are, or which switches are on.
+    // What it can be told, as one number: how loud both are.
     private const val FINE = 32
     private const val RINGS = 16
-    private const val LEVELS = (FINE + 1) * (RINGS + 2)
+    private const val LEVELS = (FINE + 1) * (RINGS + 1)
     /** No number at all, see [SlideHold.fill]. */
-    const val NONE = 660
+    const val NONE = 2 * LEVELS + 8
 
-    /** How loud both are, from 0 to 1. A phone that does not ring either vibrates or is [silent]. */
-    fun levels(media: Float, ring: Float, silent: Boolean): Int {
+    /**
+     * How loud both are, from 0 to 1. [again] has to turn every time: told what it was told last, it
+     * would not notice, and a finger may have moved it meanwhile.
+     */
+    fun levels(media: Float, ring: Float, again: Boolean): Int {
         // Barely there is not nothing.
         fun step(v: Float, of: Int) = (v * of).roundToInt().coerceIn(if (v > 0f) 1 else 0, of)
-        return 1 + step(media, FINE) + (FINE + 1) * if (silent) RINGS + 1 else step(ring, RINGS)
+        return 1 + step(media, FINE) + (FINE + 1) * step(ring, RINGS) + if (again) LEVELS else 0
     }
-    fun switches(wifi: Boolean, bt: Boolean, torch: Boolean) =
-        1 + LEVELS + (if (wifi) 1 else 0) + (if (bt) 2 else 0) + (if (torch) 4 else 0)
 
     /** How much a slider grows above and below while it is held, how far it leans at most, and how far it can be pulled, in units. */
     private const val THICKER = 3f
@@ -63,17 +63,15 @@ internal object ToggleSlide {
 
     /**
      * The drawing for [d] on a tile [w] units wide, [px] px to the unit. A finger slides once it has
-     * gone [slop] px. [mediaMax] and [ringMax] are the phone's own steps, [vibrates] whether it can,
-     * and [heard] the last it was told, which is in [d] already. [paint] makes a painter for a picture.
+     * gone [slop] px. [mediaMax] and [ringMax] are the phone's own steps, and [heard] the last it was told, which is in [d] already. [paint] makes a painter for a picture.
      */
-    fun of(d: TogglesData, w: Float, px: Float, slop: Float, mediaMax: Int, ringMax: Int, vibrates: Boolean, heard: Int, paint: (Canvas) -> BoardPainter): ByteArray {
+    fun of(d: TogglesData, w: Float, px: Float, slop: Float, mediaMax: Int, ringMax: Int, heard: Int, paint: (Canvas) -> BoardPainter): ByteArray {
         val h = BoardPainter.TWO
         val tall = (h * px).toInt()
         val long = (w * px).toInt()
         val bars = ToggleLayout.sliders(w, h)
         fun value(key: String) = d.items.firstOrNull { it.key == key }?.value ?: 0
-        val quiet = value("sound")
-        val levels = listOf(d.media, if (quiet > 0) 0f else d.ring)
+        val levels = listOf(d.media, if (value("sound") > 0) 0f else d.ring)
 
         val doc = LiveDrawing(tall, long)
         return with(doc) {
@@ -90,9 +88,6 @@ internal object ToggleSlide {
             /** Which way the finger went once it slid; 0 until then. */
             val gone = value(0f)
             val known = value(heard.toFloat())
-            /** What there is when it does not ring: 1 vibrates, 2 is silent. */
-            val hush = value(if (quiet > 0) quiet.toFloat() else if (vibrates) 1f else 2f)
-            val switches = listOf("wifi", "bt", "torch").map { value(value(it).coerceIn(0, 1).toFloat()) }
 
             val u = FINGER_Y
             follow(u, long.toFloat())
@@ -131,22 +126,14 @@ internal object ToggleSlide {
 
             // What it is told, once and not under a finger.
             val word = let(LONG - long.toFloat())
-            val fresh = let((word - known).abs().sign() * yes(word) * yes(n(LEVELS + 8.5f) - word) * (n(1f) - any))
-            val loud = let(fresh * yes(n(LEVELS + 0.5f) - word))
-            val thrown = let(fresh * yes(word - (LEVELS + 0.5f)))
-            val mediaTold = let(((word - 1f) % (FINE + 1f)) / FINE.toFloat())
-            val ringAt = let(((word - 1f) / (FINE + 1f)).floor())
-            val silent = let(yes(ringAt - (RINGS + 0.5f)))
-            val ringTold = let(ringAt * (n(1f) - silent) / RINGS.toFloat())
+            val fresh = let((word - known).abs().sign() * yes(word) * yes(n(2 * LEVELS + 0.5f) - word) * (n(1f) - any))
+            val code = let((word - 1f) % LEVELS.toFloat())
+            val mediaTold = let((code % (FINE + 1f)) / FINE.toFloat())
+            val ringTold = let((code / (FINE + 1f)).floor() / RINGS.toFloat())
             // It is told in coarser steps than it stands at: as good as there already, it stays.
             fun now(b: Bar, told: LiveDrawing.Sum) =
-                let(b.own + (told - b.own) * loud * yes((told - b.own).abs() - 0.024f).max((told.sign() - b.own.sign()).abs()))
+                let(b.own + (told - b.own) * fresh * yes((told - b.own).abs() - 0.024f).max((told.sign() - b.own.sign()).abs()))
             val cur = listOf(now(media, mediaTold), now(ring, ringTold))
-            val rings = let(cur[1].sign())
-            val hushNow = let(hush * (n(1f) - rings) + rings * if (vibrates) 1f else 2f)
-            val hushed = let(hushNow + (silent + 1f - hushNow) * loud * (n(1f) - rings))
-            val bits = let(word - (LEVELS + 1f))
-            val thrownNow = switches.mapIndexed { i, s -> let(s + ((bits / (1 shl i).toFloat()).floor() % 2f - s) * thrown) }
 
             /** Where a slider is and how it looks, by what the finger does. */
             class Moves(val b: Bar) {
@@ -204,12 +191,10 @@ internal object ToggleSlide {
             val u1 = let(u + 0f)
             val way1 = let(way + 0f)
             val word1 = let(word + 0f)
-            val hush1 = let(hushed + 0f)
-            val thrown1 = thrownNow.map { let(it + 0f) }
             val stops = moves.map { m -> let(m.b.held * m.stops + (n(1f) - m.b.held) * m.now) }
 
             // ---- the pictures
-            val pills = listOf(false, true).map { on -> art(media.wide, media.high) { pane(RectF(0f, 0f, media.wide / px, media.high / px), on) } }
+            val pills = listOf(false, true).map { on -> art(media.wide, media.high) { pane(RectF(0f, 0f, media.wide / px, media.high / px), on, "media") } }
             val iconPx = (ToggleLayout.ICON * px).roundToInt().let { it + (it xor media.high and 1) }
             fun icon(key: String, some: Boolean, on: Boolean) = art(iconPx, iconPx) {
                 val s = iconPx / px
@@ -219,22 +204,6 @@ internal object ToggleSlide {
             val icons = listOf("media", "ring").map { Triple(icon(it, true, false), icon(it, false, false), icon(it, true, true)) }
             // Each keeps its place at the near end, whatever its slider does.
             val icons0 = moves.map { m -> let(m.x0 + (m.b.high - iconPx) / 2f).let { it to let(it + iconPx.toFloat()) } }
-            class Face(val picture: Int, val x: Float, val y: Float, val size: Float, val share: LiveDrawing.Sum)
-            val spots = ToggleLayout.spots(d, w, h)
-            val ringing = let(moves[1].goal.sign())
-            val faces = spots.flatMap { s ->
-                val size = (s.d * px).roundToInt()
-                val x = (s.x * px).roundToInt().toFloat()
-                val y = (s.y * px).roundToInt().toFloat()
-                val at = listOf("wifi", "bt", "torch").indexOf(s.key)
-                val shares = if (at >= 0) {
-                    val on = slowly(thrownNow[at] + 0f, FADE, value(s.key).coerceIn(0, 1).toFloat())
-                    listOf(let(n(1f) - on), on)
-                } else listOf(ringing, let((n(1f) - ringing) * (n(2f) - hushed)), let((n(1f) - ringing) * (hushed - 1f))).mapIndexed { i, it ->
-                    slowly(it + 0f, FADE, if (i == quiet) 1f else 0f)
-                }
-                shares.mapIndexed { v, share -> Face(art(size, size) { circle(s.key, v, size / px / 2f, size / px / 2f, size / px) }, x, y, size.toFloat(), share) }
-            }
 
             fun lets(go: Boolean) {
                 for (m in moves) {
@@ -243,8 +212,6 @@ internal object ToggleSlide {
                     set(m.b.pull0, m.pull1)
                     set(m.b.wasThick, m.thick1)
                 }
-                set(hush, hush1)
-                switches.zip(thrown1).forEach { (s, t) -> set(s, t) }
                 for ((m, to) in moves.zip(if (go) moves.map { it.ends } else stops)) set(m.b.own, to)
                 set(known, word1)
                 for (m in moves) {
@@ -259,8 +226,6 @@ internal object ToggleSlide {
                     set(downU, u1)
                     set(gone, 0f)
                     // What it was told until now is its own from here on.
-                    set(hush, hush1)
-                    switches.zip(thrown1).forEach { (s, t) -> set(s, t) }
                     for (m in moves) {
                         set(m.b.wasThick, m.thick1)
                         set(m.b.told, m.step0)
@@ -298,8 +263,6 @@ internal object ToggleSlide {
                 // What it is told is its own as soon as it shows, so the next thing need not say it again.
                 under(fresh, 0.5f, not = true) {
                     now {
-                        set(hush, hush1)
-                        switches.zip(thrown1).forEach { (s, t) -> set(s, t) }
                         for (m in moves) set(m.b.own, m.now1)
                         set(known, word1)
                     }
@@ -308,11 +271,6 @@ internal object ToggleSlide {
                     move(n(tall.toFloat()), n(0f))
                     turn(90f)
                     color(0xFF shl 24)
-                    for (f in faces) under(f.share, 0.004f, not = true) {
-                        alpha(f.share)
-                        picture(f.picture, n(f.x), n(f.y), n(f.x + f.size), n(f.y + f.size))
-                    }
-                    alpha(n(1f))
                     for ((m, art) in moves.zip(icons)) {
                         val (ix, ix1) = icons0[m.b.i]
                         val iy = n(m.b.y0 + (m.b.high - iconPx) / 2f)
@@ -334,6 +292,4 @@ internal object ToggleSlide {
 
     /** How far a slider leans after the finger, of the way that has gone. */
     private const val LEAN = 0.04f
-    /** How long a circle takes from one state to the other, in seconds. */
-    private const val FADE = 0.18f
 }

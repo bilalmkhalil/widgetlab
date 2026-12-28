@@ -391,6 +391,15 @@ private fun ToggleOptions(ctx: Context, resumeTick: Int, colors: CouiPageColors,
         }
         Divider()
     }
+    var colorful by remember { mutableStateOf(BoardOptions.toggleColorful(ctx)) }
+    SwitchRow(
+        "Multicolour buttons", "Each button has its control center colour. When off, all use your phone's accent colour.", colors, colorful,
+    ) {
+        colorful = it
+        BoardOptions.setToggleColorful(ctx, it)
+        changed()
+    }
+    Divider()
     var names by remember { mutableStateOf(BoardOptions.toggleNames(ctx)) }
     SwitchRow("Names on the 2×2", "A small name under each button", colors, names) {
         names = it

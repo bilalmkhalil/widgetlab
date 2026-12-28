@@ -51,6 +51,21 @@ object ToggleTaps {
         }
     }
 
+    /** The same for a press the launcher draws itself: with it comes what the button was turned to (see [MusicTaps.SLID]). */
+    fun press(ctx: Context, widgetId: Int, key: String, canSilence: Boolean): PendingIntent {
+        val asks = when (key) {
+            "sound" -> !canSilence
+            "bt" -> !TogglesProvider.canSwitchBluetooth(ctx)
+            else -> false
+        }
+        if (asks) return intent(ctx, widgetId, key, canSilence)
+        return PendingIntent.getBroadcast(
+            ctx, widgetId * 8 + KEYS.indexOf(key).coerceAtLeast(0),
+            Intent(ctx, ToggleReceiver::class.java).setAction("press.$key").putExtra(EXTRA_KEY, key).putExtra(MusicTaps.WIDGET, widgetId).addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+        )
+    }
+
     /** For the sliders of widget [widgetId]: the launcher adds which, and how loud (see [MusicTaps.SLID]). */
     fun slide(ctx: Context, widgetId: Int): PendingIntent = PendingIntent.getBroadcast(
         ctx, widgetId * 8 + 7,
@@ -72,12 +87,16 @@ class ToggleReceiver : BroadcastReceiver() {
             }
             return
         }
+        val key = intent.getStringExtra(ToggleTaps.EXTRA_KEY)
+        // What the button shows by now. Nothing with a tap on a widget that the launcher doesn't draw.
+        val to = intent.getStringExtra(MusicTaps.SLID)?.trim()?.toFloatOrNull()?.toInt()
+        if (key != null && to != null) ToggleViews.pressed(intent.getIntExtra(MusicTaps.WIDGET, 0), key, to)
         try {
-            when (intent.getStringExtra(ToggleTaps.EXTRA_KEY)) {
-                "wifi" -> if (!TogglesProvider.flipWifi(context)) refused(context, "Wi-Fi")
-                "bt" -> if (!TogglesProvider.flipBluetooth(context)) refused(context, "Bluetooth")
-                "sound" -> TogglesProvider.nextSound(context)
-                "torch" -> TogglesProvider.flipTorch(context)
+            when (key) {
+                "wifi" -> if (!TogglesProvider.flipWifi(context, to?.let { it > 0 })) refused(context, "Wi-Fi")
+                "bt" -> if (!TogglesProvider.flipBluetooth(context, to?.let { it > 0 })) refused(context, "Bluetooth")
+                "sound" -> TogglesProvider.nextSound(context, to)
+                "torch" -> TogglesProvider.flipTorch(context, to?.let { it > 0 })
             }
         } catch (t: Exception) {
             // The camera is in use, or access was taken back since the widget was drawn. The

@@ -51,6 +51,28 @@ internal object SlideHold {
     fun flag(ctx: Context, long: Int, told: Int, none: Int = NONE) = stack(ctx, long, none) - stack(ctx, long, told)
 
     /**
+     * Fills [into], a view of the outermost views [on], with drawings [wide] by [tall] px that feel a
+     * finger but don't hold on to it: the launcher turns its page with one that goes sideways, and the
+     * drawing hears that it is gone. It can be told a number less than [none] in the same way, by the
+     * picture at [flag], which is [none] less that number tall. [taps] are what it can call.
+     */
+    @RequiresApi(37)
+    fun press(ctx: Context, on: RemoteViews, into: Int, light: ByteArray, night: ByteArray?, wide: Int, tall: Int, taps: List<Pair<Int, PendingIntent>>, flag: Uri, none: Int) {
+        val px = TypedValue.COMPLEX_UNIT_PX
+        on.removeAllViews(into)
+        on.addView(into, RemoteViews(ctx.packageName, R.layout.press_hold).apply {
+            setViewLayoutWidth(R.id.press_hold, wide.toFloat(), px)
+            setViewLayoutHeight(R.id.press_hold, (tall + none).toFloat(), px)
+            for ((view, b) in listOf(R.id.slide_light to light, R.id.slide_dark to (night ?: light))) {
+                addView(view, RemoteViews(RemoteViews.DrawInstructions.Builder(listOf(b)).build()).apply {
+                    for ((action, tap) in taps) setOnClickPendingIntent(action, tap)
+                })
+            }
+        })
+        on.setRemoteAdapter(R.id.press_flag, row(ctx, flag))
+    }
+
+    /**
      * Fills [into], a view of the outermost views [on], with drawings [long] by [tall] px whose
      * corner is at [x],[y] in it; [night] null when there is one for both. A finger is felt as far
      * as [into] reaches, but for what is [free] of it, in px, which is left to the launcher.
@@ -92,12 +114,15 @@ internal object SlideHold {
         on.setDisplayedChild(R.id.slide_stack, 2)
         on.setIntDimen(R.id.slide_stack, "setDisplayedChild", 2f, px)
         on.setRemoteAdapter(R.id.slide_stack, cards())
-        if (flag != null) on.setRemoteAdapter(R.id.slide_flag, RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1).addItem(
-            1L, RemoteViews(ctx.packageName, R.layout.slide_flag).apply {
-                // The list uses its row again, and a picture that has the address already isn't fetched: so another first.
-                setImageViewResource(R.id.slide_flag_picture, android.R.color.transparent)
-                setImageViewUri(R.id.slide_flag_picture, flag)
-            },
-        ).build())
+        if (flag != null) on.setRemoteAdapter(R.id.slide_flag, row(ctx, flag))
     }
+
+    /** The one row of the list that tells a drawing its number. */
+    private fun row(ctx: Context, flag: Uri) = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1).addItem(
+        1L, RemoteViews(ctx.packageName, R.layout.slide_flag).apply {
+            // The list uses its row again, and a picture that has the address already isn't fetched: so another first.
+            setImageViewResource(R.id.slide_flag_picture, android.R.color.transparent)
+            setImageViewUri(R.id.slide_flag_picture, flag)
+        },
+    ).build()
 }

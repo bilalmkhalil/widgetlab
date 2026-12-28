@@ -181,7 +181,11 @@ internal object MusicFeed {
 
     /** The picture that says [word], see [SlideHold.flag]: nothing but its height counts. */
     fun flag(ctx: Context, long: Int, word: Int, none: Int? = null): File {
-        val tall = if (none == null) SlideHold.flag(ctx, long, word) else SlideHold.flag(ctx, long, word, none)
+        return flag(ctx, if (none == null) SlideHold.flag(ctx, long, word) else SlideHold.flag(ctx, long, word, none))
+    }
+
+    /** A picture [tall] px tall. */
+    fun flag(ctx: Context, tall: Int): File {
         return File(ready(ctx), "flag$tall.png").also { f ->
             if (!f.exists()) f.outputStream().use { Bitmap.createBitmap(1, tall, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
@@ -362,7 +366,7 @@ internal object MusicFeed {
         if (p.size != 4 || p[0] != token) return null
         val id = p[1].toIntOrNull() ?: return null
         val n = p[2].toIntOrNull() ?: return null
-        if (p[3] == "t") return ToggleViews.flag(ctx, id, n)
+        if (ToggleViews.knows(p[3])) return ToggleViews.flag(ctx, id, n, p[3])
         val w = widgets[id] ?: return null.also { main.post { again(ctx, id) } }
         if (p[3] == "f") return flag(ctx, w.long, w.word)
         return synchronized(this) {
