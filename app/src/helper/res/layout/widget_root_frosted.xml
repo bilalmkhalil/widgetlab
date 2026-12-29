@@ -9,6 +9,8 @@
      blurred view rather than a child, so nothing clips the bitmap; it is drawn on that same
      corner on purpose. Round it more and the corners show bare blur with no tint over it, round
      it less and the content stops short of the blur's own edge.
+     fitXY, not fitCenter: where the width is only about right (WidgetSizes.Box.fill) the picture
+     still has to reach both sides. Everywhere else it is exactly as large as the view.
      Don't add @android:id/background: the launcher then measures the widget differently. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_frame"
@@ -31,7 +33,7 @@
             android:id="@+id/widget_image"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:scaleType="fitCenter"
+            android:scaleType="fitXY"
             android:contentDescription="@string/widget_label" />
         <!-- Moon designs: the main moon's surface turns into place each time the widget comes
              into view. A ProgressBar (allowed in widgets) starts its animated drawable whenever it

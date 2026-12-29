@@ -301,7 +301,7 @@ internal fun Tile(
 }
 
 internal fun sizeOf(ctx: android.content.Context, columns: Int, rows: Int) =
-    WidgetSizes.folderBox(ctx, columns, rows).let { (w, h, _) -> WidgetSizes.GridSize(columns, rows, w, h) }
+    WidgetSizes.folderBox(ctx, columns, rows).let { (w, h) -> WidgetSizes.GridSize(columns, rows, w, h) }
 
 /** The new widget playing, a second at a time. */
 @Composable

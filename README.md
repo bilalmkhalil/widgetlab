@@ -270,6 +270,7 @@ leaves the phone.
 
 - **WidgetLab in Polish.** The app and its widgets speak Polish on a phone set to Polish. Choose English or Polish yourself under Language in Settings; a new install asks on its first page.
 - Fixed: the time touched the bar in the Music widget once a song or live stream was an hour in
+- Fixed: widgets were cut off or too narrow on phones with another screen, Home screen layout or icon size
 
 <details>
 <summary>Earlier releases</summary>

@@ -69,9 +69,16 @@ class HomeStandInActivity : Activity() {
         // `--ez hold true`: as ColorOS's launcher has it while it believes something moves.
         val hold = intent.getBooleanExtra("hold", false)
         val alike = !intent.getBooleanExtra("aosp", false)
+        // The Home screen's layout: `--ei columns 4 --ei rows 7 --ei icon 60 --ez names false` is the Find X9 Pro of issue 1.
+        val metrics = resources.displayMetrics
+        val screen = minOf(metrics.widthPixels, metrics.heightPixels)
+        val home = LauncherModel(
+            screen, WidgetSizes.launcherDensity(screen, metrics.density), intent.getIntExtra("columns", 4), intent.getIntExtra("rows", 6),
+            intent.getIntExtra("icon", 0).takeIf { it > 0 }?.toFloat() ?: (192 / 3.5f), intent.getBooleanExtra("names", true),
+        )
+        // Each as large as the launcher shows it: what is larger is cut.
         val all = listOf(4 to 2, 2 to 2, 3 to 2, 4 to 1, 3 to 1, 2 to 1).map { (c, r) ->
-            val (w, h, _) = WidgetSizes.folderBox(this, c, r)
-            WidgetSizes.GridSize(c, r, w, h)
+            WidgetSizes.GridSize(c, r, home.shownW(c) / metrics.density, home.shownH(r) / metrics.density)
         }.take(intent.getIntExtra("only", 6)) // `--ei only 1`: a name can only run in one of them at a time.
         thread {
             // The music light has a surface of its own. Made before this page's window, it freezes that in the simulator.
@@ -86,7 +93,7 @@ class HomeStandInActivity : Activity() {
                 val values = if (design.id == Presets.MUSIC_ID) HashMap<String, String>().also { MusicProvider.collect(this, it) } else DataRegistry.collect(this)
                 val t1 = SystemClock.elapsedRealtimeNanos()
                 val views = sizes.mapIndexed { i, s ->
-                    s to WidgetUpdater.build(this, -100 - i, design, values, reported = s.widthDp to s.heightDp + 30f, mayTick = made && WidgetUpdater.mayTick(-100 - i) && !(drag && step <= all.size && turned != 0), mayRest = made && !drag)
+                    s to WidgetUpdater.build(this, -100 - i, design, values, reported = home.reported(s.columns, s.rows), mayTick = made && WidgetUpdater.mayTick(-100 - i) && !(drag && step <= all.size && turned != 0), mayRest = made && !drag)
                         .also { if (!it.nothing) WidgetUpdater.sent(-100 - i, it) }
                 }
                 ToggleViews.sync(this)
@@ -104,7 +111,7 @@ class HomeStandInActivity : Activity() {
                             // finger that is down on one of them is not let go of.
                             val shown = list.getChildAt(i) as? AppWidgetHostView
                             if (shown != null) {
-                                if (drag) shown.layoutParams = LinearLayout.LayoutParams((s.widthDp * d).toInt(), (s.heightDp * d).toInt() + 40)
+                                if (drag) shown.layoutParams = LinearLayout.LayoutParams((s.widthDp * d).toInt(), (s.heightDp * d).toInt())
                                 shown.updateAppWidget(v.views)
                                 continue
                             }
@@ -112,7 +119,7 @@ class HomeStandInActivity : Activity() {
                             val host = Held(this, hold)
                             host.setBackgroundColor(Color.rgb(82, 101, 130))
                             host.updateAppWidget(v.views)
-                            list.addView(host, LinearLayout.LayoutParams((s.widthDp * d).toInt(), (s.heightDp * d).toInt() + 40))
+                            list.addView(host, LinearLayout.LayoutParams((s.widthDp * d).toInt(), (s.heightDp * d).toInt()))
                         }
                     }
                 }

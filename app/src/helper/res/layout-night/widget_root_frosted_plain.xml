@@ -17,7 +17,7 @@
             android:id="@+id/widget_image"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:scaleType="fitCenter"
+            android:scaleType="fitXY"
             android:visibility="gone"
             android:contentDescription="@string/widget_label" />
 
@@ -25,7 +25,7 @@
             android:id="@+id/widget_image_dark"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:scaleType="fitCenter"
+            android:scaleType="fitXY"
             android:visibility="visible"
             android:contentDescription="@string/widget_label" />
         <!-- Moon designs: the main moon's surface turns into place each time the widget comes

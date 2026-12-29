@@ -19,6 +19,7 @@ import android.os.SystemClock
 import android.os.Bundle
 import android.util.SizeF
 import android.util.TypedValue
+import android.view.ViewGroup
 import android.view.View
 import android.widget.RemoteViews
 import androidx.work.CoroutineWorker
@@ -265,7 +266,8 @@ object WidgetUpdater {
         val (w, h) = WidgetSizes.sizeDp(ctx, id)
         val toggles = if (design.id == Presets.TOGGLES_ID) ToggleViews.data(values) else null
         val data = when {
-            toggles == null -> keysOf(design, SizeClass.of(w, h)).joinToString("|") { values[it].orEmpty() }
+            // By the size it is drawn at, which picks the layout.
+            toggles == null -> keysOf(design, WidgetSizes.box(ctx, w, h).render.let { (bw, bh) -> SizeClass.of(bw, bh) }).joinToString("|") { values[it].orEmpty() }
             // What it shows it is told as it changes, see [ToggleViews].
             ToggleViews.own -> "${ToggleViews.fixed(ctx, toggles)} ${ToggleViews.stamp(id)}"
             // How loud things are shows on the 4x2 alone.
@@ -334,6 +336,8 @@ object WidgetUpdater {
         val liveBlur = look == WidgetLook.LIVE_BLUR
         val ownTile = paintsOwnTile(design)
         val glass = AppSettings.glassSpec(ctx, look)
+        // It grows with the icons, as everything of the launcher's does.
+        val blurCorner = LAUNCHER_BLUR_CORNER_DP * box.corner
         val inert = inertIntent(ctx, id)
         // Placing views needs Android 12; before that the moon stays in the bitmap, still.
         val spot = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) WidgetRenderer.mainMoon(ctx, design, w, h, values) else null
@@ -342,7 +346,7 @@ object WidgetUpdater {
         val oneRow = SizeClass.of(w, h).let { it == SizeClass.MINI || it == SizeClass.STRIP }
         val song = if (design.id == Presets.MUSIC_ID) MusicViews.data(values) else null
         val live = song?.let {
-            val corner = if (liveBlur) LAUNCHER_BLUR_CORNER_DP else design.cornerRadius ?: systemCornerRadiusDp(ctx)
+            val corner = if (liveBlur) blurCorner else design.cornerRadius ?: systemCornerRadiusDp(ctx)
             MusicViews.of(ctx, id, it, w, h, oneRow, liveBlur, corner, "$look $glass ${WallpaperAccent.blur(ctx)} $box")
         }
         val layout = if (liveBlur) R.layout.widget_root_frosted else R.layout.widget_root_frosted_plain
@@ -364,7 +368,7 @@ object WidgetUpdater {
         }
         val pass = if (spot != null || live != null || slides != null || hands != null) WidgetRenderer.Pass.BASE else WidgetRenderer.Pass.ALL
         fun pictures(): List<Pair<Int, android.graphics.Bitmap>> = if (liveBlur) {
-            listOf(R.id.widget_image to WidgetRenderer.render(ctx, design, w, h, d, values, tile = false, blur = true, pass = pass, glass = glass))
+            listOf(R.id.widget_image to WidgetRenderer.render(ctx, design, w, h, d, values, tile = false, blur = true, pass = pass, glass = glass, blurCorner = blurCorner))
         } else {
             listOf(
                 R.id.widget_image to WidgetRenderer.render(ctx, design, w, h, d, values, tile = false, dark = false, pass = pass),
@@ -391,11 +395,12 @@ object WidgetUpdater {
         val debug = ctx.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         fun views(boxW: Float?, boxH: Float?) = RemoteViews(ctx.packageName, layout).apply {
             if (boxW != null && boxH != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                setViewLayoutWidth(R.id.widget_box, boxW, TypedValue.COMPLEX_UNIT_DIP)
+                if (box.fill) setViewLayoutWidth(R.id.widget_box, ViewGroup.LayoutParams.MATCH_PARENT.toFloat(), TypedValue.COMPLEX_UNIT_PX)
+                else setViewLayoutWidth(R.id.widget_box, boxW, TypedValue.COMPLEX_UNIT_DIP)
                 setViewLayoutHeight(R.id.widget_box, boxH, TypedValue.COMPLEX_UNIT_DIP)
                 // Not centred in the cell: a folder sits this far below its top, and the rest of
                 // the cut stays under it. widget_box's gravity is top|center_horizontal.
-                setViewLayoutMargin(R.id.widget_box, RemoteViews.MARGIN_TOP, box.topDp, TypedValue.COMPLEX_UNIT_PX)
+                setViewLayoutMargin(R.id.widget_box, RemoteViews.MARGIN_TOP, box.topPx, TypedValue.COMPLEX_UNIT_PX)
             }
             for ((view, bitmap) in images) {
                 setImageViewBitmap(view, bitmap)

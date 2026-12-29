@@ -1,0 +1,79 @@
+package com.widgetlab.app.debug
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import com.widgetlab.app.widget.WidgetSizes
+import java.io.File
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/**
+ * Debug builds only: ColorOS 17's launcher as far as the size of a widget goes, read from its own
+ * code. It has a layout, an icon size and the apps' names on or off, and says what it would report
+ * for a widget of ours, what it would show of one, and where a folder of that span would be.
+ */
+internal class LauncherModel(width: Int, val d: Float, val columns: Int, val rows: Int, iconDp: Float, names: Boolean) {
+    private fun px(dp: Float) = (dp * d + 0.5f).toInt()
+    private val taller = when (columns to rows) {
+        3 to 5 -> 10f; 3 to 6 -> -6f; 4 to 5 -> 30f; 5 to 5 -> 43f; 5 to 6 -> 25f; 4 to 7, 5 to 8, 5 to 9 -> 0f; else -> 8f
+    }
+    val icon = (iconDp * d).toInt()
+    val cellW = (width - 2 * px(when { columns == 3 -> 30f; columns == 4 -> 16f; rows == 9 -> 15f; else -> 10f })) / columns
+    private val name = if (!names) 0 else px(if (columns == 5) 17f else 20f)
+    val cellH = max(2 * px(if (columns == 5) 4f else 7f) + icon + name, cellW + (if (taller < 0) -px(-taller) else px(taller)))
+    /** How far below its cell's top a folder begins, and what the launcher keeps clear above a widget. */
+    val top = ((cellH - icon - name) * if (columns == 5 && names) 0.6f else 0.5f).toInt()
+    val clear = px(3f)
+    /** A widget's own margin at the sides, and a folder's. */
+    private val side = (cellW - icon) / 2
+    private val folder = min(max(px(6f), ((2 * cellW - cellH - icon) / 2f).roundToInt()), side)
+
+    /** In the launcher's dp, as a widget is told. */
+    fun reported(c: Int, r: Int) = (c * cellW - 2 * folder) / d to shownH(r) / d
+    /** In px, what is seen of a widget. */
+    fun shownW(c: Int) = c * cellW - 2 * side
+    fun shownH(r: Int) = r * cellH - 2 * clear
+    /** In px, how tall a folder is. */
+    fun tall(r: Int) = (r - 1) * cellH + icon
+}
+
+/** Debug builds only: every layout, icon size and screen width of ColorOS's, against [WidgetSizes]; into files/grids.txt. */
+class GridCheckReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val out = StringBuilder()
+        for ((width, d) in listOf(1080 to 3f, 1272 to 3.5f, 1256 to 3.5f, 1264 to 3.5f, 1240 to 3.5f, 1216 to 3.5f, 1440 to 4f)) {
+            for ((columns, rows) in listOf(4 to 6, 4 to 7, 4 to 5, 5 to 6, 5 to 7, 5 to 8, 5 to 9, 5 to 5, 3 to 5, 3 to 6)) {
+                var n = 0
+                var right = 0
+                var span = 0
+                var worst = 0f
+                for (icon in if (columns == 5) listOf(44f, 47f, 50f, 53f, 56f) else listOf(48f, 52f, 192 / 3.5f, 56f, 58f, 60f)) for (names in listOf(true, false)) {
+                    val m = LauncherModel(width, d, columns, rows, icon, names)
+                    if (m.icon > m.cellW || rows * m.cellH > width * 1.95f) continue
+                    for (c in 2..columns) for (r in 1..2) {
+                        n++
+                        val (w, h) = m.reported(c, r).let { it.first * d to it.second * d }
+                        val f = WidgetSizes.fit(width, d, w, h)
+                        if (f == null) { worst = 999f; continue }
+                        if (f.columns == c && f.rows == r) span++
+                        val off = max(abs(f.grid.width(c) - m.shownW(c)), abs(f.grid.height(r) - m.tall(r))) / d
+                        if (off <= 1.2f) right++
+                        worst = max(worst, off)
+                    }
+                }
+                out.append("$width ${columns}x$rows: $n widgets, $span with the right span, $right to the dp, at worst ${(worst * 10).roundToInt() / 10f} dp off\n")
+            }
+        }
+        for ((name, m) in listOf("Reno 15" to LauncherModel(1256, 3.5f, 4, 6, 192 / 3.5f, true), "Find X9 Pro, 1080" to LauncherModel(1080, 3f, 4, 7, 60f, false), "Find X9 Pro, 1272" to LauncherModel(1272, 3.5f, 4, 7, 60f, false))) {
+            for (c in 2..4) for (r in 1..2) {
+                val (w, h) = m.reported(c, r).let { it.first * m.d to it.second * m.d }
+                val f = WidgetSizes.fit(if (m.d == 3f) 1080 else if (name == "Reno 15") 1256 else 1272, m.d, w, h)!!
+                out.append("$name ${c}x$r: ${f.grid.width(c)} x ${f.grid.height(r)} at ${f.grid.top}, the launcher has ${m.shownW(c)} x ${m.tall(r)} at ${m.top}\n")
+            }
+        }
+        File(context.filesDir, "grids.txt").writeText(out.toString())
+    }
+}

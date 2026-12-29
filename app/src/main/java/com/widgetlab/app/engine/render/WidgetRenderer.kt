@@ -103,6 +103,7 @@ object WidgetRenderer {
         tileColor: Int? = null,
         glass: GlassSpec? = null,
         onLight: Boolean = false,
+        blurCorner: Float = LAUNCHER_BLUR_CORNER_DP,
     ): Bitmap {
         val w = max(1, (widthDp * renderDensity).roundToInt())
         val h = max(1, (heightDp * renderDensity).roundToInt())
@@ -114,7 +115,7 @@ object WidgetRenderer {
         // same corner: wider and the corners show untinted blur, tighter and the content stops
         // short of the blur's edge. See [LAUNCHER_BLUR_CORNER_DP] for which corner that is.
         val cornerDp = if (glass != null) {
-            LAUNCHER_BLUR_CORNER_DP
+            blurCorner
         } else {
             design.cornerRadius ?: systemCornerRadiusDp(context)
         }

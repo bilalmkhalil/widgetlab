@@ -648,6 +648,7 @@
   "Hands that move": "Ruchome wskazówki",
   "The hands turn by themselves on the Home screen, the second hand too, in Live Blur, Dynamic Color and Solid.": "Wskazówki same obracają się na ekranie głównym, sekundnik też, w wyglądach Rozmycie na żywo, Kolor dynamiczny i Jednolity.",
   "Fixed: the time touched the bar in the Music widget once a song or live stream was an hour in": "Naprawiono: w widżecie Muzyka czas dotykał paska, gdy utwór lub transmisja na żywo trwały ponad godzinę",
+  "Fixed: widgets were cut off or too narrow on phones with another screen, Home screen layout or icon size": "Naprawiono: widżety były ucięte lub zbyt wąskie na telefonach z innym ekranem, układem ekranu głównego lub rozmiarem ikon",
   "Fixed: allowing location, calendar or steps without the widget helper closed WidgetLab. It now offers to install the helper": "Naprawiono: zezwolenie na lokalizację, kalendarz lub kroki bez pomocnika widżetów zamykało WidgetLab. Teraz aplikacja proponuje instalację pomocnika",
   "Buttons that press": "Przyciski, które się wciskają",
   "The round buttons of Toggles answer as those of the control center do: they sink and light up under your finger, spring back, and change colour as you let go. At every size.": "Okrągłe przyciski Przełączników reagują jak te w centrum sterowania: zapadają się i rozświetlają pod palcem, odskakują i zmieniają kolor, gdy go podniesiesz. W każdym rozmiarze.",

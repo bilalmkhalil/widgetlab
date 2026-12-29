@@ -7,6 +7,9 @@
             android:name="com.widgetlab.app.debug.PretendTogglesReceiver"
             android:exported="true" />
         <receiver
+            android:name=".debug.GridCheckReceiver"
+            android:exported="true" />
+        <receiver
             android:name=".debug.RenderDumpReceiver"
             android:exported="true" />
         <receiver
