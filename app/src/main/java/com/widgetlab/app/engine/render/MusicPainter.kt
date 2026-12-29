@@ -16,6 +16,7 @@ import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.SweepGradient
+import android.graphics.Typeface
 import android.text.TextUtils
 import android.util.Base64
 import androidx.core.graphics.PathParser
@@ -36,8 +37,10 @@ import java.util.Locale
  *
  * On two rows, three cells wide or more, these are ColorOS 17's music alert's own measures, taken
  * from a recording of one: 288 units are 506 of the phone's px, the height of both.
+ *
+ * [d] is what plays: from an hour on its times take more room, and the bar is that much shorter.
  */
-internal class MusicLayout(val w: Float, val two: Boolean) {
+internal class MusicLayout(val w: Float, val two: Boolean, d: MusicData? = null) {
     /** A button: what it does, its middle, how far from there it still takes the tap, and how large its icon is, of the alert's. */
     class Spot(val key: String, val x: Float, val y: Float, val reach: Float, val size: Float = 1f)
 
@@ -93,14 +96,32 @@ internal class MusicLayout(val w: Float, val two: Boolean) {
 
     /** The bar: its middle, its two ends, and the times, which stand on [timeY] at the tile's own padding. */
     val barY = when { full -> 149.7f; else -> 86f }
-    val barX = when { full -> 95f; else -> textX }
-    val barEnd = when { full -> w - 95f; else -> textEnd }
     val time = 20.6f
+    // The alert's own places are for times under an hour. A song's bar has the room for its last
+    // second from the start, as it can't move while the song runs; a stream's has it for the time now.
+    val barX = when { full -> 95f + more(d?.run { if (length > 0) length else at } ?: 0); else -> textX }
+    val barEnd = when { full -> w - 95f - more(d?.length ?: 0); else -> textEnd }
     val timeY = 157.2f
     /** How large the light behind the bar is, of COUI-Kit's. */
     val light = if (two) 1f else 0.62f
 
+    /** How much wider the time [s] is than one under an hour, whatever its digits. */
+    private fun more(s: Int): Float {
+        if (s < HOUR) return 0f
+        val p = Paint().apply {
+            // Measured large: font measures come in whole px.
+            textSize = time * 10f
+            typeface = Typeface.create(Typeface.DEFAULT, 400, false)
+        }
+        fun wide(s: Int) = p.measureText(clock(s).replace(Regex("\\d"), "0")) / 10f
+        return wide(s) - wide(0)
+    }
+
     companion object {
+        private const val HOUR = 3600
+        /** The next time after [s], in seconds, that is a digit longer. */
+        fun longer(s: Int) = if (s < HOUR) HOUR else generateSequence(HOUR * 10) { it * 10 }.first { it > s }
+
         fun clock(s: Int): String =
             if (s >= 3600) "%d:%02d:%02d".format(Locale.US, s / 3600, s / 60 % 60, s % 60) else "%02d:%02d".format(Locale.US, s / 60, s % 60)
 
@@ -148,7 +169,7 @@ internal class MusicPainter(private val b: BoardPainter, private val d: MusicDat
     private val c = b.c
     private val w = b.w
     private val h = b.h
-    private val at = MusicLayout(w, b.two)
+    private val at = MusicLayout(w, b.two, d)
     private val ink = MusicInk(b.clear, b.light, d.colors)
 
     fun draw() {

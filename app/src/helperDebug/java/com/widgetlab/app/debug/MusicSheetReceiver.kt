@@ -43,6 +43,9 @@ class MusicSheetReceiver : BroadcastReceiver() {
                     Triple("start", "dark", b.copy(at = 6)), Triple("end", "light", b.copy(at = 301)),
                     Triple("nocover", "dark", a.copy(cover = "", colors = com.widgetlab.app.engine.data.CoverColors.NONE)),
                     Triple("stream", "dark", g.copy(length = 0, at = 4210)),
+                    Triple("stream_short", "blur", g.copy(length = 0, at = 3599)), Triple("stream_days", "light", g.copy(length = 0, at = 100 * 3600 + 1234)),
+                    Triple("hours", "blur", b.copy(length = 7384, at = 4210)), Triple("hours_first", "light", b.copy(length = 7384, at = 260)),
+                    Triple("hours_ten", "dark", b.copy(length = 41_234, at = 36_754)),
                     Triple("ask", "dark", MusicData(ask = Ask(tr("Music"), tr("Allow media in WidgetLab")))),
                     Triple("idle", "light", MusicData.IDLE), Triple("idle_dark", "dark", MusicData.IDLE.copy(out = "buds")), Triple("idle_blur", "blur", MusicData.IDLE),
                 )

@@ -49,7 +49,7 @@ class SlideTryActivity : Activity() {
         val tap = PendingIntent.getBroadcast(this, 1, Intent("slide.try").setPackage(packageName), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
         val part = intent.getFloatExtra("part", 0.5f)
         for (playing in listOf(true, false)) {
-            val at = MusicLayout(640f, true)
+            val at = MusicLayout(640f, true, MusicData.SAMPLE)
             val px = 506 / 288f
             val s = MusicData.SAMPLE
             val d = s.copy(playing = playing, at = (s.length * part).toInt(), since = 0L)

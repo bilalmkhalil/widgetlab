@@ -20,6 +20,8 @@ import com.widgetlab.app.engine.data.MusicProvider
  * is none (APKSim). It is a real media session with three songs, and answers the widget's buttons.
  * `--es do start` opens it and `--es do stop` closes it; `--es do toggle` and
  * `--es do next` are presses from outside the widget; `--es out buds|phones|phone` is what it is heard on.
+ * With `--es do start`, `--ei length 7200` is how long the first song is, in seconds, 0 for a stream
+ * without an end, and `--ei from 3590` where it begins.
  */
 class PretendPlayerReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -47,11 +49,12 @@ class PretendPlayerReceiver : BroadcastReceiver() {
         if (session != null) return
         val s = MediaSession(app, "pretend player")
         session = s
-        val songs = listOf(MusicData.SAMPLE, MusicData.SAMPLE_2, MusicData.SAMPLE_3)
+        val songs = listOf(MusicData.SAMPLE.let { it.copy(length = intent.getIntExtra("length", it.length)) }, MusicData.SAMPLE_2, MusicData.SAMPLE_3)
         var at = 0
         var position = 0L
+        var from = intent.getIntExtra("from", 0) * 1000L
         fun state(playing: Boolean) {
-            Log.i("PretendPlayer", "${if (playing) "plays" else "pauses"} ${songs[at].title}")
+            Log.i("PretendPlayer", "${if (playing) "plays" else "pauses"} ${songs[at].title} from ${position / 1000} s, ${SystemClock.elapsedRealtime() / 1000} s after the phone began")
             s.setPlaybackState(
                 PlaybackState.Builder()
                     .setState(if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, position, if (playing) 1f else 0f, SystemClock.elapsedRealtime())
@@ -66,7 +69,8 @@ class PretendPlayerReceiver : BroadcastReceiver() {
                 MediaMetadata.Builder()
                     .putString(MediaMetadata.METADATA_KEY_TITLE, songs[at].title + if (at == 1) " (From the Original Motion Picture)" else "")
                     .putString(MediaMetadata.METADATA_KEY_ARTIST, songs[at].artist)
-                    .putLong(MediaMetadata.METADATA_KEY_DURATION, (if (length) songs[at].length else songs[at].length - 7) * 1000L)
+                    // A stream says none: said to be 0 long, Android would keep it at its start.
+                    .apply { if (songs[at].length > 0) putLong(MediaMetadata.METADATA_KEY_DURATION, (if (length) songs[at].length else songs[at].length - 7) * 1000L) }
                     .apply { if (cover) putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art) }
                     .build(),
             )
@@ -77,7 +81,8 @@ class PretendPlayerReceiver : BroadcastReceiver() {
             later.removeCallbacksAndMessages(null)
             later.postDelayed({
                 at = (i + songs.size) % songs.size
-                position = 0L
+                position = from
+                from = 0L
                 state(false)
                 name(cover = false, length = false)
                 state(true)

@@ -269,6 +269,7 @@ leaves the phone.
 ### Latest: 0.7.8.1 (2026-12-29)
 
 - **WidgetLab in Polish.** The app and its widgets speak Polish on a phone set to Polish. Choose English or Polish yourself under Language in Settings; a new install asks on its first page.
+- Fixed: the time touched the bar in the Music widget once a song or live stream was an hour in
 
 <details>
 <summary>Earlier releases</summary>

@@ -196,7 +196,7 @@ internal object MusicViews {
     fun of(ctx: Context, id: Int, d: MusicData, w: Float, h: Float, oneRow: Boolean, blur: Boolean, cornerDp: Float, look: String): Live {
         val bh = if (oneRow) BoardPainter.ONE else BoardPainter.TWO
         val k = h / bh
-        val at = MusicLayout(w / k, two = !oneRow)
+        val at = MusicLayout(w / k, two = !oneRow, d)
         val px = k * ctx.resources.displayMetrics.density
         // Light and dark, which the launcher tells apart by itself; on live blur both are the same.
         fun inks(data: MusicData) = if (blur) MusicInk(true, false, data.colors).let { it to it } else MusicInk(false, true, data.colors) to MusicInk(false, false, data.colors)
@@ -221,7 +221,7 @@ internal object MusicViews {
         val slides = list != 0 && (next.bar.before == null || now - next.moved > GLIDED || MusicDrag.moved(id))
         fun rows() = MusicDrag.rows(ctx, id, d.part, d.playing, glow?.let { glows.upright(it, d.part * frame.long - frame.cap) }, ConicLight.REACH * MusicLayout.KIT * at.light * px, lit, dark)
         // Where the song is, and where the launcher's own bar stands by now.
-        val time = if (d.playing && d.since > 0L) (now - d.since) / 1000f else d.at.toFloat()
+        val time = if (d.playing && d.since != 0L) (now - d.since) / 1000f else d.at.toFloat()
         val slideOf = "${d.title} ${d.artist} ${d.length} ${d.colors}"
         val before = was?.slide?.takeIf { own }
         val song = "${d.title}\n${d.artist}\n${d.length}"
@@ -255,6 +255,10 @@ internal object MusicViews {
             turning > 0L && (slid.of != slideOf || slid.heard != MusicFeed.word(id) || apart > 1.4f) -> now + turning + 20L
             apart > 1.4f -> slid.time + CALM + 20L
             else -> 0L
+        }
+        // The launcher counts a stream's time by itself. Once that is a digit longer the bar has to make room.
+        if (at.full && d.length == 0 && d.playing && d.since != 0L && next.moved == 0L && next.later == 0L) {
+            next.later = d.since + MusicLayout.longer(d.at) * 1000L + 20L
         }
         // And once more when a new song has surely begun.
         begun[id]?.takeIf { fed && own && !it.learnt && now - it.at <= SURE }?.let { b ->
@@ -330,7 +334,7 @@ internal object MusicViews {
             if (own) return
             if (at.full) {
                 // While a song plays the launcher counts the seconds by itself.
-                setChronometer(R.id.music_now, if (d.since > 0L) d.since else SystemClock.elapsedRealtime(), null, d.since > 0L)
+                setChronometer(R.id.music_now, if (d.since != 0L) d.since else SystemClock.elapsedRealtime(), null, d.since != 0L)
                 if (d.since == 0L) setTextViewText(R.id.music_now, MusicLayout.clock(d.at))
             }
             if (!at.bar) return
@@ -526,7 +530,8 @@ internal object MusicViews {
         val alike = if (fed) was != null && !again && d.idle == was.data.idle && (own || d.playing == was.switch) && (own || was.named == next.named) &&
             (at.cover > 0f || d.cover == was.data.cover)
         else was != null && next.edge === was.edge && next.cover === was.cover && next.words === was.words && next.bar === was.bar && next.burst == was.burst
-        val same = was != null && sure && alike && next.list == was.list && (if (fed) own == (was.slide != null) else d.length == was.data.length) && d.out == was.data.out && d.player == was.data.player
+        val room = was != null && MusicLayout(at.w, at.two, was.data).barX == at.barX
+        val same = was != null && sure && alike && room && next.list == was.list && (if (fed) own == (was.slide != null) else d.length == was.data.length) && d.out == was.data.out && d.player == was.data.player
         /** The rows of what the launcher fetches, likewise. */
         fun feed(on: RemoteViews) { if (fed) MusicFeed.fill(ctx, on, id, place, d, k, names.above(at.title, 500)) }
         if (own) return Live(::full, { slide(this); feed(this) }, null, still = same && !put)

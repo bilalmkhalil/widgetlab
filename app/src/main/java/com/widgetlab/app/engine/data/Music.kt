@@ -56,7 +56,7 @@ data class MusicData(
     val colors: CoverColors = CoverColors.NONE,
     /** Nothing plays and no player is open: the empty player, as ColorOS's control panel has it. */
     val idle: Boolean = false,
-    /** When the song would have begun, on the phone's own clock, for a time that runs by itself; 0 where it doesn't. */
+    /** When the song would have begun, on the phone's own clock, for a time that runs by itself; 0 where it doesn't. Below 0 for a stream that is on for longer than the phone. */
     val since: Long = 0L,
 ) {
     val part: Float get() = if (length <= 0) 0f else (at / length.toFloat()).coerceIn(0f, 1f)
@@ -382,7 +382,7 @@ object MusicProvider : DataProvider {
             }
         }
         val since = if (asked?.heard != false && held == null && state?.state == PlaybackState.STATE_PLAYING && state.playbackSpeed == 1f && state.lastPositionUpdateTime > 0) {
-            (state.lastPositionUpdateTime - state.position).coerceAtLeast(1L)
+            (state.lastPositionUpdateTime - state.position).let { if (it == 0L) 1L else it }
         } else 0L
         held?.let { if (s.length > 0) at = (it * s.length * 1000).toLong() }
         val seconds = (at / 1000).toInt().coerceAtLeast(0).let { if (s.length > 0) min(it, s.length) else it }
