@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/gen_music_views.py. -->
+<ImageView xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/music_row_mark" android:layout_width="match_parent" android:layout_height="1px" android:background="@drawable/music_plain" android:importantForAccessibility="no" />

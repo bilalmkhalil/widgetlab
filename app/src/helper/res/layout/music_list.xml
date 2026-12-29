@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/gen_music_views.py. -->
+<ListView xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/music_list" android:layout_width="1dp" android:layout_height="1dp" android:layout_gravity="center" android:rotation="-90"
+    android:stackFromBottom="true" android:divider="@null" android:dividerHeight="0dp" android:listSelector="@android:color/transparent" android:cacheColorHint="@android:color/transparent"
+    android:scrollbars="none" android:fadingEdge="none" android:overScrollMode="never" android:soundEffectsEnabled="false" />

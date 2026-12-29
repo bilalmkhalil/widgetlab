@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/gen_music_views.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:name="all" android:width="150dp" android:height="150dp" android:viewportWidth="100" android:viewportHeight="100" android:alpha="1">
+            <group android:name="disc" android:pivotX="50" android:pivotY="50" android:scaleX="1" android:scaleY="1">
+                <path android:pathData="M50 0A50 50 0 1 1 50 100A50 50 0 1 1 50 0Z">
+                    <aapt:attr name="android:fillColor"><gradient android:type="radial" android:centerX="50" android:centerY="50" android:gradientRadius="50" android:startColor="#4DFFFFFF" android:centerColor="#26FFFFFF" android:endColor="#00FFFFFF" /></aapt:attr>
+                </path>
+            </group>
+        </vector>

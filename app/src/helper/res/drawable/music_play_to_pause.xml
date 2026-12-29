@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/gen_music_views.py. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector android:width="24dp" android:height="24dp" android:viewportWidth="48" android:viewportHeight="48">
+            <group android:name="play" android:translateX="24" android:translateY="24" android:scaleX="1.0" android:scaleY="1.0">
+                <path android:name="play_path" android:pathData="M-12.2 -14.6L14.8 0L-12.2 14.6Z" android:fillColor="#FFFFFF" android:strokeColor="#FFFFFF" android:strokeWidth="4" android:strokeLineJoin="round" android:fillAlpha="1" android:strokeAlpha="1" />
+            </group>
+            <group android:name="pause" android:translateX="24" android:translateY="24" android:scaleX="0.35" android:scaleY="0.35">
+                <path android:name="pause_path" android:pathData="M-14.3 -17.1H-6.5V17.1H-14.3ZM6.5 -17.1H14.3V17.1H6.5Z" android:fillColor="#FFFFFF" android:strokeColor="#FFFFFF" android:strokeWidth="2.6" android:strokeLineJoin="round" android:fillAlpha="0" android:strokeAlpha="0" />
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="play">
+        <aapt:attr name="android:animation"><set>
+            <objectAnimator android:propertyName="scaleX" android:valueFrom="1" android:valueTo="0.35" android:valueType="floatType" android:duration="170" android:startOffset="0" android:interpolator="@android:interpolator/fast_out_slow_in" />
+            <objectAnimator android:propertyName="scaleY" android:valueFrom="1" android:valueTo="0.35" android:valueType="floatType" android:duration="170" android:startOffset="0" android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </set></aapt:attr>
+    </target>
+    <target android:name="play_path">
+        <aapt:attr name="android:animation"><set>
+            <objectAnimator android:propertyName="fillAlpha" android:valueFrom="1" android:valueTo="0" android:valueType="floatType" android:duration="150" android:startOffset="0" android:interpolator="@android:interpolator/fast_out_slow_in" />
+            <objectAnimator android:propertyName="strokeAlpha" android:valueFrom="1" android:valueTo="0" android:valueType="floatType" android:duration="150" android:startOffset="0" android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </set></aapt:attr>
+    </target>
+    <target android:name="pause">
+        <aapt:attr name="android:animation"><set>
+            <objectAnimator android:propertyName="scaleX" android:valueFrom="0.35" android:valueTo="1" android:valueType="floatType" android:duration="240" android:startOffset="50" android:interpolator="@android:interpolator/fast_out_slow_in" />
+            <objectAnimator android:propertyName="scaleY" android:valueFrom="0.35" android:valueTo="1" android:valueType="floatType" android:duration="240" android:startOffset="50" android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </set></aapt:attr>
+    </target>
+    <target android:name="pause_path">
+        <aapt:attr name="android:animation"><set>
+            <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:duration="170" android:startOffset="50" android:interpolator="@android:interpolator/fast_out_slow_in" />
+            <objectAnimator android:propertyName="strokeAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:duration="170" android:startOffset="50" android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </set></aapt:attr>
+    </target>
+</animated-vector>

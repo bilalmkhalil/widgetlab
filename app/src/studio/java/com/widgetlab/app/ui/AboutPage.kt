@@ -120,8 +120,9 @@ internal fun AboutPage(
         Group(
             title = tr("Credits"),
             footer = tr("Widgets are drawn on your phone, from its own data.\n\n" +
-                "Only Today and Rain and hours reach out. They send your approximate location to Open-Meteo " +
-                "for the weather.\n\n" +
+                "Only Today, Rain and hours and the clocks that show the weather reach out. They send your approximate " +
+                "location to Open-Meteo. The Weather clock with two cities sends those cities too, while it is on your Home " +
+                "screen or its page is open here.\n\n" +
                 "WidgetLab asks GitHub every hour for a newer version, and sends nothing about you."),
             colors = colors,
         ) {

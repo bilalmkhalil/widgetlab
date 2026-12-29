@@ -2,6 +2,32 @@
 
 Every release of WidgetLab, newest first. How the version number is chosen: [docs/VERSIONING.md](docs/VERSIONING.md).
 
+## 0.7.8 (2026-12-28)
+
+- **City clock.** A dial for each of your cities, dark where it is night. The 2×2 has one large dial, the 4×2 four, each with its day and how many hours it is away.
+- **Clock in five styles.** Weather, Marks, Roman, Digits and Alarm. Choose one on the Clock page. Alarm shows your next alarm and how long until it.
+- **Weather clock.** Tall digits behind the hands, with the date and the weather. Plain, for two cities side by side, or on a sky that follows the weather.
+- **Hands that move.** The hands turn by themselves on the Home screen, the second hand too, in Live Blur, Dynamic Color and Solid.
+- Fixed: allowing location, calendar or steps without the widget helper closed WidgetLab. It now offers to install the helper
+
+## 0.7.7.1 (2026-12-28)
+
+- **Buttons that press.** The round buttons of Toggles answer as those of the control center do: they sink and light up under your finger, spring back, and change colour as you let go. At every size.
+- **Icons from the control center.** Wi-Fi, Bluetooth, sound and flashlight have the shapes of the phone's own buttons, silent and vibrate too. The media slider now shows a speaker.
+- **Accent or multicolour.** Toggles lights up in your phone's own accent colour. Or switch on Multicolour buttons on its page for the colours of the control center: Wi-Fi and Bluetooth blue, sound red, the flashlight violet.
+- Fixed: a volume slider could stay where it was when the volume went back to an earlier level somewhere else
+
+## 0.7.7 (2026-12-27)
+
+- **Music widget.** ColorOS's music alert as a widget: the song, its cover, and light flowing along the bar. Pause and skip answer at once, the cover turns over for the next song, and tapping the player's icon opens the player.
+- **A bar you can slide.** Slide or tap to go anywhere in the song. The bar gets thicker under your finger, leans along with it and springs back, as it does in the alert.
+- **Music at every size.** From 2×1 to 4×2. The 2×2 looks like the music tile of the control panel. With no player open you see the empty player, its buttons switched off.
+- **Shows where it plays.** The sound icon turns into earbuds or headphones when you connect them. Tap it to choose where the music plays.
+- **Colours from the cover.** The bar, its light and the edge of the widget take a soft shade of the album cover's main colour, and change with every song.
+- **Volume sliders in Toggles.** The 4×2 now has two sliders in place of the words: media above, ringtone below. Slide or tap to set the volume. They stretch a little when you pull past the end, as ColorOS's own do. With the ringtone all the way down the phone vibrates instead, and the Sound button shows it.
+- **Toggles with lit edges.** Every button and slider has the soft light along its edge that ColorOS's folders have, at every size.
+- **Notification access.** Android gives what is playing together with it. Switch it on from the Music page or in Permissions; WidgetLab never reads a notification.
+
 ## 0.7.6 (2026-12-26)
 
 - **Six Battery styles.** Ribbon, Skyline, Day ring, Bands, Until and Figures. Choose one on the Battery page, or in the list when you add it.

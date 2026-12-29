@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/gen_music_views.py. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android" android:fillAfter="true" android:fillBefore="true" android:interpolator="@android:interpolator/fast_out_slow_in">
+    <translate android:fromXDelta="-40%" android:toXDelta="0%" android:duration="420" />
+    <alpha android:fromAlpha="0" android:toAlpha="1" android:duration="300" android:startOffset="120" />
+</set>

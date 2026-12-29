@@ -12,6 +12,7 @@ import com.widgetlab.app.update.UpdateCheckWorker
 class WidgetLabApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        com.widgetlab.app.engine.render.PhoneFonts.start(this)
         // COUI components take their colours from our MaterialTheme instead of ColorOS's fixed
         // palette, so the accent follows the wallpaper the way the phone's own Settings does.
         // Once per process, before any Compose UI.

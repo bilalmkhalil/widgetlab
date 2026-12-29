@@ -10,6 +10,8 @@
 
     <queries>
         <package android:name="com.heytap.quicksearchbox" />
+        <!-- ColorOS's Clock, for the font of its tall digits. -->
+        <package android:name="com.coloros.alarmclock" />
     </queries>
 
     <application android:name=".WidgetLabApp">

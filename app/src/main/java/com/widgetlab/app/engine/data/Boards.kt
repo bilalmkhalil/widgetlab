@@ -173,6 +173,13 @@ data class TogglesData(
     val pair: List<String> = listOf("wifi", "torch"),
     /** Whether the ringer may be silenced: without it the Sound button asks for access. */
     val canSilence: Boolean = false,
+    /** How loud media and the ringtone are, from 0 to 1, for the two sliders of the 4x2. */
+    val media: Float = 0.8f,
+    val ring: Float = 0.55f,
+    /** Every button lights up in its own colour, as in the control center, and not all in [accent]. */
+    val colorful: Boolean = false,
+    /** The phone's own accent colour, or 0 for the app's. */
+    val accent: Int = 0,
 )
 
 // ---------------------------------------------------------------- words
@@ -194,7 +201,7 @@ private fun grouped(n: Int) = String.format(Lang.locale, "%,d", n)
 
 private fun shortDate(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("EEE d MMM", Lang.locale))
 
-private inline fun <reified T> MutableMap<String, String>.board(key: String, value: T) {
+internal inline fun <reified T> MutableMap<String, String>.board(key: String, value: T) {
     put(key, BoardJson.encodeToString(kotlinx.serialization.serializer<T>(), value))
 }
 

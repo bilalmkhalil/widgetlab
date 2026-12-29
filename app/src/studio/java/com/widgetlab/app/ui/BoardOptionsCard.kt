@@ -1,6 +1,7 @@
 package com.widgetlab.app.ui
 
 import android.Manifest
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -20,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +57,7 @@ import com.itos.coui.textfield.UnderlinedTextField
 import com.widgetlab.app.bridge.Bridge
 import com.widgetlab.app.helper.WidgetHelper
 import com.widgetlab.app.engine.data.Cities
+import com.widgetlab.app.engine.data.MusicProvider
 import com.widgetlab.app.engine.model.Presets
 import com.widgetlab.app.engine.store.BoardOptions
 import com.widgetlab.app.engine.store.CountdownDate
@@ -78,7 +81,7 @@ internal fun BoardOptionsCard(designId: String, resumeTick: Int, colors: CouiPag
     /** The placed widgets follow every change at once; the preview above re-reads by itself. */
     val changed: () -> Unit = { scope.launch { WidgetHelper.updateAll(ctx, force = false) } }
     when (designId) {
-        Presets.battery.id -> {
+        in Presets.batteryStyles.map { it.second.id } -> {
             var allowed by remember(resumeTick) { mutableStateOf(WidgetHelper.holds(ctx, Manifest.permission.BLUETOOTH_CONNECT)) }
             if (!allowed) Group(colors = colors) {
                 Permission(
@@ -133,7 +136,43 @@ internal fun BoardOptionsCard(designId: String, resumeTick: Int, colors: CouiPag
                 BoardOptions.setStepGoal(ctx, goal); changed()
             })
         }
-        "world_clock" -> Group(colors = colors) { ClockOptions(ctx, colors, changed) }
+        "world_clock" -> Group(colors = colors) {
+            CityOptions(ctx, colors, tr("Smaller sizes show the first two cities."), changed)
+            Divider()
+            var four by remember { mutableStateOf(BoardOptions.clockFour(ctx)) }
+            SwitchRow(tr("Four cities on the 2×2"), tr("When off, it shows two with their skies"), colors, four) {
+                four = it
+                BoardOptions.setClockFour(ctx, it)
+                changed()
+            }
+        }
+        "city_clock" -> Group(colors = colors) {
+            CityOptions(ctx, colors, tr("The 2×2 shows the first city. World clock and Weather clock use the same cities."), changed)
+            Spacer(Modifier.height(4.dp))
+        }
+        Presets.WEATHER_CLOCK_TWO_ID -> Group(colors = colors) {
+            CityOptions(
+                ctx, colors,
+                tr("It shows the first two cities. Their weather comes from Open-Meteo, which is sent the cities. World clock and City clock use the same cities."),
+                changed,
+            )
+            Spacer(Modifier.height(4.dp))
+        }
+        Presets.MUSIC_ID -> {
+            val allowed = remember(resumeTick) { WidgetHelper.hasMedia(ctx) }
+            var tried by rememberSaveable { mutableStateOf(false) }
+            if (!allowed) Group(colors = colors) {
+                Note(
+                    tr("Show what is playing"),
+                    if (tried) {
+                        tr("Is the switch grey? Open App settings, tap the three dots at the top, choose Allow restricted settings, then try again.")
+                    } else tr("Android gives this together with notification access. WidgetLab never reads your notifications."),
+                    colors,
+                )
+                GroupButton(tr("Open Notification access")) { openMediaAccess(ctx); tried = true }
+                if (tried) GroupButton(tr("App settings")) { openHelperInfo(ctx) }
+            }
+        }
         Presets.TOGGLES_ID -> Group(colors = colors) { ToggleOptions(ctx, resumeTick, colors, changed) }
     }
 }
@@ -163,9 +202,21 @@ private fun Permission(permission: String, button: String, colors: CouiPageColor
         onAnswer(it)
     }
     Note(what, if (refused) "$why " + tr("If Android no longer asks, switch it on in the helper's settings.") else why, colors)
-    GroupButton(button) { ask.launch(permission) }
-    if (refused) GroupButton(tr("App settings")) {
-        runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${Bridge.HELPER}"))) }
+    GroupButton(button) { WidgetHelper.ask(ctx, ask, permission) }
+    if (refused) GroupButton(tr("App settings")) { openHelperInfo(ctx) }
+}
+
+private fun openHelperInfo(ctx: Context) {
+    runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${Bridge.HELPER}"))) }
+}
+
+/** The helper's own switch for it where the phone has such a page, else the list of apps. */
+internal fun openMediaAccess(ctx: Context) {
+    val own = Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+        .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, ComponentName(Bridge.HELPER, MusicProvider.LISTENER).flattenToString())
+    if (runCatching { ctx.startActivity(own) }.isFailure) {
+        runCatching { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+            .onFailure { toast(ctx, tr("Settings → Notification access → WidgetLab Helper")) }
     }
 }
 
@@ -295,19 +346,18 @@ private fun CountdownOptions(ctx: Context, colors: CouiPageColors, changed: () -
     }
 }
 
-// ---------------------------------------------------------------- world clock
+// ---------------------------------------------------------------- the cities of the clocks
 
 @Composable
-private fun ClockOptions(ctx: Context, colors: CouiPageColors, changed: () -> Unit) {
+private fun CityOptions(ctx: Context, colors: CouiPageColors, note: String, changed: () -> Unit) {
     var cities by remember { mutableStateOf(BoardOptions.cities(ctx).filter { Cities.find(it) != null }.take(4)) }
-    var four by remember { mutableStateOf(BoardOptions.clockFour(ctx)) }
     var picking by remember { mutableStateOf(-1) }
     fun save(next: List<String>) {
         cities = next
         BoardOptions.setCities(ctx, next)
         changed()
     }
-    Note(tr("Smaller sizes show the first two cities."), colors)
+    Note(note, colors)
     cities.forEachIndexed { i, id ->
         Divider()
         Item(
@@ -321,16 +371,10 @@ private fun ClockOptions(ctx: Context, colors: CouiPageColors, changed: () -> Un
             },
         )
     }
-    Divider()
     if (cities.size < 4) {
+        Divider()
         Spacer(Modifier.height(10.dp))
         GroupButton(tr("Add a city")) { picking = cities.size }
-        Divider()
-    }
-    SwitchRow(tr("Four cities on the 2×2"), tr("When off, it shows two with their skies"), colors, four) {
-        four = it
-        BoardOptions.setClockFour(ctx, it)
-        changed()
     }
     val items = remember(cities, picking, Lang.current) {
         // Not a city that is already up, under its own name or as the phone's own.
@@ -363,6 +407,15 @@ private fun ToggleOptions(ctx: Context, resumeTick: Int, colors: CouiPageColors,
         }
         Divider()
     }
+    var colorful by remember { mutableStateOf(BoardOptions.toggleColorful(ctx)) }
+    SwitchRow(
+        tr("Multicolour buttons"), tr("Each button has its control center colour. When off, all use your phone's accent colour."), colors, colorful,
+    ) {
+        colorful = it
+        BoardOptions.setToggleColorful(ctx, it)
+        changed()
+    }
+    Divider()
     var names by remember { mutableStateOf(BoardOptions.toggleNames(ctx)) }
     SwitchRow(tr("Names on the 2×2"), tr("A small name under each button"), colors, names) {
         names = it

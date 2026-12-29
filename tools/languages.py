@@ -107,7 +107,7 @@ def texts():
                 for city in re.findall(r"^\s*([^;\n]+);\w+/", code, re.M):
                     single[f"city|{city}"] = path.name
             # Something shown on screen with its words written straight into it.
-            for m in re.finditer(r'(?:Text|text =|title =|label =|summary =|placeholder =|contentDescription =|Group|GroupButton|Note)\(?\s*"([^"]*[A-Za-z]{3}[^"]*)"', code):
+            for m in re.finditer(r'(?:(?<!measure)Text|text =|title =|label =|summary =|placeholder =|contentDescription =|Group|GroupButton|Note)\(?\s*"([^"]*[A-Za-z]{3}[^"]*)"', code):
                 words = re.sub(r"\$\{[^}]*\}|\$\w+|WidgetLab( Helper)?", "", m.group(1))
                 words = SLOT.sub("", words)
                 if re.search(r"[A-Za-z]{3}", words) and not re.fullmatch(r"[a-z]\w*", words):
@@ -116,7 +116,7 @@ def texts():
             if path.parent.name == "render":
                 for m in re.finditer(r'(.{0,24})"([A-Z][a-z]{2,}[^"]*)"(.{0,4})', code):
                     before, word, after = m.groups()
-                    if not word.startswith("WidgetLab") and not re.search(r"(tr|phrase)\(\s*$|trAbout\(\"\w*\",\s*$|[!=]=\s*$", before) and not after.startswith(" ->"):
+                    if not word.startswith("WidgetLab") and not re.search(r"(tr|phrase)\(\s*$|trAbout\(\"\w*\",\s*$|[!=]=\s*$|measureText\(\s*$", before) and not after.startswith(" ->"):
                         loose.append(f"{path.name}: {word}")
     for line in (ROOT / "CHANGELOG.md").read_text().splitlines():
         if line.startswith("- "):

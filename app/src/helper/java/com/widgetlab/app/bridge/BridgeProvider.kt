@@ -10,8 +10,10 @@ import android.os.Bundle
 import android.os.Process
 import com.widgetlab.app.engine.Lang
 import com.widgetlab.app.engine.data.CalendarProvider
+import com.widgetlab.app.engine.data.CityWeather
 import com.widgetlab.app.engine.data.Companions
 import com.widgetlab.app.engine.data.DataRegistry
+import com.widgetlab.app.engine.data.MusicProvider
 import com.widgetlab.app.engine.data.TogglesProvider
 import com.widgetlab.app.engine.data.UsageProvider
 import com.widgetlab.app.engine.data.WeatherProvider
@@ -52,11 +54,13 @@ class BridgeProvider : ContentProvider() {
                     Bundle()
                 }
                 Bridge.VALUES -> Bundle().apply {
+                    if (extras?.getBoolean(Bridge.CITIES) == true) CityWeather.looking()
                     for ((k, v) in DataRegistry.collect(ctx)) putString(k, v)
                 }
                 Bridge.ACCESS -> Bundle().apply {
                     putBoolean(Bridge.USAGE, UsageProvider.hasAccess(ctx))
                     putBoolean(Bridge.SILENCE, TogglesProvider.canSilence(ctx))
+                    putBoolean(Bridge.MEDIA, MusicProvider.hasAccess(ctx))
                 }
                 Bridge.GRANTED -> {
                     CalendarProvider.forget()

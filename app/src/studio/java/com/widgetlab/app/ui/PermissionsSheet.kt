@@ -57,7 +57,7 @@ import com.widgetlab.app.engine.tr
 internal enum class Access(private val english: String, private val reason: String, val permission: String?) {
     NOTIFICATIONS(phrase("Notifications"), phrase("Tells you when a new version is out"), "android.permission.POST_NOTIFICATIONS"),
     LOCATION(
-        phrase("Approximate location"), phrase("Weather in Today and Rain\u00A0and\u00A0hours. Sent only to the weather service."),
+        phrase("Approximate location"), phrase("Weather in Today, Rain\u00A0and\u00A0hours and the clocks. Sent only to the weather service."),
         Manifest.permission.ACCESS_COARSE_LOCATION,
     ),
     CALENDAR(phrase("Calendar"), phrase("Your next event in Next\u00A0up. Stays on this phone."), Manifest.permission.READ_CALENDAR),
@@ -65,7 +65,8 @@ internal enum class Access(private val english: String, private val reason: Stri
 
     NEARBY(phrase("Nearby devices"), phrase("Your earbuds and watch in Battery"), Manifest.permission.BLUETOOTH_CONNECT),
 
-    // Android has no question for these two, only a switch in its Settings.
+    // Android has no question for these three, only a switch in its Settings.
+    MEDIA(phrase("Notification access"), phrase("What is playing, in Music. No notification is read. Opens Android's Settings."), null),
     USAGE(phrase("Usage access"), phrase("Your mobile data in Data\u00A0usage. Opens Android's Settings."), null),
     SILENCE(phrase("Do Not Disturb"), phrase("Lets Toggles silence the phone. Opens Android's Settings."), null);
 
@@ -77,13 +78,14 @@ internal enum class Access(private val english: String, private val reason: Stri
 
     fun held(ctx: Context) = when (this) {
         NOTIFICATIONS -> UpdateCheckWorker.mayNotify(ctx)
+        MEDIA -> WidgetHelper.hasMedia(ctx)
         USAGE -> WidgetHelper.hasUsageAccess(ctx)
         SILENCE -> WidgetHelper.canSilence(ctx)
         else -> WidgetHelper.holds(ctx, permission!!)
     }
 
     companion object {
-        /** Those this phone knows. Not for the main thread: two of them are the helper's to say. */
+        /** Those this phone knows. Not for the main thread: three of them are the helper's to say. */
         fun all(ctx: Context) = entries.filter { it != NOTIFICATIONS || Build.VERSION.SDK_INT >= 33 }.associateWith { it.held(ctx) }
     }
 }
@@ -199,6 +201,7 @@ internal fun permissionsSheet(resumeTick: Int, hold: Boolean): Boolean {
                 if (i > 0) Divider()
                 AccessRow(access, yes, access.name in refused, colors) {
                     when {
+                        access == Access.MEDIA -> openMediaAccess(ctx)
                         access == Access.USAGE -> openUsageAccess(ctx)
                         access == Access.SILENCE -> openSilenceAccess(ctx)
                         // Android stops asking after a second no; its page for the app still can.

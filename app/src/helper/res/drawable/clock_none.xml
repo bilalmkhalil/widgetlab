@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- No dial of Android's own: the widget's picture has the dial in it. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <size android:width="1px" android:height="1px" />
+    <solid android:color="@android:color/transparent" />
+</shape>

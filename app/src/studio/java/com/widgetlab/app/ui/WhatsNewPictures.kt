@@ -1,13 +1,19 @@
 package com.widgetlab.app.ui
 
+import android.graphics.Bitmap
 import android.provider.Settings
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -27,14 +33,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -51,12 +62,21 @@ import com.widgetlab.app.engine.data.BatteryData
 import com.widgetlab.app.engine.data.BoardJson
 import com.widgetlab.app.engine.data.ClockCity
 import com.widgetlab.app.engine.data.ClockData
+import com.widgetlab.app.engine.data.ClocksData
+import com.widgetlab.app.engine.data.ClocksProvider
+import com.widgetlab.app.engine.data.MusicData
+import com.widgetlab.app.engine.data.TogglesData
 import com.widgetlab.app.engine.model.Presets
 import com.widgetlab.app.engine.model.WidgetDesign
+import com.widgetlab.app.engine.render.BoardPainter
 import com.widgetlab.app.engine.render.LAUNCHER_BLUR_CORNER_DP
+import com.widgetlab.app.engine.render.ToggleColors
+import com.widgetlab.app.engine.render.ToggleLayout
+import com.widgetlab.app.engine.render.WidgetRenderer
 import com.widgetlab.app.widget.WidgetSizes
 import com.widgetlab.app.update.WhatsNew
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 import com.itos.coui.text.Text as CouiText
 import com.widgetlab.app.engine.PerLanguage
 import com.widgetlab.app.engine.tr
@@ -68,6 +88,24 @@ import com.widgetlab.app.engine.trAbout
  * the app draws them everywhere, so they are in the chosen look and in the phone's light or dark.
  */
 internal fun pictureOf(change: String): (@Composable (CouiPageColors) -> Unit)? = when (change) {
+    "City clock" -> { c -> CitiesPicture(c) }
+    "Clock in five styles" -> { c -> ClocksPicture(c) }
+    "Weather clock" -> { c -> WeatherClocksPicture(c) }
+    "Hands that move" -> { c -> HandsPicture(c) }
+
+    "Buttons that press" -> { c -> PressPicture(c) }
+    "Icons from the control center" -> { c -> IconsPicture(c) }
+    "Accent or multicolour" -> { c -> ColoursPicture(c) }
+
+    "Music widget" -> { c -> MusicPicture(c) }
+    "A bar you can slide" -> { c -> BarPicture(c) }
+    "Music at every size" -> { c -> MusicSizesPicture(c) }
+    "Shows where it plays" -> { c -> WherePicture(c) }
+    "Colours from the cover" -> { c -> CoversPicture(c) }
+    "Volume sliders in Toggles" -> { c -> SlidersPicture(c) }
+    "Toggles with lit edges" -> { c -> LitTogglesPicture(c) }
+    "Notification access" -> { c -> AccessPicture(c) }
+
     "Six Battery styles" -> { c -> StylesPicture(c) }
     "Earbuds and watch in Battery" -> { c -> DevicesPicture(c) }
     "Every size from 2×1 to 4×2" -> { c -> SizesPicture(c) }
@@ -78,6 +116,133 @@ internal fun pictureOf(change: String): (@Composable (CouiPageColors) -> Unit)? 
 }
 
 private val EDGE = 16.dp
+
+@Composable
+private fun CitiesPicture(colors: CouiPageColors) = Stage {
+    val design = remember { Presets.find("city_clock")!! }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Tile(design, 4, 2, ClocksData.sampleValues, colors, Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Tile(design, 2, 2, ClocksData.sampleValues, colors, Modifier.weight(1f))
+            Tile(design, 2, 1, ClocksData.sampleValues, colors, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun ClocksPicture(colors: CouiPageColors) = Stage {
+    val styles = remember { Presets.clockStyles.map { it.second } }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (d in styles.take(3)) Tile(d, 2, 2, ClocksData.sampleValues, colors, Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (d in styles.drop(3)) Tile(d, 2, 2, ClocksData.sampleValues, colors, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun WeatherClocksPicture(colors: CouiPageColors) = Stage {
+    val styles = remember { Presets.weatherClockStyles.map { it.second } }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Tile(styles[1], 4, 2, ClocksData.sampleValues, colors, Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (i in listOf(0, 2)) Tile(styles[i], 2, 2, ClocksData.sampleValues, colors, Modifier.weight(1f))
+        }
+    }
+}
+
+/** The clock as it is right now, its second hand moving once a second as it does on the Home screen. */
+@Composable
+private fun HandsPicture(colors: CouiPageColors) = Stage {
+    val ctx = LocalContext.current
+    val still = remember { Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    var second by remember { mutableIntStateOf(ClocksData.SAMPLE.second.coerceAtLeast(0)) }
+    LaunchedEffect(still) {
+        while (!still) {
+            delay(1_000)
+            second = (second + 1) % 60
+        }
+    }
+    val values = remember(second) { mapOf(ClocksProvider.KEY to BoardJson.encodeToString(ClocksData.serializer(), ClocksData.SAMPLE.copy(second = second))) }
+    Tile(remember { Presets.clockStyles.first { it.first == "Marks" }.second }, 4, 2, values, colors, Modifier.fillMaxWidth())
+}
+
+/** One button after the other pressed, as [TogglePress] has it on the Home screen: it sinks, springs back and changes. */
+@Composable
+private fun PressPicture(colors: CouiPageColors) = Stage {
+    val ctx = LocalContext.current
+    val density = LocalDensity.current.density
+    val dark = isSystemInDarkTheme()
+    val size = remember { sizeOf(ctx, 4, 1) }
+    val look = remember { AppSettings.look(ctx) }
+    val still = remember { Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    val on = remember { mutableStateListOf(true, false, false, false) }
+    val depth = remember { List(4) { Animatable(0f) } }
+    LaunchedEffect(still) {
+        var i = 0
+        while (!still) {
+            delay(700)
+            val k = PRESSED[i++ % PRESSED.size]
+            depth[k].animateTo(1f, tween(130, easing = FastOutSlowInEasing))
+            on[k] = !on[k]
+            depth[k].animateTo(0f, tween(470, easing = CubicBezierEasing(0.4f, 0.73f, 0.26f, 1.69f)))
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // The tile alone, and the buttons over it.
+        Tile(togglesDesign, 4, 1, remember { mapOf("toggles.data" to BoardJson.encodeToString(TogglesData.serializer(), TogglesData(emptyList()))) }, colors, Modifier.fillMaxWidth(), look)
+        val tall = maxWidth.value * size.heightDp / size.widthDp
+        val unit = tall / BoardPainter.ONE
+        val spots = remember(maxWidth) { toggles(1, 0, 0).let { ToggleLayout.spots(BoardJson.decodeFromString(TogglesData.serializer(), it.second), maxWidth.value / unit, BoardPainter.ONE) } }
+        val pictures = remember(maxWidth, dark, look) {
+            val blur = look == WidgetLook.LIVE_BLUR
+            val pal = WidgetRenderer.palette(ctx, togglesDesign, dark, blur, if (blur) AppSettings.variation(ctx).specFor(ctx) else null)
+            spots.map { s ->
+                List(2) { v ->
+                    val px = (s.d * unit * density).roundToInt()
+                    Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888).also { b ->
+                        val c = android.graphics.Canvas(b)
+                        c.scale(px / s.d, px / s.d)
+                        BoardPainter(c, maxWidth.value / unit, BoardPainter.ONE, pal, blur, oneRow = true).circle(s.key, if (s.key == "sound") 2 * v else v, s.d / 2f, s.d / 2f, s.d)
+                    }.asImageBitmap()
+                }
+            }
+        }
+        spots.forEachIndexed { i, s ->
+            Crossfade(
+                on[i], animationSpec = tween(220), label = "button",
+                modifier = Modifier.offset(((s.cx - s.d / 2f) * unit).dp, ((s.cy - s.d / 2f) * unit).dp).size((s.d * unit).dp)
+                    .graphicsLayer { (1f - 0.068f * depth[i].value).let { scaleX = it; scaleY = it } },
+            ) { Image(pictures[i][if (it) 1 else 0], null, Modifier.fillMaxWidth()) }
+        }
+    }
+}
+private val PRESSED = listOf(1, 3, 2, 0, 3, 1, 0, 2)
+
+/** Every shape there is now: ringing and silent, off and on, and the two sliders. */
+@Composable
+private fun IconsPicture(colors: CouiPageColors) = Stage {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Tile(togglesDesign, 4, 2, remember { mapOf(toggles(1, 0, 1, 0.7f, 0f)) }, colors, Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Tile(togglesDesign, 2, 1, remember { mapOf(toggles(1, 1, 0)) }, colors, Modifier.weight(1f))
+            Tile(togglesDesign, 2, 1, remember { mapOf(toggles(0, 0, 0)) }, colors, Modifier.weight(1f))
+        }
+    }
+}
+
+/** The same buttons in the phone's accent, and each in its own colour. */
+@Composable
+private fun ColoursPicture(colors: CouiPageColors) = Stage {
+    val ctx = LocalContext.current
+    val accent = remember { ToggleColors.accent(ctx) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Tile(togglesDesign, 4, 1, remember { mapOf(toggles(1, 1, 1, accent = accent)) }, colors, Modifier.fillMaxWidth())
+        Tile(togglesDesign, 4, 1, remember { mapOf(toggles(1, 1, 1, colorful = true)) }, colors, Modifier.fillMaxWidth())
+    }
+}
 
 /** The wallpaper the widgets stand on. The words beside it say it all, so it is not read aloud. */
 @Composable
@@ -107,6 +272,136 @@ internal fun Tile(
 
 internal fun sizeOf(ctx: android.content.Context, columns: Int, rows: Int) =
     WidgetSizes.folderBox(ctx, columns, rows).let { (w, h, _) -> WidgetSizes.GridSize(columns, rows, w, h) }
+
+/** The new widget playing, a second at a time. */
+@Composable
+private fun MusicPicture(colors: CouiPageColors) = Stage {
+    val ctx = LocalContext.current
+    val still = remember { Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    var at by remember { mutableIntStateOf(MusicData.SAMPLE_3.at) }
+    LaunchedEffect(still) {
+        while (!still) {
+            delay(1_000)
+            at = (at + 1) % MusicData.SAMPLE_3.length
+        }
+    }
+    Tile(Presets.music, 4, 2, remember(at) { MusicData.values(MusicData.SAMPLE_3.copy(at = at)) }, colors, Modifier.fillMaxWidth())
+}
+
+/** The bar taken from one place in the song to another. */
+@Composable
+private fun BarPicture(colors: CouiPageColors) = Stage {
+    val ctx = LocalContext.current
+    val still = remember { Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    var at by remember { mutableIntStateOf(PLACES[0]) }
+    LaunchedEffect(still) {
+        var i = 0
+        while (!still) {
+            delay(1_300)
+            val from = at
+            val to = PLACES[++i % PLACES.size]
+            for (k in 1..GLIDE) {
+                val left = 1f - k / GLIDE.toFloat()
+                at = (to + (from - to) * left * left * left).toInt()
+                delay(32)
+            }
+        }
+    }
+    Tile(Presets.music, 4, 2, remember(at) { MusicData.values(MusicData.SAMPLE.copy(at = at, out = "phone")) }, colors, Modifier.fillMaxWidth())
+}
+
+/** Seconds into the song, one after the other. */
+private val PLACES = listOf(146, 40, 182, 96)
+
+/** Playing, with no player open, and one row high. */
+@Composable
+private fun MusicSizesPicture(colors: CouiPageColors) = Stage {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Tile(Presets.music, 2, 2, remember { MusicData.values(MusicData.SAMPLE_3.copy(out = "phone")) }, colors, Modifier.weight(1f))
+            Tile(Presets.music, 2, 2, remember { MusicData.values(MusicData.IDLE) }, colors, Modifier.weight(1f))
+        }
+        Tile(Presets.music, 3, 1, remember { MusicData.values(MusicData.SAMPLE_2) }, colors, Modifier.fillMaxWidth())
+    }
+}
+
+/** The same song on the phone's speaker, then in earbuds. */
+@Composable
+private fun WherePicture(colors: CouiPageColors) = Stage {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Tile(Presets.music, 2, 2, remember { MusicData.values(MusicData.SAMPLE_2.copy(out = "phone")) }, colors, Modifier.weight(1f))
+        Icon(
+            imageVector = CouiIcons.Filled.Next, contentDescription = null, tint = Color.White,
+            modifier = Modifier.padding(horizontal = 10.dp).size(20.dp),
+        )
+        Tile(Presets.music, 2, 2, remember { MusicData.values(MusicData.SAMPLE_2) }, colors, Modifier.weight(1f))
+    }
+}
+
+/** The row as the Permissions page has it, once it is allowed. */
+@Composable
+private fun AccessPicture(colors: CouiPageColors) = Stage {
+    Row(
+        Modifier.fillMaxWidth().background(colors.card, CouiShape(16.dp, 3f)).padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            TitleText(Access.MEDIA.title, colors)
+            SummaryText(tr("What is playing, in Music"), colors)
+        }
+        CouiText(text = tr("Allowed"), kind = CouiTextKind.ItemValue, color = brandBlue())
+    }
+}
+
+/** The two sliders going from one loudness to the next, and Sound following when there is no ringtone left. */
+@Composable
+private fun SlidersPicture(colors: CouiPageColors) = Stage {
+    val ctx = LocalContext.current
+    val still = remember { Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    var at by remember { mutableStateOf(LOUD[0]) }
+    LaunchedEffect(still) {
+        var i = 0
+        while (!still) {
+            delay(1_500)
+            val from = at
+            val to = LOUD[++i % LOUD.size]
+            for (k in 1..GLIDE) {
+                val part = 1f - (1f - k / GLIDE.toFloat()).let { it * it * it }
+                at = if (k == GLIDE) to else from.first + (to.first - from.first) * part to from.second + (to.second - from.second) * part
+                delay(24)
+            }
+        }
+    }
+    Tile(togglesDesign, 4, 2, remember(at) { mapOf(toggles(1, 1, 0, at.first, at.second)) }, colors, Modifier.fillMaxWidth())
+}
+
+private val togglesDesign get() = Presets.all.first { it.id == Presets.TOGGLES_ID }
+/** How loud media and ringtone are, one after the other. */
+private val LOUD = listOf(0.8f to 0.55f, 0.35f to 0.55f, 0.35f to 0f, 0.6f to 0.75f)
+private const val GLIDE = 18
+
+@Composable
+private fun LitTogglesPicture(colors: CouiPageColors) = Stage {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Tile(togglesDesign, 2, 2, remember { mapOf(toggles(1, 1, 0)) }, colors, Modifier.weight(1f))
+            Tile(togglesDesign, 2, 2, remember { mapOf(toggles(0, 1, 1)) }, colors, Modifier.weight(1f))
+        }
+        Tile(togglesDesign, 4, 1, remember { mapOf(toggles(1, 0, 0)) }, colors, Modifier.fillMaxWidth())
+    }
+}
+
+/** Three songs, each in its own colour, and the smaller sizes with them. */
+@Composable
+private fun CoversPicture(colors: CouiPageColors) = Stage {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Tile(Presets.music, 2, 2, remember { MusicData.values(MusicData.SAMPLE) }, colors, Modifier.weight(1f))
+            Tile(Presets.music, 2, 2, remember { MusicData.values(MusicData.SAMPLE_2) }, colors, Modifier.weight(1f))
+        }
+        Tile(Presets.music, 4, 1, remember { MusicData.values(MusicData.SAMPLE_3) }, colors, Modifier.fillMaxWidth())
+    }
+}
 
 @Composable
 private fun StylesPicture(colors: CouiPageColors) = Stage {

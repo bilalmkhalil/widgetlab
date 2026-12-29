@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
@@ -26,7 +27,9 @@ import com.itos.coui.layout.Group
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.theme.CouiTheme
 import com.widgetlab.app.engine.data.BatteryData
+import com.widgetlab.app.engine.data.ClocksData
 import com.widgetlab.app.engine.model.Presets
+import com.widgetlab.app.engine.model.WidgetDesign
 import com.widgetlab.app.engine.render.LAUNCHER_BLUR_CORNER_DP
 import com.widgetlab.app.widget.WidgetSizes
 import com.itos.coui.text.Text as CouiText
@@ -37,11 +40,18 @@ private val RING = 2.dp
 private val RING_GAP = 3.dp
 
 /**
- * The Battery widget's styles, as small pictures of each with earbuds and a watch connected, so
- * that what sets them apart is in view. Picking one shows it above, and Add then adds that one.
+ * What the pictures of a widget's styles are drawn from, so that what sets them apart is in view:
+ * Battery with earbuds and a watch connected, the clocks with their weather, cities and an alarm.
  */
+internal fun styleSample(id: String): Map<String, String>? = when (Presets.stylesOf(id)) {
+    null -> null
+    Presets.batteryStyles -> BatteryData.sampleValues
+    else -> ClocksData.sampleValues
+}
+
+/** The styles of a widget as small pictures. Picking one shows it above, and Add then adds that one. */
 @Composable
-internal fun BatteryStyleCard(chosen: String, size: WidgetSizes.GridSize, colors: CouiPageColors, onPick: (String) -> Unit) {
+internal fun StyleCard(styles: List<Pair<String, WidgetDesign>>, chosen: String, size: WidgetSizes.GridSize, colors: CouiPageColors, onPick: (String) -> Unit) {
     val blue = brandBlue()
     Group(title = tr("Style"), colors = colors) {
         Column(
@@ -51,7 +61,7 @@ internal fun BatteryStyleCard(chosen: String, size: WidgetSizes.GridSize, colors
                 .padding(horizontal = CouiPageDefaults.rowPadding, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            for (row in Presets.batteryStyles.chunked(IN_A_ROW)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            for (row in styles.chunked(IN_A_ROW)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 for ((name, design) in row) {
                     val on = design.id == chosen
                     val source = remember { MutableInteractionSource() }
@@ -74,7 +84,7 @@ internal fun BatteryStyleCard(chosen: String, size: WidgetSizes.GridSize, colors
                                     .padding(RING + RING_GAP),
                             ) {
                                 WidgetImage(
-                                    rememberWidgetBitmap(design, size.widthDp, size.heightDp, BatteryData.sampleValues, scale),
+                                    rememberWidgetBitmap(design, size.widthDp, size.heightDp, styleSample(design.id).orEmpty(), scale),
                                     size.widthDp, size.heightDp, scale,
                                 )
                             }
@@ -88,6 +98,8 @@ internal fun BatteryStyleCard(chosen: String, size: WidgetSizes.GridSize, colors
                         )
                     }
                 }
+                // A row that is not full keeps its pictures as large as the others'.
+                repeat(IN_A_ROW - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Holds a sideways finger for what is in it, and at its far end a list whose row says how long that is; see SlideHold. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/slide_hold" android:layout_width="1dp" android:layout_height="1dp" android:layout_gravity="top|start"
+    android:orientation="vertical" android:rotation="-90" android:clipChildren="false" android:baselineAligned="false">
+    <StackView android:id="@+id/slide_stack" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:loopViews="false" android:animateFirstView="false" android:padding="0dp" android:soundEffectsEnabled="false" />
+    <ListView android:id="@+id/slide_flag" android:layout_width="match_parent" android:layout_height="wrap_content" android:divider="@null" android:dividerHeight="0dp"
+        android:padding="0dp" android:alpha="0" android:focusable="false" android:scrollbars="none" android:overScrollMode="never" android:importantForAccessibility="noHideDescendants" />
+</LinearLayout>

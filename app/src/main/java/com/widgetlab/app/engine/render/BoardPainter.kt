@@ -20,8 +20,10 @@ import com.widgetlab.app.engine.data.BatteryData
 import com.widgetlab.app.engine.data.BoardJson
 import com.widgetlab.app.engine.data.ClockCity
 import com.widgetlab.app.engine.data.ClockData
+import com.widgetlab.app.engine.data.ClocksData
 import com.widgetlab.app.engine.data.CountdownData
 import com.widgetlab.app.engine.data.HoursData
+import com.widgetlab.app.engine.data.MusicData
 import com.widgetlab.app.engine.data.NextUpData
 import com.widgetlab.app.engine.data.SpeedData
 import com.widgetlab.app.engine.data.StepsData
@@ -45,7 +47,7 @@ object ToggleLayout {
     /** A button: the area that takes the tap, and the circle drawn in it. */
     class Spot(val key: String, val x: Float, val y: Float, val w: Float, val h: Float, val cx: Float, val cy: Float, val d: Float)
 
-    /** Words beside (WIDE, and SIDE where it is tighter), icons alone, names under, or one row. */
+    /** Two sliders beside (WIDE), words beside (SIDE), icons alone, names under, or one row. */
     enum class Kind { WIDE, SIDE, SQUARE, NAMED, STRIP, MINI }
 
     fun kind(bw: Float, bh: Float, names: Boolean): Kind = when {
@@ -63,7 +65,7 @@ object ToggleLayout {
         val rows = if (bh == BoardPainter.ONE) 1 else 2
         // Circles alone share the space evenly: the same gap between them as at the edges.
         val d = when (k) {
-            Kind.WIDE -> 106f
+            Kind.WIDE -> SLIDER
             Kind.SIDE -> 80f
             Kind.SQUARE -> (minOf(bw, bh) - 3 * 20f) / 2f
             Kind.NAMED -> 84f
@@ -71,9 +73,8 @@ object ToggleLayout {
         }
         val name = if (k == Kind.NAMED) 27f else 0f
         val gy = (bh - rows * (d + name)) / (rows + 1)
-        val beside = k == Kind.WIDE || k == Kind.SIDE
-        val edge = if (k == Kind.WIDE) 25f else 18f
-        val gx = if (beside) edge else (bw - cols * d) / (cols + 1)
+        val beside = k == Kind.SIDE
+        val gx = when (k) { Kind.SIDE -> 18f; Kind.WIDE -> GAP; else -> (bw - cols * d) / (cols + 1) }
         val cw = if (beside) (bw - gx * (cols + 1)) / cols else d
         return keys.take(cols * rows).mapIndexed { i, key ->
             val x = gx + (i % cols) * (cw + gx)
@@ -81,6 +82,17 @@ object ToggleLayout {
             Spot(key, x, y, cw, d + name, x + d / 2f, y + d / 2f, d)
         }
     }
+
+    /** How tall a slider is, and a circle beside it; and the gap round each of them. */
+    const val SLIDER = 114f
+    const val GAP = 20f
+    /** How large the icon on a slider is; it stands where a circle's would. */
+    const val ICON = 52f
+
+    /** Media above, the ringtone below: right of the circles on the 4x2, and nowhere else. */
+    fun sliders(bw: Float, bh: Float): List<RectF> =
+        if (kind(bw, bh, false) != Kind.WIDE) emptyList()
+        else List(2) { i -> (GAP + i * (SLIDER + GAP)).let { RectF(3 * GAP + 2 * SLIDER, it, bw - GAP, it + SLIDER) } }
 }
 
 /**
@@ -101,9 +113,15 @@ internal class BoardPainter(
     private val onBlur: Boolean,
     /** One row of cells rather than two. Told, not worked out: a 5x2 has the shape of a 2x1. */
     oneRow: Boolean,
+    /** The tile's corner in px, for a drawing that follows its edge. */
+    cornerPx: Float = 0f,
+    /** Leave out what the Home screen moves by itself (Music, see [MusicPainter], and the hands of the clocks). */
+    private val still: Boolean = false,
 ) {
     internal val h = if (oneRow) ONE else TWO
-    private val u = heightPx / h
+    /** How many px one unit is. */
+    internal val u = heightPx / h
+    internal val corner = cornerPx / u
     internal val w = widthPx / u
     internal val two = h == TWO
     private val wide = w >= 520f
@@ -132,9 +150,13 @@ internal class BoardPainter(
                 GraphicKind.STEPS -> steps(BoardJson.decodeFromString(StepsData.serializer(), json))
                 GraphicKind.WORLD_CLOCK -> clock(BoardJson.decodeFromString(ClockData.serializer(), json))
                 GraphicKind.TOGGLES -> toggles(BoardJson.decodeFromString(TogglesData.serializer(), json))
+                GraphicKind.MUSIC -> BoardJson.decodeFromString(MusicData.serializer(), json).let { d ->
+                    d.ask?.let { ask(it) } ?: MusicPainter(this, d, still).draw()
+                }
                 GraphicKind.BATTERY_RIBBON, GraphicKind.BATTERY_SKYLINE, GraphicKind.BATTERY_RING, GraphicKind.BATTERY_BANDS,
                 GraphicKind.BATTERY_UNTIL, GraphicKind.BATTERY_FIGURES ->
                     BatteryPainter(this, BoardJson.decodeFromString(BatteryData.serializer(), json), kind).draw()
+                in ClockPainter.KINDS -> ClockPainter(this, BoardJson.decodeFromString(ClocksData.serializer(), json), kind).draw(hands = !still)
                 else -> Unit
             }
         }
@@ -146,7 +168,7 @@ internal class BoardPainter(
     internal fun paint(size: Float, weight: Int, color: Int, spacing: Float = 0f) = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
         textSize = size
         this.color = color
-        typeface = Typeface.create(Typeface.DEFAULT, weight, false)
+        typeface = PhoneFonts.sans(weight)
         letterSpacing = spacing
         // Dark ink sits on a white button or chip, where a dark halo is only a smudge.
         if (pal.halo != 0 && ColorUtils.calculateLuminance(color or 0xFF000000.toInt()) > 0.4) setShadowLayer(5f, 0f, 0f, pal.halo)
@@ -894,36 +916,103 @@ internal class BoardPainter(
 
     // ---------------------------------------------------------------- toggles
 
+    /** What the toggles light up in. */
+    internal var toggleColors = ToggleColors()
+
     private fun toggles(d: TogglesData) {
-        val off = when { clear -> 0x33FFFFFF; light -> 0x12000000; else -> 0x29FFFFFF }
-        val offInk = if (light) 0xFF3A3A42.toInt() else fg
-        val onInk = if (clear) 0xFF1F6BEB.toInt() else Color.WHITE
+        toggleColors = ToggleColors(d)
+        // The launcher draws them itself, all but their names; see [TogglePress] and [ToggleSlide].
         val kind = ToggleLayout.kind(w, h, d.names)
         for (s in ToggleLayout.spots(d, w, h)) {
             val t = d.items.firstOrNull { it.key == s.key } ?: continue
-            val on = t.value > 0
-            // One shape, on or off: only the fill and the icon's colour say which.
-            dot(s.cx, s.cy, s.d / 2f, if (on) acc else off)
-            glyph(t.key, t.value, s.cx, s.cy, s.d * 0.46f, if (on) onInk else offInk)
+            if (!still) circle(t.key, t.value, s.cx, s.cy, s.d)
             when (kind) {
-                ToggleLayout.Kind.WIDE, ToggleLayout.Kind.SIDE -> {
-                    val big = kind == ToggleLayout.Kind.WIDE
-                    val x = s.cx + s.d / 2f + if (big) 16f else 10f
+                ToggleLayout.Kind.SIDE -> {
+                    val x = s.cx + s.d / 2f + 10f
                     val room = s.x + s.w - x + 4f
-                    val label = if (big) 26f else 21f
-                    val state = if (big) BODY else SMALL
-                    val tall = label * CAP + 15f + state * CAP
-                    text(t.label, x, s.cy - tall / 2f + label * CAP, label, fg, 600, room = room)
-                    text(t.state, x, s.cy + tall / 2f, state, fg2, room = room)
+                    val tall = 21f * CAP + 15f + SMALL * CAP
+                    text(t.label, x, s.cy - tall / 2f + 21f * CAP, 21f, fg, 600, room = room)
+                    if (!still) text(t.state, x, s.cy + tall / 2f, SMALL, fg2, room = room)
                 }
                 ToggleLayout.Kind.NAMED -> text(t.label, s.cx, s.y + s.h, SMALL, fg, align = Paint.Align.CENTER, room = s.w + 14f)
                 else -> Unit
             }
         }
+        if (still) return
+        val quiet = d.items.any { it.key == "sound" && it.value > 0 }
+        ToggleLayout.sliders(w, h).zip(listOf("media" to d.media, "ring" to if (quiet) 0f else d.ring)).forEach { (r, it) ->
+            val (key, level) = it
+            val to = r.left + r.width() * level.coerceIn(0f, 1f)
+            pane(r, on = false)
+            speaker(key, level, r, on = false)
+            if (to > r.left) {
+                c.save()
+                c.clipRect(r.left, r.top, to, r.bottom)
+                pane(r, on = true, key)
+                speaker(key, level, r, on = true)
+                c.restore()
+            }
+        }
     }
 
-    /** One of the toggles' own solid icons, on a 24 grid, [size] across and centred on [cx],[cy]. */
-    private fun glyph(key: String, value: Int, cx: Float, cy: Float, size: Float, ink: Int) {
+    /** A toggle: one shape, on or off, so only the fill and the icon's colour say which. */
+    internal fun circle(key: String, value: Int, cx: Float, cy: Float, d: Float) {
+        pane(RectF(cx - d / 2f, cy - d / 2f, cx + d / 2f, cy + d / 2f), toggleColors.lit(key, value), key)
+        face(key, value, cx, cy, d)
+    }
+
+    /** The icon of a toggle [d] across that is set to [value]. */
+    internal fun face(key: String, value: Int, cx: Float, cy: Float, d: Float) =
+        glyph(key, value, cx, cy, d * 0.46f, toggleInk(toggleColors.lit(key, value), key))
+
+    /** How [t] is set, beside its circle on the 3x2, where [toggles] puts it. */
+    internal fun state(s: ToggleLayout.Spot, state: String) {
+        val x = s.cx + s.d / 2f + 10f
+        text(state, x, s.cy + (21f * CAP + 15f + SMALL * CAP) / 2f, SMALL, fg2, room = s.x + s.w - x + 4f)
+    }
+
+    /** A slider's icon at the near end of [r], struck through when there is nothing to hear. */
+    internal fun speaker(key: String, level: Float, r: RectF, on: Boolean) =
+        glyph(key, if (level > 0f) 1 else 0, r.left + r.height() / 2f, r.centerY(), ToggleLayout.ICON, toggleInk(on, key))
+
+    private fun toggleInk(on: Boolean, key: String) = when { on -> if (clear) toggleColors.of(key, 0xFF1F6BEB.toInt(), dark = false) else Color.WHITE; light -> 0xFF3A3A42.toInt(); else -> fg }
+
+    /**
+     * A round-ended shape, lit or not, with the contour glow a Home screen folder has: a fine line all
+     * the way round, brightest along the top and bottom and faint at the sides, and softer below.
+     * Measured on the phone, as two rings one in the other. Lit, it has the colour of [key].
+     */
+    internal fun pane(r: RectF, on: Boolean, key: String = "") {
+        val round = min(r.width(), r.height()) / 2f
+        shape.color = when {
+            // Not quite white on live blur, or there would be no white line to see on it.
+            on -> if (clear) 0xD6FFFFFF.toInt() else toggleColors.of(key, acc, dark = !light)
+            clear -> 0x33FFFFFF
+            light -> 0x12000000
+            else -> 0x29FFFFFF
+        }
+        c.drawRoundRect(r, round, round, shape)
+        val plain = light && !on
+        rim(r, round, plain, when { plain || on && clear -> 3f; on -> 1.25f; else -> 1f })
+    }
+
+    /** The light alone, round the edge of [r]. [plain]: on a pale grey, where white light needs an edge to stand against. */
+    internal fun rim(r: RectF, round: Float, plain: Boolean, more: Float) {
+        fun ring(inset: Float, width: Float, ink: Paint) {
+            val i = inset + width / 2f
+            c.drawRoundRect(RectF(r).apply { inset(i, i) }, round - i, round - i, ink)
+        }
+        if (plain) ring(0f, 1f, stroke(0x12000000, 1f))
+        for ((width, glow) in listOf(2.5f to GLOW_SOFT, 1.25f to GLOW_SHARP)) {
+            val colors = IntArray(glow.size) { ColorUtils.setAlphaComponent(Color.WHITE, (glow[it] * more * 255f).roundToInt().coerceAtMost(255)) }
+            ring(if (plain) 1f else 0f, width, stroke(Color.WHITE, width).apply {
+                shader = LinearGradient(0f, r.top, 0f, r.bottom, colors, GLOW_AT, Shader.TileMode.CLAMP)
+            })
+        }
+    }
+
+    /** One of the toggles' own icons, on a 24 grid, [size] across and centred on [cx],[cy]. */
+    internal fun glyph(key: String, value: Int, cx: Float, cy: Float, size: Float, ink: Int) {
         val g = GLYPHS["$key$value"] ?: GLYPHS["${key}0"] ?: return
         val r = size / 24f
         // A cut line needs the icon on its own layer, so it cuts the icon and not the button.
@@ -934,20 +1023,29 @@ internal class BoardPainter(
         g.solid?.let {
             shape.color = ink
             c.drawPath(it, shape)
-            c.drawPath(it, stroke(ink, 1.2f))
+            if (g.round > 0f) c.drawPath(it, stroke(ink, g.round))
         }
         g.line?.let { c.drawPath(it, stroke(ink, g.width)) }
-        if (g.slash) {
-            val cut = Path().apply { moveTo(4f, 3.5f); lineTo(20.5f, 20.5f) }
-            c.drawPath(cut, stroke(Color.BLACK, 5.4f).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) })
-            c.drawPath(cut, stroke(ink, 2f))
+        g.slash?.let { l ->
+            val cut = Path().apply { moveTo(l.x0 - l.aside, l.y0 + l.aside); lineTo(l.x1 - l.aside, l.y1 + l.aside) }
+            c.drawPath(cut, stroke(Color.BLACK, l.cut).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) })
+            c.drawPath(Path().apply { moveTo(l.x0, l.y0); lineTo(l.x1, l.y1) }, stroke(ink, l.width))
         }
         c.restore()
     }
 
-    private class Glyph(solid: String? = null, line: String? = null, val width: Float = 2f, val slash: Boolean = false) {
-        val solid: Path? = solid?.let { PathParser.createPathFromPathData(it) }
-        val line: Path? = line?.let { PathParser.createPathFromPathData(it) }
+    /** What strikes an icon through: a line with a gap [cut] wide along it, which lies [aside] of it. */
+    private class Slash(val x0: Float, val y0: Float, val x1: Float, val y1: Float, val width: Float, val cut: Float, val aside: Float = 0f)
+
+    /** [round] rounds the corners of [solid]; the holes in it stay open. [size] is how large it is drawn on its grid. */
+    private class Glyph(solid: String? = null, line: String? = null, val width: Float = 2f, val slash: Slash? = null, val round: Float = 0f, size: Float = 1f) {
+        val solid: Path? = solid?.let { d ->
+            PathParser.createPathFromPathData(d).apply {
+                fillType = Path.FillType.EVEN_ODD
+                if (size != 1f) transform(android.graphics.Matrix().apply { setScale(size, size, 12f, 12f) })
+            }
+        }
+        val line: Path? = line?.let { PathParser.createPathFromPathData(it) }?.apply { if (size != 1f) transform(android.graphics.Matrix().apply { setScale(size, size, 12f, 12f) }) }
     }
 
     companion object {
@@ -975,7 +1073,7 @@ internal class BoardPainter(
         /** How tall a capital is for its size in the phone's own font. */
         internal val CAP: Float by lazy {
             val b = android.graphics.Rect()
-            TextPaint().apply { textSize = 200f; typeface = Typeface.DEFAULT }.getTextBounds("H", 0, 1, b)
+            TextPaint().apply { textSize = 200f; typeface = PhoneFonts.plain ?: Typeface.DEFAULT }.getTextBounds("H", 0, 1, b)
             (b.height() / 200f).takeIf { it in 0.5f..0.9f } ?: 0.711f
         }
 
@@ -985,23 +1083,37 @@ internal class BoardPainter(
             "night" to (0xFF16194A.toInt() to 0xFF363C93.toInt()),
         )
 
-        private const val BELL = "M12 3.2a5.8 5.8 0 0 0-5.8 5.8c0 3.6-.9 5.3-1.8 6.3-.4.5-.1 1.2.6 1.2h14c.7 0 1-.7.6-1.2-.9-1-1.8-2.7-1.8-6.3A5.8 5.8 0 0 0 12 3.2zM10 19.4h4a2 2 0 0 1-4 0z"
+        // The icons are drawn to the shapes of ColorOS's control center, measured on the phone.
+        private const val WIFI = "M2.6 9.16A13.5 13.5 0 0 1 21.4 9.16L20.37 10.2A12.04 12.04 0 0 0 3.63 10.2zM5.01 11.58A10.09 10.09 0 0 1 18.99 11.58L17.96 12.61A8.63 8.63 0 0 0 6.04 12.61zM7.42 13.99A6.68 6.68 0 0 1 16.58 13.99L15.55 15.02A5.22 5.22 0 0 0 8.45 15.02zM9.84 16.36A3.3 3.3 0 0 1 14.16 16.36L12 18.57z"
+        private const val BELL = "M11.17 5V4.4a.83 .83 0 0 1 1.66 0V5zM6.7 9.7C6.7 6.6 9 4.67 12 4.67S17.3 6.6 17.3 9.7C17.3 13.1 17.6 14.1 18.8 15.3C19.5 16 19.8 16.4 19.8 17C19.8 17.5 19.5 17.73 19.1 17.73H4.9C4.5 17.73 4.2 17.5 4.2 17C4.2 16.4 4.5 16 5.2 15.3C6.4 14.1 6.7 13.1 6.7 9.7zM9.62 18.77H14.38C14 19.8 13.1 20.42 12 20.42S10 19.8 9.62 18.77z"
+        private const val SHAKEN = "M9.4 5.13H14.8A1.35 1.35 0 0 1 16.15 6.48V17.52A1.35 1.35 0 0 1 14.8 18.87H9.4A1.35 1.35 0 0 1 8.05 17.52V6.48A1.35 1.35 0 0 1 9.4 5.13zM11.57 7.09a.52 .52 0 1 0 1.04 0a.52 .52 0 1 0-1.04 0zM10.9 16.75H13.3A.39 .39 0 0 1 13.3 17.53H10.9A.39 .39 0 0 1 10.9 16.75z"
+        private const val TORCH = "M7.1 1.26H16.9A0.77 0.77 0 0 1 17.67 2.03V3.36H6.33V2.03A0.77 0.77 0 0 1 7.1 1.26zM6.33 4.73H17.67V5.26C17.67 5.86 17.4 6.26 17 6.66L15.19 8.36V20.46C15.19 22.16 14 23.16 12 23.16S8.81 22 8.81 20.3V8.36L7 6.66C6.6 6.26 6.33 5.86 6.33 5.26zM10.58 11.48V14.14A1.42 1.42 0 0 0 13.42 14.14V11.48A1.42 1.42 0 0 0 10.58 11.48zM11.23 13.11A0.77 0.77 0 0 1 12.77 13.11V14.11A0.77 0.77 0 0 1 11.23 14.11z"
+        private const val SPEAKER = "M4 7.97H7.35L11.4 4A.5 .5 0 0 1 12.3 4.35V19.75A.5 .5 0 0 1 11.4 20.1L7.35 15.97H4A1.3 1.3 0 0 1 2.7 14.67V9.27A1.3 1.3 0 0 1 4 7.97z"
+
+        /** The lines that strike an icon through. A handset lies the way of the first, so it gets the other. */
+        private val DOWN = Slash(3.75f, 4.15f, 20.25f, 20.8f, 1.15f, 2.4f, 0.43f)
+        private val WIDE_DOWN = Slash(3.4f, 3.6f, 20.4f, 20.6f, 1.24f, 3f, 0.6f)
+        private val UP = Slash(19.6f, 4.4f, 4.4f, 19.6f, 2f, 5.4f)
+        private const val HANDSET = "M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"
+
+        /** The contour glow's two rings: how white they are at [GLOW_AT] of the way down. */
+        private val GLOW_AT = floatArrayOf(0f, 0.07f, 0.2f, 0.35f, 0.5f, 0.65f, 0.8f, 0.93f, 1f)
+        private val GLOW_SHARP = floatArrayOf(0.30f, 0.22f, 0.11f, 0.075f, 0.06f, 0.06f, 0.07f, 0.12f, 0.18f)
+        private val GLOW_SOFT = floatArrayOf(0.06f, 0.05f, 0.04f, 0.035f, 0.03f, 0.035f, 0.055f, 0.15f, 0.25f)
 
         private val GLYPHS by lazy {
             mapOf(
-                "wifi0" to Glyph("M12 19.3l-2.5-2.6a3.6 3.6 0 0 1 5 0z", "M2.8 9.4a13 13 0 0 1 18.4 0M6.2 13.2a8.2 8.2 0 0 1 11.6 0", 2.5f),
-                "bt0" to Glyph(line = "M6.8 7.6l10.4 8.8L12 21V3l5.2 4.6L6.8 16.4", width = 2.2f),
+                "media1" to Glyph(SPEAKER, "M14.35 9.35Q15.95 12 14.35 14.65M16.5 7.5Q19.35 12 16.5 16.55M18.65 5.5Q22.9 12 18.65 18.55", 1.24f),
+                "media0" to Glyph(SPEAKER, slash = WIDE_DOWN),
+                "ring1" to Glyph(HANDSET, "M13.6 3.4a7.4 7.4 0 0 1 7 7M13.6 7.3a3.5 3.5 0 0 1 3.1 3.1"),
+                "ring0" to Glyph(HANDSET, slash = UP),
+                "wifi0" to Glyph(WIFI, round = 0.4f),
+                "bt0" to Glyph(line = "M7.2 7.2L16.5 16.75L12 20.5V3.5L16.5 7.25L7.2 16.8", width = 1.86f),
                 "sound0" to Glyph(BELL),
-                "sound1" to Glyph(
-                    "M9.3 4.5h5.4a1.2 1.2 0 0 1 1.2 1.2v12.6a1.2 1.2 0 0 1-1.2 1.2H9.3a1.2 1.2 0 0 1-1.2-1.2V5.7a1.2 1.2 0 0 1 1.2-1.2z",
-                    "M4.6 8.5v7M19.4 8.5v7M1.6 10.6v2.8M22.4 10.6v2.8",
-                ),
-                "sound2" to Glyph(BELL, slash = true),
-                "torch0" to Glyph("M7 3.4h10v1.8H7zM7 8.4h10l-2.3 3.3v7.9a1.2 1.2 0 0 1-1.2 1.2h-3a1.2 1.2 0 0 1-1.2-1.2v-7.9z"),
-                "torch1" to Glyph(
-                    "M7.2 8.2h9.6v1.3l-2.3 3v7.3a1.2 1.2 0 0 1-1.2 1.2h-2.6a1.2 1.2 0 0 1-1.2-1.2v-7.3l-2.3-3z",
-                    "M12 2v2.6M6.8 3.2l1.3 2.1M17.2 3.2l-1.3 2.1",
-                ),
+                // Both stand smaller beside the bell there, as they are not the one chosen.
+                "sound1" to Glyph(SHAKEN, "M5.72 8.95L7 10.5L5.72 12.05L7 13.6L5.72 15.15M18.46 8.95L17.18 10.5L18.46 12.05L17.18 13.6L18.46 15.15", 0.95f, size = 1.25f),
+                "sound2" to Glyph(BELL, slash = DOWN),
+                "torch0" to Glyph(TORCH),
             )
         }
     }

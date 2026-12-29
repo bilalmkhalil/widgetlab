@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/gen_music_views.py. -->
+<!-- The played part and the light behind it, both as wide as the bar and shifted to where the song is. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
+    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:layoutAnimation="@anim/music_play_glide_back_60">
+        <FrameLayout android:id="@+id/music_glow_box" android:layout_width="1dp" android:layout_height="match_parent" android:layout_gravity="top|start" android:clipChildren="false">
+            <ImageView android:id="@+id/music_glow" android:layout_width="1dp" android:layout_height="match_parent" android:layout_gravity="end" android:scaleType="fitXY" android:importantForAccessibility="no" />
+        </FrameLayout>
+    </FrameLayout>
+    <FrameLayout android:id="@+id/music_track" android:layout_width="1dp" android:layout_height="1dp" android:layout_gravity="start|center_vertical" android:background="@drawable/music_round" android:clipToOutline="true" android:layoutAnimation="@anim/music_play_glide_back_60">
+        <FrameLayout android:id="@+id/music_fill" android:layout_width="match_parent" android:layout_height="match_parent">
+            <ImageView android:id="@+id/music_done" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/music_round" android:scaleType="fitXY" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/music_lit" android:layout_width="1dp" android:layout_height="match_parent" android:layout_gravity="end" android:src="@drawable/music_lit" android:scaleType="fitXY" android:importantForAccessibility="no" />
+        </FrameLayout>
+    </FrameLayout>
+</FrameLayout>

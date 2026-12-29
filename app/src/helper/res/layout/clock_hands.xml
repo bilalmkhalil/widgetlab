@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The hands of one dial, which Android turns by itself, seconds too (see ClockViews). -->
+<AnalogClock xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/clock_hands"
+    android:layout_width="1dp"
+    android:layout_height="1dp"
+    android:layout_gravity="top|start"
+    android:dial="@drawable/clock_none"
+    android:importantForAccessibility="no" />

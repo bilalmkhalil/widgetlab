@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/gen_music_views.py. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false" >
+    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false">
+        <ImageView android:id="@+id/music_feed_es" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no" />
+        <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:layoutAnimation="@anim/music_play_light_out" android:clipChildren="false"><ImageView android:id="@+id/music_feed_eo" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no" /></FrameLayout>
+        <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:layoutAnimation="@anim/music_play_light_in" android:clipChildren="false"><ImageView android:id="@+id/music_feed_en" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no" /></FrameLayout>
+    </FrameLayout>
+    <FrameLayout android:id="@+id/music_feed_burst" android:layout_width="match_parent" android:layout_height="match_parent" android:clipToOutline="true" android:layoutAnimation="@anim/music_play_burst">
+        <ImageView android:id="@+id/music_feed_b" android:layout_width="1dp" android:layout_height="1dp" android:layout_gravity="top|start" android:scaleType="fitXY" android:importantForAccessibility="no" />
+    </FrameLayout>
+</FrameLayout>

@@ -174,8 +174,10 @@ object Presets {
         ),
     )
 
-    /** The one design with buttons on it. */
+    /** The two designs with buttons on them. */
     const val TOGGLES_ID = "toggles"
+    const val MUSIC_ID = "music"
+    const val WEATHER_CLOCK_TWO_ID = "weather_clock_two"
 
     // ---------------------------------------------------------------- today (sky dial)
 
@@ -957,7 +959,12 @@ object Presets {
     )
     private val toggles = board(
         TOGGLES_ID, phrase("Toggles"), GraphicKind.TOGGLES, "{toggles.data}",
-        phrase("Wi-Fi, Bluetooth, sound and flashlight. Tap a circle to switch it on or off."),
+        phrase("Wi-Fi, Bluetooth, sound and flashlight. Tap a circle to switch it on or off. The 4×2 also has sliders for media and ringtone volume."),
+    )
+
+    val music = board(
+        MUSIC_ID, phrase("Music"), GraphicKind.MUSIC, "{music.data}",
+        phrase("What is playing, lit in the colour of its cover. Pause, skip and go back at one tap."),
     )
 
     /**
@@ -978,12 +985,44 @@ object Presets {
         phrase("Figures") to batteryStyle("battery_figures", GraphicKind.BATTERY_FIGURES),
     )
 
+    private val cityClock = board(
+        "city_clock", phrase("City clock"), GraphicKind.CITY_CLOCK, "{clocks.data}",
+        phrase("A dial for each of your cities, its second hand moving. The 4×2 has four, dark where it is night."),
+    )
+
+    private val CLOCK_ABOUT = phrase("A clock with moving hands. In five styles: the weather, plain marks, Roman numbers, big digits or your next alarm.")
+    private val WEATHER_CLOCK_ABOUT = phrase("The time in tall digits behind moving hands, with the date and the weather. In three styles.")
+
+    private fun clock(id: String, kind: GraphicKind) = board(id, phrase("Clock"), kind, "{clocks.data}", CLOCK_ABOUT)
+    private fun weatherClock(id: String, kind: GraphicKind) = board(id, phrase("Weather clock"), kind, "{clocks.data}", WEATHER_CLOCK_ABOUT)
+
+    val clockStyles: List<Pair<String, WidgetDesign>> = listOf(
+        // Drawn as the Weather clock: ColorOS's own clock with the weather is that one now.
+        phrase("Weather") to clock("clock_weather", GraphicKind.WEATHER_CLOCK),
+        phrase("Marks") to clock("clock_marks", GraphicKind.CLOCK_MARKS),
+        phrase("Roman") to clock("clock_roman", GraphicKind.CLOCK_ROMAN),
+        phrase("Digits") to clock("clock_digits", GraphicKind.CLOCK_DIGITS),
+        phrase("Alarm") to clock("clock_alarm", GraphicKind.CLOCK_ALARM),
+    )
+    val weatherClockStyles: List<Pair<String, WidgetDesign>> = listOf(
+        phrase("Plain") to weatherClock("weather_clock", GraphicKind.WEATHER_CLOCK),
+        phrase("Two cities") to weatherClock(WEATHER_CLOCK_TWO_ID, GraphicKind.WEATHER_CLOCK_TWO),
+        phrase("Sky") to weatherClock("weather_clock_sky", GraphicKind.WEATHER_CLOCK_SKY),
+    )
+
+    /** The widgets that come in styles, each with the names of its own. The first is the usual one, and the one in [all]. */
+    val styled: List<List<Pair<String, WidgetDesign>>> = listOf(batteryStyles, clockStyles, weatherClockStyles)
+
+    /** The styles of the widget that [id] is one of, or null for one that has none. */
+    fun stylesOf(id: String) = styled.firstOrNull { s -> s.any { it.second.id == id } }
+
     /** Every design there is, styles too, or null for an [id] that is none of them. */
     fun find(id: String?): WidgetDesign? =
-        all.firstOrNull { it.id == id } ?: batteryStyles.firstOrNull { it.second.id == id }?.second
+        all.firstOrNull { it.id == id } ?: styled.flatten().firstOrNull { it.second.id == id }?.second
 
     val all: List<WidgetDesign> = listOf(
-        battery, today, month, storage, memory, phone, system, cores, moon,
+        battery, today, music, month, storage, memory, phone, system, cores, moon,
         hours, countdown, nextUp, usage, speed, worldClock, steps, toggles,
+        clockStyles[0].second, weatherClockStyles[0].second, cityClock,
     )
 }

@@ -48,6 +48,18 @@
             android:name=".bridge.BridgeProvider"
             android:authorities="com.widgetlab.helper.bridge"
             android:exported="true" />
+        <!-- The launcher asks it for the pictures in the Music widget's bar, which is how a sliding finger is
+             noticed (MusicDrag). It takes no word from anyone who doesn't know the rows' own token. -->
+        <provider
+            android:name=".widget.MusicDragProvider"
+            android:authorities="com.widgetlab.helper.music"
+            android:exported="true" />
+        <!-- The launcher fetches the Music widget's cover, names and light here the moment a song changes
+             (MusicFeed), from addresses only it is told. -->
+        <provider
+            android:name=".widget.MusicFeedProvider"
+            android:authorities="com.widgetlab.helper.feed"
+            android:exported="true" />
         <activity
             android:name=".bridge.PinActivity"
             android:exported="true"
@@ -98,6 +110,18 @@
             <meta-data android:name="pin.battery_until.4" android:resource="@xml/pin_battery_until_4" />
             <meta-data android:name="pin.battery_zones.2" android:resource="@xml/pin_battery_zones_2" />
             <meta-data android:name="pin.battery_zones.4" android:resource="@xml/pin_battery_zones_4" />
+            <meta-data android:name="pin.city_clock.2" android:resource="@xml/pin_city_clock_2" />
+            <meta-data android:name="pin.city_clock.4" android:resource="@xml/pin_city_clock_4" />
+            <meta-data android:name="pin.clock_alarm.2" android:resource="@xml/pin_clock_alarm_2" />
+            <meta-data android:name="pin.clock_alarm.4" android:resource="@xml/pin_clock_alarm_4" />
+            <meta-data android:name="pin.clock_digits.2" android:resource="@xml/pin_clock_digits_2" />
+            <meta-data android:name="pin.clock_digits.4" android:resource="@xml/pin_clock_digits_4" />
+            <meta-data android:name="pin.clock_marks.2" android:resource="@xml/pin_clock_marks_2" />
+            <meta-data android:name="pin.clock_marks.4" android:resource="@xml/pin_clock_marks_4" />
+            <meta-data android:name="pin.clock_roman.2" android:resource="@xml/pin_clock_roman_2" />
+            <meta-data android:name="pin.clock_roman.4" android:resource="@xml/pin_clock_roman_4" />
+            <meta-data android:name="pin.clock_weather.2" android:resource="@xml/pin_clock_weather_2" />
+            <meta-data android:name="pin.clock_weather.4" android:resource="@xml/pin_clock_weather_4" />
             <meta-data android:name="pin.countdown.2" android:resource="@xml/pin_countdown_2" />
             <meta-data android:name="pin.countdown.4" android:resource="@xml/pin_countdown_4" />
             <meta-data android:name="pin.cpu_cores.2" android:resource="@xml/pin_cpu_cores_2" />
@@ -114,6 +138,8 @@
             <meta-data android:name="pin.month_dots.4" android:resource="@xml/pin_month_dots_4" />
             <meta-data android:name="pin.moon_phase.2" android:resource="@xml/pin_moon_phase_2" />
             <meta-data android:name="pin.moon_phase.4" android:resource="@xml/pin_moon_phase_4" />
+            <meta-data android:name="pin.music.2" android:resource="@xml/pin_music_2" />
+            <meta-data android:name="pin.music.4" android:resource="@xml/pin_music_4" />
             <meta-data android:name="pin.net_speed.2" android:resource="@xml/pin_net_speed_2" />
             <meta-data android:name="pin.net_speed.4" android:resource="@xml/pin_net_speed_4" />
             <meta-data android:name="pin.next_up.2" android:resource="@xml/pin_next_up_2" />
@@ -128,6 +154,12 @@
             <meta-data android:name="pin.system_stats.4" android:resource="@xml/pin_system_stats_4" />
             <meta-data android:name="pin.toggles.2" android:resource="@xml/pin_toggles_2" />
             <meta-data android:name="pin.toggles.4" android:resource="@xml/pin_toggles_4" />
+            <meta-data android:name="pin.weather_clock.2" android:resource="@xml/pin_weather_clock_2" />
+            <meta-data android:name="pin.weather_clock.4" android:resource="@xml/pin_weather_clock_4" />
+            <meta-data android:name="pin.weather_clock_sky.2" android:resource="@xml/pin_weather_clock_sky_2" />
+            <meta-data android:name="pin.weather_clock_sky.4" android:resource="@xml/pin_weather_clock_sky_4" />
+            <meta-data android:name="pin.weather_clock_two.2" android:resource="@xml/pin_weather_clock_two_2" />
+            <meta-data android:name="pin.weather_clock_two.4" android:resource="@xml/pin_weather_clock_two_4" />
             <meta-data android:name="pin.world_clock.2" android:resource="@xml/pin_world_clock_2" />
             <meta-data android:name="pin.world_clock.4" android:resource="@xml/pin_world_clock_4" />
             <!-- /pin pictures -->
@@ -145,6 +177,21 @@
             android:excludeFromRecents="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- Music: Android tells only an app with notification access what is playing. Switched on
+             by hand in Settings. No notification is read: it disconnects itself at once. -->
+        <service
+            android:name=".widget.MusicListener"
+            android:exported="false"
+            android:label="@string/music_access"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+        <receiver
+            android:name=".widget.MusicReceiver"
+            android:exported="false" />
 
         <service
             android:name=".widget.LiveUpdateService"

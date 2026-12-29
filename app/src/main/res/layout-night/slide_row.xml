@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The drawing for light and the one for dark: a drawing can't be given both, so a phone shows the one that fits.
+     It takes all the height there is. A frame gives that only to one of several, so there is an empty view beside it. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="wrap_content" android:layout_height="match_parent" android:minHeight="4000dp">
+    <FrameLayout android:id="@+id/slide_light" android:layout_width="1px" android:layout_height="match_parent" android:visibility="gone" />
+    <FrameLayout android:id="@+id/slide_dark" android:layout_width="1px" android:layout_height="match_parent" android:visibility="visible" />
+    <FrameLayout android:layout_width="1px" android:layout_height="match_parent" />
+</FrameLayout>

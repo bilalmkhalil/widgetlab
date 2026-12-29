@@ -26,6 +26,7 @@ import com.widgetlab.app.engine.model.FontStyle
 import com.widgetlab.app.engine.model.GraphicKind
 import com.widgetlab.app.engine.model.HAlign
 import com.widgetlab.app.engine.model.Palette
+import com.widgetlab.app.engine.model.Presets
 import com.widgetlab.app.engine.model.SizeClass
 import com.widgetlab.app.engine.model.VAlign
 import com.widgetlab.app.engine.model.WidgetDesign
@@ -146,7 +147,9 @@ object WidgetRenderer {
         // keeps clear of the edge, but a full-bleed graphic would swallow a line drawn under it.
         // Not where a design paints its own solid sky (an in-app preview on the white card):
         // there the line would only show as a white outline round it.
-        if (!(onLight && com.widgetlab.app.engine.model.paintsOwnTile(design))) {
+        // Nor on the Music widget, whose outline is lit by the song's own colour, while there is a song.
+        val ownLine = design.id == Presets.MUSIC_ID && values["music.data"]?.let { "\"ask\":{" in it || "\"idle\":true" in it } == false
+        if (!ownLine && !(onLight && com.widgetlab.app.engine.model.paintsOwnTile(design))) {
             glass?.edge?.let { ContourGlow.draw(canvas, rect, radius, it, d) }
         }
 
@@ -227,6 +230,10 @@ object WidgetRenderer {
         hsl[2] = min(hsl[2], 0.52f)
         return ColorUtils.HSLToColor(hsl)
     }
+
+    /** The colours [design]'s content is drawn in on the Home screen, see [render]. */
+    internal fun palette(ctx: Context, design: WidgetDesign, dark: Boolean, blur: Boolean, glass: GlassSpec?): ResolvedPalette =
+        if (blur) blurPalette(ctx, design.palette, glass) else resolvePalette(ctx, if (dark) design.palette else design.lightPalette, dark)
 
     /** The colours a board is drawn in, for the debug build's export to the design canvas. */
     internal fun boardPalette(ctx: Context, designId: String, mode: String): ResolvedPalette {
@@ -674,12 +681,16 @@ internal class LayoutEngine(
             }
             GraphicKind.SKY_DIAL -> drawSkyDial(g, c, x, y, w, h)
             GraphicKind.HOURS, GraphicKind.COUNTDOWN, GraphicKind.NEXT_UP, GraphicKind.DATA_USAGE,
-            GraphicKind.NET_SPEED, GraphicKind.STEPS, GraphicKind.WORLD_CLOCK, GraphicKind.TOGGLES,
+            GraphicKind.NET_SPEED, GraphicKind.STEPS, GraphicKind.WORLD_CLOCK, GraphicKind.TOGGLES, GraphicKind.MUSIC,
             GraphicKind.BATTERY_RIBBON, GraphicKind.BATTERY_SKYLINE, GraphicKind.BATTERY_RING, GraphicKind.BATTERY_BANDS,
-            GraphicKind.BATTERY_UNTIL, GraphicKind.BATTERY_FIGURES -> {
+            GraphicKind.BATTERY_UNTIL, GraphicKind.BATTERY_FIGURES,
+            GraphicKind.CITY_CLOCK, GraphicKind.CLOCK_MARKS, GraphicKind.CLOCK_ROMAN, GraphicKind.CLOCK_DIGITS,
+            GraphicKind.CLOCK_ALARM, GraphicKind.WEATHER_CLOCK, GraphicKind.WEATHER_CLOCK_TWO, GraphicKind.WEATHER_CLOCK_SKY -> {
                 c.save()
                 c.translate(x, y)
-                BoardPainter(c, w, h, palette, onBlur, oneRow = g.flag == "row").draw(g.kind, resolve(g.value))
+                BoardPainter(
+                    c, w, h, palette, onBlur, oneRow = g.flag == "row", cornerPx = cornerPx, still = pass == WidgetRenderer.Pass.BASE,
+                ).draw(g.kind, resolve(g.value))
                 c.restore()
             }
             GraphicKind.LINE_CHART -> {
@@ -1525,7 +1536,7 @@ internal class LayoutEngine(
         fun paint(size: Float, weight: Int, color: Int = Color.WHITE) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = size
             this.color = color
-            typeface = Typeface.create(Typeface.DEFAULT, weight, false)
+            typeface = PhoneFonts.sans(weight)
         }
         val capBounds = android.graphics.Rect()
         fun cap(p: Paint): Float { p.getTextBounds("H", 0, 1, capBounds); return capBounds.height().toFloat() }

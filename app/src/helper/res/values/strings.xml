@@ -1,4 +1,5 @@
 <resources>
     <!-- What Android calls the helper when it asks to install it and for its permissions. -->
     <string name="app_name">WidgetLab Helper</string>
+    <string name="music_access">Shows what is playing in the Music widget</string>
 </resources>
