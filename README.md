@@ -117,6 +117,8 @@ move like ColorOS 17.
 - **What's new.** The first opening after an update shows that version's changes with pictures, once. Swipe it down to close it.
 - **Changelog.** About WidgetLab has every version's changes, newest first.
 - **Settings** has the look of all widgets, the glass, the helper, the permissions, and About WidgetLab.
+- **English and Polish.** A new install asks on its first page, and Settings changes it later, for the app
+  and the widgets together. Adding a language is one file: see [docs/TRANSLATING.md](docs/TRANSLATING.md).
 - **Updates itself.** See [Updates](#updates).
 
 ## Widgets
@@ -264,16 +266,20 @@ leaves the phone.
 
 <!-- changelog:start (filled in from CHANGELOG.md by tools/bump_version.py; edit it there) -->
 
-### Latest: 0.7.8 (2026-12-28)
+### Latest: 0.7.8.1 (2026-12-29)
+
+- **WidgetLab in Polish.** The app and its widgets speak Polish on a phone set to Polish. Choose English or Polish yourself under Language in Settings; a new install asks on its first page.
+
+<details>
+<summary>Earlier releases</summary>
+
+### 0.7.8 (2026-12-28)
 
 - **City clock.** A dial for each of your cities, dark where it is night. The 2×2 has one large dial, the 4×2 four, each with its day and how many hours it is away.
 - **Clock in five styles.** Weather, Marks, Roman, Digits and Alarm. Choose one on the Clock page. Alarm shows your next alarm and how long until it.
 - **Weather clock.** Tall digits behind the hands, with the date and the weather. Plain, for two cities side by side, or on a sky that follows the weather.
 - **Hands that move.** The hands turn by themselves on the Home screen, the second hand too, in Live Blur, Dynamic Color and Solid.
 - Fixed: allowing location, calendar or steps without the widget helper closed WidgetLab. It now offers to install the helper
-
-<details>
-<summary>Earlier releases</summary>
 
 ### 0.7.7.1 (2026-12-28)
 
@@ -302,14 +308,6 @@ leaves the phone.
 - **Changelog in About.** Every release so far with its pictures, newest first. What's new shows only the latest one.
 - **Text that is easier to read.** Explanations across the app are larger, better spaced and shorter, and What's new has pictures.
 - Fixed: What's new went blank when the phone turned or changed between light and dark while it was open
-
-### 0.7.5 (2026-12-25)
-
-- **What's new after an update.** The first time WidgetLab opens after an update, it shows what has changed, once.
-- **Permissions, one at a time.** A new install asks for what the widgets need and says what each is for. You can say no to any of them.
-- **Permissions page.** Settings shows what is allowed, and lets you allow the rest.
-- **Hourly update checks.** New versions are looked for every hour, no longer every minute.
-- Fixed: a new version could be announced before its file was on GitHub, and tapping the notification then said there was nothing new
 
 </details>
 

@@ -2,6 +2,10 @@ package com.widgetlab.app.engine.data
 
 import android.content.Context
 import android.text.format.DateFormat
+import com.widgetlab.app.engine.Lang
+import com.widgetlab.app.engine.phrase
+import com.widgetlab.app.engine.tr
+import com.widgetlab.app.engine.trCount
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -113,22 +117,22 @@ object MoonCalc {
         // The four main phases are named only within about a day of the moment itself.
         val s = 1.0 / SYNODIC
         return when {
-            p < s || p >= 1 - s -> "New Moon"
-            p < 0.25 - s -> "Waxing Crescent"
-            p < 0.25 + s -> "First Quarter"
-            p < 0.5 - s -> "Waxing Gibbous"
-            p < 0.5 + s -> "Full Moon"
-            p < 0.75 - s -> "Waning Gibbous"
-            p < 0.75 + s -> "Last Quarter"
-            else -> "Waning Crescent"
+            p < s || p >= 1 - s -> phrase("New Moon")
+            p < 0.25 - s -> phrase("Waxing Crescent")
+            p < 0.25 + s -> phrase("First Quarter")
+            p < 0.5 - s -> phrase("Waxing Gibbous")
+            p < 0.5 + s -> phrase("Full Moon")
+            p < 0.75 - s -> phrase("Waning Gibbous")
+            p < 0.75 + s -> phrase("Last Quarter")
+            else -> phrase("Waning Crescent")
         }
     }
 
     fun label(kind: Kind) = when (kind) {
-        Kind.NEW -> "New Moon"
-        Kind.FIRST -> "First Quarter"
-        Kind.FULL -> "Full Moon"
-        Kind.LAST -> "Last Quarter"
+        Kind.NEW -> phrase("New Moon")
+        Kind.FIRST -> phrase("First Quarter")
+        Kind.FULL -> phrase("Full Moon")
+        Kind.LAST -> phrase("Last Quarter")
     }
 }
 
@@ -161,28 +165,32 @@ object MoonProvider : DataProvider {
         out["moon.phase_prev"] = permille(MoonCalc.state(now - week).phase)
         out["moon.phase_next"] = permille(MoonCalc.state(now + week).phase)
         val name = MoonCalc.name(s.phase)
-        out["moon.name"] = name
-        out["moon.name_short"] = name.replace("Waxing ", "").replace("Waning ", "")
+        out["moon.name"] = tr(name)
+        out["moon.name_short"] = when {
+            "Crescent" in name -> tr("Crescent")
+            "Gibbous" in name -> tr("Gibbous")
+            else -> tr(name)
+        }
         out["moon.lit"] = "${(s.illumination * 100).roundToInt()}%"
-        out["moon.age"] = String.format(Locale.getDefault(), "%.1f days", s.ageDays)
+        out["moon.age"] = trCount(s.ageDays, "{0} days", "{0} days", String.format(Lang.locale, "%.1f", s.ageDays))
 
         val main = MoonCalc.events(now, now + 40L * 86_400_000)
             .filter { it.kind == MoonCalc.Kind.NEW || it.kind == MoonCalc.Kind.FULL }
         val zone = ZoneId.systemDefault()
-        val loc = Locale.getDefault()
+        val loc = Lang.locale
         val day = DateTimeFormatter.ofPattern("EEE d MMM", loc)
         val short = DateTimeFormatter.ofPattern("d MMM", loc)
         val time = DateFormat.getTimeFormat(context)
         fun at(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone)
         main.getOrNull(0)?.let {
-            out["moon.next"] = MoonCalc.label(it.kind)
-            out["moon.next_date"] = "${day.format(at(it.atMs))} at ${time.format(Date(it.atMs))}"
+            out["moon.next"] = tr(MoonCalc.label(it.kind))
+            out["moon.next_date"] = tr("{0} at {1}", day.format(at(it.atMs)), time.format(Date(it.atMs)))
             out["moon.next_short"] = short.format(at(it.atMs))
             out["moon.ev1_phase"] = if (it.kind == MoonCalc.Kind.FULL) "500" else "0"
             out["moon.ev1_short"] = short.format(at(it.atMs))
         }
         main.getOrNull(1)?.let {
-            out["moon.other"] = MoonCalc.label(it.kind)
+            out["moon.other"] = tr(MoonCalc.label(it.kind))
             out["moon.other_short"] = short.format(at(it.atMs))
             out["moon.ev2_phase"] = if (it.kind == MoonCalc.Kind.FULL) "500" else "0"
             out["moon.ev2_short"] = short.format(at(it.atMs))

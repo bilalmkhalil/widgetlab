@@ -15,6 +15,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Vibrator
 import androidx.core.content.ContextCompat
+import com.widgetlab.app.engine.tr
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
@@ -187,13 +188,13 @@ object TogglesProvider : DataProvider {
             else -> 0
         }
         val id = if (pretend != null) "" else torch(context)
-        fun onOff(on: Boolean) = if (on) "On" else "Off"
+        fun onOff(on: Boolean) = if (on) tr("On") else tr("Off")
         return TogglesData(
             items = listOf(
                 ToggleItem("wifi", "Wi-Fi", onOff(wifi), if (wifi) 1 else 0),
                 ToggleItem("bt", "Bluetooth", onOff(bt), if (bt) 1 else 0),
-                ToggleItem("sound", "Sound", listOf("Ring", "Vibrate", "Silent")[ringer], ringer),
-                ToggleItem("torch", "Flashlight", if (id == null) "No flash" else onOff(torchOn), if (torchOn) 1 else 0),
+                ToggleItem("sound", tr("Sound"), listOf(tr("Ring"), tr("Vibrate"), tr("Silent"))[ringer], ringer),
+                ToggleItem("torch", tr("Flashlight"), if (id == null) tr("No flash") else onOff(torchOn), if (torchOn) 1 else 0),
             ),
             names = com.widgetlab.app.engine.store.BoardOptions.toggleNames(context),
             pair = com.widgetlab.app.engine.store.BoardOptions.togglePair(context),

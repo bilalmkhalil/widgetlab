@@ -58,6 +58,7 @@ import kotlinx.coroutines.withContext
 import com.itos.coui.button.Button as CouiButton
 import com.itos.coui.button.CouiButtonStyle
 import com.itos.coui.text.Text as CouiText
+import com.widgetlab.app.engine.tr
 
 /**
  * The design picker for one widget. The helper opens it when the launcher sets a widget up, and
@@ -93,7 +94,7 @@ private fun PickerScreen(current: String, onSave: (String) -> Unit, onCancel: ()
     // Every style on its own here: this is where the one placed is chosen or changed.
     val designs = remember {
         DesignRepository.all(ctx).flatMap { d ->
-            Presets.stylesOf(d.id)?.map { (style, s) -> "${s.name}, $style" to s } ?: listOf(d.name to d)
+            Presets.stylesOf(d.id)?.map { (style, s) -> "${s.title}, ${tr(style)}" to s } ?: listOf(d.title to d)
         }
     }
     var designId by remember { mutableStateOf(current) }
@@ -105,7 +106,7 @@ private fun PickerScreen(current: String, onSave: (String) -> Unit, onCancel: ()
         modifier = Modifier.fillMaxSize(),
         containerColor = colors.background,
         // Plain Text: the bar supplies the title style through the slot.
-        topBar = { TopAppBar(title = { Text("Pick a widget", maxLines = 1) }) },
+        topBar = { TopAppBar(title = { Text(tr("Pick a widget"), maxLines = 1) }) },
         bottomBar = {
             Row(
                 Modifier
@@ -117,14 +118,14 @@ private fun PickerScreen(current: String, onSave: (String) -> Unit, onCancel: ()
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 CouiButton(modifier = Modifier.weight(1f), onClick = onCancel) {
-                    CouiText(text = "Cancel", kind = CouiTextKind.Button)
+                    CouiText(text = tr("Cancel"), kind = CouiTextKind.Button)
                 }
                 CouiButton(
                     modifier = Modifier.weight(1f),
                     onClick = { onSave(designId) },
                     style = CouiButtonStyle.Primary,
                 ) {
-                    CouiText(text = "Save", kind = CouiTextKind.Button)
+                    CouiText(text = tr("Save"), kind = CouiTextKind.Button)
                 }
             }
         },
@@ -144,7 +145,7 @@ private fun PickerScreen(current: String, onSave: (String) -> Unit, onCancel: ()
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Footer(
-                    text = "All widgets share one look: live blur, colour or solid. You set it in the WidgetLab app.",
+                    text = tr("All widgets share one look: live blur, colour or solid. You set it in the WidgetLab app."),
                     color = colors.summary,
                 )
             }

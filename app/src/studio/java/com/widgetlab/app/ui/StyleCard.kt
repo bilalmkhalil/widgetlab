@@ -33,6 +33,7 @@ import com.widgetlab.app.engine.model.WidgetDesign
 import com.widgetlab.app.engine.render.LAUNCHER_BLUR_CORNER_DP
 import com.widgetlab.app.widget.WidgetSizes
 import com.itos.coui.text.Text as CouiText
+import com.widgetlab.app.engine.tr
 
 private const val IN_A_ROW = 3
 private val RING = 2.dp
@@ -52,7 +53,7 @@ internal fun styleSample(id: String): Map<String, String>? = when (Presets.style
 @Composable
 internal fun StyleCard(styles: List<Pair<String, WidgetDesign>>, chosen: String, size: WidgetSizes.GridSize, colors: CouiPageColors, onPick: (String) -> Unit) {
     val blue = brandBlue()
-    Group(title = "Style", colors = colors) {
+    Group(title = tr("Style"), colors = colors) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -89,7 +90,7 @@ internal fun StyleCard(styles: List<Pair<String, WidgetDesign>>, chosen: String,
                             }
                         }
                         CouiText(
-                            text = name,
+                            text = tr(name),
                             kind = CouiTextKind.ItemValue,
                             color = if (on) blue else colors.title,
                             maxLines = 1,

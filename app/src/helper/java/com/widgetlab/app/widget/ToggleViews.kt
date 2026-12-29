@@ -1,5 +1,7 @@
 package com.widgetlab.app.widget
 
+import com.widgetlab.app.engine.tr
+import com.widgetlab.app.engine.Lang
 import android.annotation.SuppressLint
 import android.content.Context
 import android.media.AudioManager
@@ -97,7 +99,7 @@ internal object ToggleViews {
 
     /** What about [d] a drawing can't be told. */
     fun fixed(ctx: Context, d: TogglesData) =
-        "${d.names} ${d.pair} ${d.colorful} ${d.accent} ${d.canSilence} ${TogglesProvider.canSwitchBluetooth(ctx)} ${d.items.firstOrNull { it.key == "torch" }?.state == "No flash"}"
+        "${d.names} ${d.pair} ${d.colorful} ${d.accent} ${d.canSilence} ${TogglesProvider.canSwitchBluetooth(ctx)} ${d.items.firstOrNull { it.key == "torch" }?.state == tr("No flash")} ${Lang.code}"
 
     private fun sliding(w: Widget) = w.slidAt > 0L && SystemClock.elapsedRealtime() - w.slidAt < 10_000L
 
@@ -132,7 +134,7 @@ internal object ToggleViews {
         @Suppress("DEPRECATION")
         val buzzes = ctx.getSystemService(Vibrator::class.java)?.hasVibrator() == true
         val asks = setOfNotNull("sound".takeIf { !d.canSilence }, "bt".takeIf { !TogglesProvider.canSwitchBluetooth(ctx) })
-        val dead = setOfNotNull("torch".takeIf { d.items.any { it.key == "torch" && it.state == "No flash" } })
+        val dead = setOfNotNull("torch".takeIf { d.items.any { it.key == "torch" && it.state == tr("No flash") } })
         fun paint(p: ResolvedPalette) = { c: android.graphics.Canvas -> BoardPainter(c, wide, high, p, blur, oneRow).also { it.toggleColors = ToggleColors(d) } }
         fun buttons(p: ResolvedPalette) = TogglePress.of(d, wide, high, px, buzzes, asks, dead, w.buttons.word, !p.dark && !blur, paint(p))
         fun sliders(p: ResolvedPalette) = ToggleSlide.of(

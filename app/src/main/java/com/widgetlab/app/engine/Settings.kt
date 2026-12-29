@@ -3,7 +3,10 @@ package com.widgetlab.app.engine
 import android.content.Context
 import android.content.res.Configuration
 import com.widgetlab.app.R
+import com.widgetlab.app.engine.phrase
+import com.widgetlab.app.engine.tr
 import com.widgetlab.app.engine.render.WallpaperAccent
+import com.widgetlab.app.engine.trAbout
 
 /**
  * How every widget sits on the home screen. One for all widgets; the design on top is the same.
@@ -14,10 +17,16 @@ import com.widgetlab.app.engine.render.WallpaperAccent
  *   tile does not: that is [com.widgetlab.app.engine.model.Brand.BLUE] under every look.
  * - [SOLID]: pure black in dark mode, pure white in light mode.
  */
-enum class WidgetLook(val title: String, val summary: String) {
-    LIVE_BLUR("Live Blur", "Blurs your wallpaper live, like Home screen folders"),
-    DYNAMIC_COLOR("Dynamic Color", "Takes its colour from your wallpaper, dark or light with the system"),
-    SOLID("Solid", "Pure black in dark mode, pure white in light mode"),
+enum class WidgetLook(private val english: String, private val brief: String, private val says: String) {
+    LIVE_BLUR(phrase("Live Blur"), phrase("Live Blur"), phrase("Blurs your wallpaper live, like Home screen folders")),
+    DYNAMIC_COLOR(phrase("Dynamic Color"), phrase("Dynamic"), phrase("Takes its colour from your wallpaper, dark or light with the system")),
+    SOLID(phrase("Solid"), phrase("Solid"), phrase("Pure black in dark mode, pure white in light mode"));
+
+    val title: String get() = tr(english)
+    /** For a chip or a switch, where the whole name does not fit. */
+    /** For a tab, where a language may need a shorter word still. */
+    val short: String get() = if (this == LIVE_BLUR) trAbout("short", "Live Blur") else tr(brief)
+    val summary: String get() = tr(says)
 }
 
 /**
@@ -145,12 +154,12 @@ private const val FOLDER_ON_BRIGHT = 0x66A6A6A6.toInt()
 /** Both of those at night, where the ROM collapses them to one value. */
 private const val FOLDER_NIGHT = 0x4C000000.toInt()
 
-enum class GlassVariation(val title: String, val summary: String, val spec: GlassSpec) {
-    CLEAR("Clear", "Blur 2 · tint 4%", GlassSpec(tint = 0x0AFFFFFF)),
-    FROSTED("Frosted", "Blur 24 · tint 35%", GlassSpec(tint = 0x59FFFFFF)),
-    SMOKED("Smoked", "Blur 16 · tint 45%", GlassSpec(tint = 0x73141413)),
+enum class GlassVariation(private val english: String, private val says: String, val spec: GlassSpec) {
+    CLEAR(phrase("Clear"), phrase("Blur 2 · tint 4%"), GlassSpec(tint = 0x0AFFFFFF)),
+    FROSTED(phrase("Frosted"), phrase("Blur 24 · tint 35%"), GlassSpec(tint = 0x59FFFFFF)),
+    SMOKED(phrase("Smoked"), phrase("Blur 16 · tint 45%"), GlassSpec(tint = 0x73141413)),
     OBSIDIAN(
-        "Obsidian", "Blur 10 · dark gloss",
+        phrase("Obsidian"), phrase("Blur 10 · dark gloss"),
         GlassSpec(
             gradient = intArrayOf(0x29FFFFFF, 0xB80A0A0A.toInt()),
             gradientStops = floatArrayOf(0f, 0.40f),
@@ -168,7 +177,10 @@ enum class GlassVariation(val title: String, val summary: String, val spec: Glas
      * stroking with `launcher_glass_dark_color_folder_2x_array`, which is what [EdgeGlow]
      * already holds. The fill here is only the default: [specFor] picks the right one.
      */
-    FOLDER("Folder", "The launcher's own folder material", GlassSpec(tint = FOLDER_ON_DARK, edge = EdgeGlow()));
+    FOLDER(phrase("Folder"), phrase("The launcher's own folder material"), GlassSpec(tint = FOLDER_ON_DARK, edge = EdgeGlow()));
+
+    val title: String get() = tr(english)
+    val summary: String get() = tr(says)
 
     /**
      * The material to draw, resolved for how this device is right now.

@@ -110,6 +110,9 @@ import kotlinx.coroutines.launch
 import com.itos.coui.button.Button as CouiButton
 import com.itos.coui.button.CouiButtonStyle
 import com.itos.coui.text.Text as CouiText
+import com.widgetlab.app.engine.Lang
+import com.widgetlab.app.engine.phrase
+import com.widgetlab.app.engine.tr
 
 class MainActivity : ComponentActivity() {
     private val resumeTick = mutableIntStateOf(0)
@@ -123,9 +126,21 @@ class MainActivity : ComponentActivity() {
                 // Counts up when the helper hands over the choices saved in it: every screen
                 // reads its settings once, so they start again on the ones that just came.
                 var taken by rememberSaveable { mutableIntStateOf(0) }
-                key(taken) { HomeScreen(resumeTick.intValue) }
-                // One at a time: what this update brought, the helper, the permissions, an update.
-                val reading = whatsNewSheet()
+                // Another language is said by every text at once, but the widgets' readings have to be
+                // asked for again, and the helper told first.
+                val scope = rememberCoroutineScope()
+                val speak: (String) -> Unit = { code ->
+                    Lang.choose(this, code)
+                    scope.launch {
+                        WidgetHelper.updateAll(this@MainActivity)
+                        resumeTick.intValue++
+                    }
+                }
+                key(taken) { HomeScreen(resumeTick.intValue, speak) }
+                // One at a time: the language on a new install or what an update brought, the helper,
+                // the permissions, an update.
+                val choosing = languageSheet(speak)
+                val reading = whatsNewSheet() || choosing
                 HelperGate(resumeTick.intValue, hold = reading) { taken++ }
                 val permitting = permissionsSheet(resumeTick.intValue, hold = reading)
                 UpdateGate(resumeTick.intValue, hold = reading || permitting)
@@ -151,7 +166,11 @@ class MainActivity : ComponentActivity() {
 
 // ---------------------------------------------------------------- shell
 
-private enum class Page(val title: String) { WIDGETS("WidgetLab"), SETTINGS("Settings") }
+private enum class Page(private val english: String) {
+    WIDGETS("WidgetLab"), SETTINGS(phrase("Settings"));
+
+    val title: String get() = tr(english)
+}
 
 /** Where the floating bar needs the content to stop, beyond the Scaffold's own bar slot. */
 internal val BOTTOM_CLEARANCE = 16.dp
@@ -189,7 +208,7 @@ internal fun pageColors(): CouiPageColors = CouiPageDefaults.themeColors().let {
  * with its own back step and its own collapsing title.
  */
 @Composable
-private fun HomeScreen(resumeTick: Int) {
+private fun HomeScreen(resumeTick: Int, onLanguage: (String) -> Unit) {
     val ctx = LocalContext.current
     var page by rememberSaveable { mutableStateOf(Page.WIDGETS) }
     var openDesign by rememberSaveable { mutableStateOf<String?>(null) }
@@ -231,11 +250,11 @@ private fun HomeScreen(resumeTick: Int) {
         page == Page.WIDGETS -> galleryBar
         else -> settingsBar
     }
-    val title = openDesign?.let { id -> remember(id) { DesignRepository.find(ctx, id).name } }
+    val title = openDesign?.let { id -> remember(id) { DesignRepository.find(ctx, id) }.title }
         ?: when {
             page != Page.SETTINGS -> page.title
-            changelogOpen -> "Changelog"
-            aboutOpen -> "About WidgetLab"
+            changelogOpen -> tr("Changelog")
+            aboutOpen -> tr("About WidgetLab")
             else -> page.title
         }
 
@@ -299,9 +318,9 @@ private fun HomeScreen(resumeTick: Int) {
                             searchOpen = it
                             if (!it) query = ""
                         },
-                        placeholder = "Search widgets",
-                        cancelText = "Cancel",
-                        clearDescription = "Clear the search",
+                        placeholder = tr("Search widgets"),
+                        cancelText = tr("Cancel"),
+                        clearDescription = tr("Clear the search"),
                         shadowProgress = behavior.state.collapsedFraction,
                     )
                 }
@@ -372,7 +391,9 @@ private fun HomeScreen(resumeTick: Int) {
                 aboutOpen && page == Page.SETTINGS ->
                     AboutPage(aboutScroll, content, inner, colors) { changelogOpen = true }
                 else ->
-                    SettingsPage(resumeTick, settingsScroll, content, inner, colors) { aboutOpen = true }
+                    SettingsPage(
+                    resumeTick, settingsScroll, content, inner, colors, onAbout = { aboutOpen = true }, onLanguage = onLanguage,
+                )
             }
         }
     }
@@ -384,7 +405,7 @@ private fun BackButton(colors: CouiPageColors, onBack: () -> Unit) {
     val icon = CouiIcons.Outlined.Back
     if (Build.VERSION.SDK_INT >= 34) {
         TopAppBarButton(onClick = onBack) {
-            Icon(imageVector = icon, contentDescription = "Back", tint = colors.title)
+            Icon(imageVector = icon, contentDescription = tr("Back"), tint = colors.title)
         }
     } else {
         CouiButton(
@@ -393,7 +414,7 @@ private fun BackButton(colors: CouiPageColors, onBack: () -> Unit) {
             style = CouiButtonStyle.Transparent,
             contentPadding = PaddingValues(0.dp),
         ) {
-            Icon(imageVector = icon, contentDescription = "Back", tint = colors.title)
+            Icon(imageVector = icon, contentDescription = tr("Back"), tint = colors.title)
         }
     }
 }
@@ -415,7 +436,7 @@ private fun BottomBar(
     // opens the view menu.
     val toggle = CouiNavigationBarAction(
         icon = viewIcon(viewMode ?: ViewMode.LIST),
-        contentDescription = "Preview mode",
+        contentDescription = tr("Preview mode"),
         onClick = onToggleView,
         style = CouiNavigationBarDefaults.coloredActionStyle(BrandBlue, isSystemInDarkTheme()),
         visible = viewMode != null,
@@ -424,7 +445,7 @@ private fun BottomBar(
     val grid = CouiIcons.Filled.Grid
     val setting = CouiIcons.Outlined.Setting
     val settingOn = CouiIcons.Filled.Setting
-    val items = remember(grid, setting, settingOn) {
+    val items = remember(grid, setting, settingOn, Lang.current) {
         listOf(
             CouiNavigationItem(Page.WIDGETS.title, grid),
             CouiNavigationItem(Page.SETTINGS.title, setting, settingOn),
@@ -551,6 +572,7 @@ private fun SettingsPage(
     inner: PaddingValues,
     colors: CouiPageColors,
     onAbout: () -> Unit,
+    onLanguage: (String) -> Unit,
 ) {
     val ctx = LocalContext.current
     Column(
@@ -568,21 +590,22 @@ private fun SettingsPage(
         if (ready) HelperGroup(helper, colors)
         // About the helper's own background work, so there is nothing to say without one.
         if (ready || helper == WidgetHelper.State.OUTDATED) UpdatesGroup(resumeTick, colors)
+        LanguageGroup(colors, onLanguage)
         val version = remember {
             runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: ""
         }
-        Group(title = "About", colors = colors) {
+        Group(title = tr("About"), colors = colors) {
             // Opens the About page: version, who made it, links and credits.
             Item(
                 onClick = onAbout,
-                title = { TitleText("About WidgetLab", colors) },
+                title = { TitleText(tr("About WidgetLab"), colors) },
                 trailing = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Spacer(Modifier.width(TRAILING_GAP))
                         // A newer one waiting is said here too, where the way to it starts.
                         val newer = AppUpdate.release
                         CouiText(
-                            text = if (newer == null) version else "${newer.version} available",
+                            text = if (newer == null) version else tr("{0} available", newer.version),
                             kind = CouiTextKind.ItemValue,
                             color = if (newer == null) colors.summary else brandBlue(),
                         )
@@ -615,7 +638,7 @@ private fun LookSettings(resumeTick: Int, colors: CouiPageColors) {
     var variation by remember { mutableStateOf(AppSettings.variation(ctx)) }
     val blur = remember(resumeTick) { SystemMaterial.blurState(ctx) }
     val last = WidgetLook.entries.size - 1
-    Group(title = "Widget look", colors = colors) {
+    Group(title = tr("Widget look"), colors = colors) {
         Column(Modifier.selectableGroup().animateContentSize(tween(220))) {
             for ((i, option) in WidgetLook.entries.withIndex()) {
                 if (i > 0) Divider()
@@ -677,18 +700,18 @@ private fun BlurOffNotice(reason: SystemMaterial.Reason, colors: CouiPageColors)
         null
     }
     val title = when (reason) {
-        SystemMaterial.Reason.POWER_SAVING -> "Blur is paused by battery saver"
-        SystemMaterial.Reason.UNSUPPORTED -> "This phone's launcher does not blur widgets"
-        else -> "Blur is turned off on this phone"
+        SystemMaterial.Reason.POWER_SAVING -> tr("Blur is paused by battery saver")
+        SystemMaterial.Reason.UNSUPPORTED -> tr("This phone's launcher does not blur widgets")
+        else -> tr("Blur is turned off on this phone")
     }
     val detail = when (reason) {
         SystemMaterial.Reason.POWER_SAVING ->
-            "Your wallpaper shows sharp until battery saver ends. Tap to open it."
+            tr("Your wallpaper shows sharp until battery saver ends. Tap to open it.")
         SystemMaterial.Reason.UNSUPPORTED ->
-            "Your wallpaper shows sharp, and there is nothing to switch on. Dynamic Color or Solid " +
-                "will look better here."
+            tr("Your wallpaper shows sharp, and there is nothing to switch on. Dynamic Color or Solid " +
+                "will look better here.")
         else ->
-            "Your wallpaper shows sharp. A heavier material below covers more of it."
+            tr("Your wallpaper shows sharp. A heavier material below covers more of it.")
     }
     Divider()
     Item(
@@ -707,7 +730,7 @@ private fun HelperGroup(state: WidgetHelper.State, colors: CouiPageColors) {
         runCatching { ctx.packageManager.getPackageInfo(Bridge.HELPER, 0).versionName }.getOrNull()
     }
     val fixable = state == WidgetHelper.State.MISSING || state == WidgetHelper.State.OUTDATED
-    Group(title = "Widget helper", colors = colors) {
+    Group(title = tr("Widget helper"), colors = colors) {
         Item(
             // The same pop-up as on the first run, which walks through the install.
             onClick = if (fixable) ({ HelperInstaller.nudge() }) else null,
@@ -716,16 +739,22 @@ private fun HelperGroup(state: WidgetHelper.State, colors: CouiPageColors) {
                 SummaryText(
                     when (state) {
                         WidgetHelper.State.READY ->
-                            "Version $version. Draws your widgets and keeps them up to date. " +
-                                "Removing it removes them too."
+                            tr(
+                                "Version {0}. Draws your widgets and keeps them up to date. " +
+                                    "Removing it removes them too.",
+                                version.orEmpty(),
+                            )
                         WidgetHelper.State.MISSING ->
-                            "Needed to add widgets. Without it you can only look around. Tap to install."
+                            tr("Needed to add widgets. Without it you can only look around. Tap to install.")
                         WidgetHelper.State.OUTDATED ->
-                            "Version $version is too old for this WidgetLab. Your widgets stay, but you can't add " +
-                                "more or change their look. Tap to update."
+                            tr(
+                                "Version {0} is too old for this WidgetLab. Your widgets stay, but you can't add " +
+                                    "more or change their look. Tap to update.",
+                                version.orEmpty(),
+                            )
                         WidgetHelper.State.FOREIGN ->
-                            "Another app uses the helper's name, so it can't be installed. You can look around, " +
-                                "but not add widgets."
+                            tr("Another app uses the helper's name, so it can't be installed. You can look around, " +
+                                "but not add widgets.")
                     },
                     colors,
                 )
@@ -735,9 +764,9 @@ private fun HelperGroup(state: WidgetHelper.State, colors: CouiPageColors) {
                     Spacer(Modifier.width(TRAILING_GAP))
                     CouiText(
                         text = when (state) {
-                            WidgetHelper.State.READY -> "Installed"
-                            WidgetHelper.State.OUTDATED -> "Update"
-                            else -> "Not installed"
+                            WidgetHelper.State.READY -> tr("Installed")
+                            WidgetHelper.State.OUTDATED -> tr("Update")
+                            else -> tr("Not installed")
                         },
                         kind = CouiTextKind.ItemValue,
                         color = if (ready) colors.summary else MaterialTheme.colorScheme.error,
@@ -758,8 +787,8 @@ private fun HelperGroup(state: WidgetHelper.State, colors: CouiPageColors) {
             Divider()
             Item(
                 onClick = { Permissions.open() },
-                title = { TitleText("Permissions", colors) },
-                summary = { SummaryText("What WidgetLab and its widgets may use", colors) },
+                title = { TitleText(tr("Permissions"), colors) },
+                summary = { SummaryText(tr("What WidgetLab and its widgets may use"), colors) },
                 trailing = {
                     Spacer(Modifier.width(TRAILING_GAP))
                     Icon(
@@ -780,7 +809,7 @@ private fun UpdatesGroup(resumeTick: Int, colors: CouiPageColors) {
     val unrestricted = remember(resumeTick) {
         ctx.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(Bridge.HELPER)
     }
-    Group(title = "Updates", colors = colors) {
+    Group(title = tr("Updates"), colors = colors) {
         Item(
             onClick = {
                 // ColorOS keeps "Allow background activity" and "Allow auto launch" under
@@ -792,11 +821,11 @@ private fun UpdatesGroup(resumeTick: Int, colors: CouiPageColors) {
                     )
                 }
             },
-            title = { TitleText("Background updates", colors) },
+            title = { TitleText(tr("Background updates"), colors) },
             summary = {
                 SummaryText(
-                    if (unrestricted) "Widgets refresh on time"
-                    else "ColorOS may pause them. In App\u00A0info, open Battery\u00A0usage and allow background activity and auto launch.",
+                    if (unrestricted) tr("Widgets refresh on time")
+                    else tr("ColorOS may pause them. In App\u00A0info, open Battery\u00A0usage and allow background activity and auto launch."),
                     colors,
                 )
             },
@@ -804,7 +833,7 @@ private fun UpdatesGroup(resumeTick: Int, colors: CouiPageColors) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.width(TRAILING_GAP))
                     CouiText(
-                        text = if (unrestricted) "On" else "Off",
+                        text = if (unrestricted) tr("On") else tr("Off"),
                         kind = CouiTextKind.ItemValue,
                         color = if (unrestricted) colors.summary else MaterialTheme.colorScheme.error,
                     )

@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.widgetlab.app.BuildConfig
+import com.widgetlab.app.engine.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -134,9 +135,9 @@ object AppUpdate {
             looking = false
             when {
                 release != null -> show()
-                checkFailed -> notice = "GitHub can't be reached right now. Check your connection and try again."
-                pending != null -> notice = "WidgetLab $pending is out, but its file isn't on GitHub yet. Try again in a few minutes."
-                else -> notice = "You already have the newest version, ${BuildConfig.VERSION_NAME}."
+                checkFailed -> notice = tr("GitHub can't be reached right now. Check your connection and try again.")
+                pending != null -> notice = tr("WidgetLab {0} is out, but its file isn't on GitHub yet. Try again in a few minutes.", pending!!)
+                else -> notice = tr("You already have the newest version, {0}.", BuildConfig.VERSION_NAME)
             }
         }
     }
@@ -293,9 +294,9 @@ object AppUpdate {
                 Log.w(TAG, "update failed", e)
                 fail(
                     when {
-                        app.cacheDir.usableSpace < r.size -> "There is not enough free space for the update."
-                        stage == Stage.INSTALLING -> "The update could not be handed to Android's installer. Try again."
-                        else -> "The update could not be downloaded. Check your connection and try again."
+                        app.cacheDir.usableSpace < r.size -> tr("There is not enough free space for the update.")
+                        stage == Stage.INSTALLING -> tr("The update could not be handed to Android's installer. Try again.")
+                        else -> tr("The update could not be downloaded. Check your connection and try again.")
                     },
                 )
             }
@@ -362,17 +363,17 @@ object AppUpdate {
     private fun verify(ctx: Context, apk: File) {
         val pm = ctx.packageManager
         val new = pm.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNING_CERTIFICATES)
-            ?: throw Unusable("The file in this release can't be read as an app.")
-        if (new.packageName != ctx.packageName) throw Unusable("The file in this release isn't this app.")
+            ?: throw Unusable(tr("The file in this release can't be read as an app."))
+        if (new.packageName != ctx.packageName) throw Unusable(tr("The file in this release isn't this app."))
         val old = pm.getPackageInfo(ctx.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
-        if (new.longVersionCode <= old.longVersionCode) throw Unusable("The file in this release isn't newer than the app you have.")
+        if (new.longVersionCode <= old.longVersionCode) throw Unusable(tr("The file in this release isn't newer than the app you have."))
         val mine = old.signingInfo?.apkContentsSigners?.toSet().orEmpty()
         // The history covers a release that moved to a new key and says so.
         val theirs = new.signingInfo?.let {
             it.apkContentsSigners?.toSet().orEmpty() + it.signingCertificateHistory?.toSet().orEmpty()
         }.orEmpty()
         if (mine.isEmpty() || !theirs.containsAll(mine)) {
-            throw Unusable("This release is signed with a different key than the WidgetLab you have, so Android can't install it over it.")
+            throw Unusable(tr("This release is signed with a different key than the WidgetLab you have, so Android can't install it over it."))
         }
     }
 
@@ -408,9 +409,9 @@ object AppUpdate {
         stage = Stage.IDLE
         problem = when (status) {
             PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED -> null
-            PackageInstaller.STATUS_FAILURE_STORAGE -> "There is not enough free space for the update."
-            PackageInstaller.STATUS_FAILURE_BLOCKED -> "The phone blocked the update."
-            else -> "The update was not installed. Try again."
+            PackageInstaller.STATUS_FAILURE_STORAGE -> tr("There is not enough free space for the update.")
+            PackageInstaller.STATUS_FAILURE_BLOCKED -> tr("The phone blocked the update.")
+            else -> tr("The update was not installed. Try again.")
         }
     }
 

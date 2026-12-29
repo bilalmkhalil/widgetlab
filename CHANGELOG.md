@@ -2,6 +2,10 @@
 
 Every release of WidgetLab, newest first. How the version number is chosen: [docs/VERSIONING.md](docs/VERSIONING.md).
 
+## 0.7.8.1 (2026-12-29)
+
+- **WidgetLab in Polish.** The app and its widgets speak Polish on a phone set to Polish. Choose English or Polish yourself under Language in Settings; a new install asks on its first page.
+
 ## 0.7.8 (2026-12-28)
 
 - **City clock.** A dial for each of your cities, dark where it is night. The 2×2 has one large dial, the 4×2 four, each with its day and how many hours it is away.

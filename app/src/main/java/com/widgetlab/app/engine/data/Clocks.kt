@@ -1,5 +1,11 @@
 package com.widgetlab.app.engine.data
 
+import com.widgetlab.app.engine.trCount
+import com.widgetlab.app.engine.trAbout
+import com.widgetlab.app.engine.tr
+import com.widgetlab.app.engine.capital
+import com.widgetlab.app.engine.PerLanguage
+import com.widgetlab.app.engine.Lang
 import android.app.AlarmManager
 import android.content.Context
 import android.text.format.DateFormat
@@ -68,19 +74,27 @@ data class ClocksData(
         fun digits(hour: Int, h24: Boolean) = "%02d".format(Locale.US, if (h24) hour else (hour + 11) % 12 + 1)
 
         /** For pictures: ten to three on a mild, cloudy afternoon. */
-        val SAMPLE = ClocksData(
-            hour = 14, minute = 50, h24 = true, weekday = "Wed", date = "Aug 14", dateLong = "Aug 14th", sky = SkyNow(26, 2, "Cloudy"),
-            alarm = NextAlarm("08:00", "", "17 hr 10 min left", "Tomorrow"),
-            cities = listOf(
-                DialCity("Beijing", "Asia/Shanghai", 14, 50, true, "Today", "0 h", SkyNow(26, 2, "Cloudy")),
-                DialCity("Paris", "Europe/Paris", 8, 50, true, "Today", "-6 h", SkyNow(18, 61, "Rain")),
-                DialCity("Sydney", "Australia/Sydney", 16, 50, true, "Today", "+2 h", SkyNow(14, 0, "Sunny")),
-                DialCity("New York", "America/New_York", 2, 50, false, "Today", "-12 h", SkyNow(21, 0, "Clear", false)),
-            ),
-            second = 30,
-        )
+        val SAMPLE: ClocksData by PerLanguage {
+            val on = LocalDate.of(2024, 8, 14)
+            val loc = Lang.locale
+            fun sky(temp: Int, code: Int, day: Boolean = true) = SkyNow(temp, code, WeatherProvider.describe(code, day), day)
+            fun city(name: String, zone: String, hour: Int, off: String, sky: SkyNow) =
+                DialCity(Cities.find(name)?.shown ?: name, zone, hour, 50, sky.day, tr("Today"), tr("{0} h", off), sky)
+            ClocksData(
+                hour = 14, minute = 50, h24 = true,
+                weekday = ClocksProvider.weekday(on, loc), date = ClocksProvider.short(on, loc), dateLong = ClocksProvider.long(on, loc), sky = sky(26, 2),
+                alarm = NextAlarm("08:00", "", ClocksProvider.span(17 * 60 + 10), tr("Tomorrow")),
+                cities = listOf(
+                    city("Beijing", "Asia/Shanghai", 14, "0", sky(26, 2)),
+                    city("Paris", "Europe/Paris", 8, "-6", sky(18, 61)),
+                    city("Sydney", "Australia/Sydney", 16, "+2", sky(14, 0)),
+                    city("New York", "America/New_York", 2, "-12", sky(21, 0, day = false)),
+                ),
+                second = 30,
+            )
+        }
 
-        val sampleValues: Map<String, String> by lazy { mapOf(ClocksProvider.KEY to BoardJson.encodeToString(serializer(), SAMPLE)) }
+        val sampleValues: Map<String, String> by PerLanguage { mapOf(ClocksProvider.KEY to BoardJson.encodeToString(serializer(), SAMPLE)) }
     }
 }
 
@@ -91,7 +105,7 @@ object ClocksProvider : DataProvider {
     /** After [WeatherProvider], whose reading of the weather here it takes from [out]. */
     override fun collect(context: Context, out: MutableMap<String, String>) {
         val now = ZonedDateTime.now()
-        val loc = Locale.getDefault()
+        val loc = Lang.locale
         val h24 = DateFormat.is24HourFormat(context)
         val here = out["weather.code"]?.toIntOrNull()?.let { code ->
             out["weather.temp"]?.toIntOrNull()?.let { SkyNow(it, code, out["weather.sky"].orEmpty(), out["sky.body"] != "moon") }
@@ -102,9 +116,9 @@ object ClocksProvider : DataProvider {
             KEY,
             ClocksData(
                 hour = now.hour, minute = now.minute, h24 = h24,
-                weekday = now.dayOfWeek.getDisplayName(TextStyle.SHORT, loc),
-                date = now.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(loc, "MMMd"), loc)),
-                dateLong = long(now, loc),
+                weekday = weekday(now.toLocalDate(), loc),
+                date = short(now.toLocalDate(), loc),
+                dateLong = long(now.toLocalDate(), loc),
                 accent = ToggleColors.accent(context),
                 sky = here,
                 alarm = alarm(context, now, h24, loc),
@@ -113,9 +127,14 @@ object ClocksProvider : DataProvider {
         )
     }
 
+    internal fun weekday(on: LocalDate, loc: Locale): String = on.dayOfWeek.getDisplayName(TextStyle.SHORT, loc)
+
+    internal fun short(on: LocalDate, loc: Locale): String =
+        on.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(loc, "MMMd"), loc))
+
     /** As ColorOS has it: the month first in English, and the day counted. */
-    private fun long(now: ZonedDateTime, loc: Locale): String {
-        if (loc.language != "en") return now.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(loc, "MMMd"), loc))
+    internal fun long(now: LocalDate, loc: Locale): String {
+        if (loc.language != "en") return short(now, loc)
         val n = now.dayOfMonth
         val end = if (n in 11..13) "th" else when (n % 10) { 1 -> "st"; 2 -> "nd"; 3 -> "rd"; else -> "th" }
         return now.format(DateTimeFormatter.ofPattern("MMM d", loc)) + end
@@ -128,9 +147,9 @@ object ClocksProvider : DataProvider {
         val off = (there.offset.totalSeconds - home.offset.totalSeconds) / 60
         val m = abs(off) % 60
         return DialCity(
-            name = c.name, zone = c.zone, hour = there.hour, minute = there.minute, day = day,
-            date = when (ChronoUnit.DAYS.between(home.toLocalDate(), there.toLocalDate())) { 0L -> "Today"; 1L -> "Tomorrow"; else -> "Yesterday" },
-            off = (if (off < 0) "-" else if (off > 0) "+" else "") + "${abs(off) / 60}" + (if (m == 0) "" else ":%02d".format(Locale.US, m)) + " h",
+            name = c.shown, zone = c.zone, hour = there.hour, minute = there.minute, day = day,
+            date = when (ChronoUnit.DAYS.between(home.toLocalDate(), there.toLocalDate())) { 0L -> tr("Today"); 1L -> tr("Tomorrow"); else -> tr("Yesterday") },
+            off = tr("{0} h", (if (off < 0) "-" else if (off > 0) "+" else "") + "${abs(off) / 60}" + if (m == 0) "" else ":%02d".format(Locale.US, m)),
             sky = sky?.copy(day = day, word = WeatherProvider.describe(sky.code, day)),
         )
     }
@@ -152,16 +171,16 @@ object ClocksProvider : DataProvider {
         val d = min / 1440
         val h = min / 60 % 24
         val m = min % 60
-        return listOfNotNull(
-            if (d > 0) "$d ${if (d == 1L) "day" else "days"}" else null,
-            if (h > 0) "$h hr" else null,
-            if (d == 0L && (m > 0 || h == 0L)) "$m min" else null,
-        ).joinToString(" ") + " left"
+        return trAbout("alarm", "{0} left", listOfNotNull(
+            if (d > 0) trCount(d, "{0} day", "{0} days") else null,
+            if (h > 0) tr("{0} hr", h) else null,
+            if (d == 0L && (m > 0 || h == 0L)) tr("{0} min", m) else null,
+        ).joinToString(" "))
     }
 
     private fun day(today: LocalDate, on: LocalDate, loc: Locale) = when (ChronoUnit.DAYS.between(today, on)) {
-        0L -> "Today"
-        1L -> "Tomorrow"
-        else -> on.dayOfWeek.getDisplayName(TextStyle.FULL, loc)
+        0L -> tr("Today")
+        1L -> tr("Tomorrow")
+        else -> on.dayOfWeek.getDisplayName(TextStyle.FULL_STANDALONE, loc).capital()
     }
 }

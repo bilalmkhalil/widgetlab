@@ -1,5 +1,8 @@
 package com.widgetlab.app.debug
 
+import com.widgetlab.app.engine.capital
+import com.widgetlab.app.engine.tr
+import com.widgetlab.app.engine.Lang
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -14,6 +17,7 @@ import com.widgetlab.app.engine.data.ClocksData
 import com.widgetlab.app.engine.data.ClocksProvider
 import com.widgetlab.app.engine.data.NextAlarm
 import com.widgetlab.app.engine.data.SkyNow
+import com.widgetlab.app.engine.data.WeatherProvider
 import com.widgetlab.app.engine.model.Presets
 import com.widgetlab.app.engine.model.WidgetDesign
 import com.widgetlab.app.engine.model.paintsOwnTile
@@ -32,6 +36,7 @@ class ClockSheetReceiver : BroadcastReceiver() {
         Thread {
             val dir = File(context.filesDir, "clocks").apply { mkdirs() }
             try {
+                intent.getStringExtra("lang")?.let { Lang.choose(context, it) }
                 // The phone's own font, where the test has put a copy beside the sheets, set as ColorOS sets it.
                 File(context.filesDir, "fonts/sans.ttf").takeIf { it.exists() }?.let { f ->
                     val fonts = (1..7).map { Font.Builder(f).setWeight(it * 100).setFontVariationSettings("'wght' ${it * 100}").build() }
@@ -39,15 +44,16 @@ class ClockSheetReceiver : BroadcastReceiver() {
                     PhoneFonts.plain = Typeface.CustomFallbackBuilder(family).setSystemFallback("sans-serif").build()
                 }
                 val one = ClocksData.SAMPLE
+                val on = java.time.LocalDate.of(2025, 9, 28)
                 val long = one.copy(
-                    hour = 22, minute = 48, h24 = false, weekday = "Wed", date = "Sep 28", dateLong = "Sep 28th", sky = SkyNow(-12, 95, "Storm", false),
-                    alarm = NextAlarm("10:45", "pm", "2 days 13 hr left", "Wednesday"),
+                    hour = 22, minute = 48, h24 = false, weekday = ClocksProvider.weekday(on, Lang.locale), date = ClocksProvider.short(on, Lang.locale), dateLong = ClocksProvider.long(on, Lang.locale), sky = SkyNow(-12, 95, WeatherProvider.describe(95, false), false),
+                    alarm = NextAlarm("10:45", "pm", ClocksProvider.span(2 * 1440 + 13 * 60), java.time.DayOfWeek.WEDNESDAY.getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, Lang.locale).capital()),
                     cities = one.cities.zip(listOf("San Francisco", "Buenos Aires", "Kuala Lumpur", "Los Angeles")).mapIndexed { i, (c, n) ->
-                        c.copy(name = n, date = "Yesterday", off = "−10:30 h", day = i % 2 == 0, sky = SkyNow(-12, listOf(73, 2, 45, 80)[i], "Snow", i % 2 == 0))
+                        c.copy(name = n, date = tr("Yesterday"), off = "−10:30 h", day = i % 2 == 0, sky = SkyNow(-12, listOf(73, 2, 45, 80)[i], "Snow", i % 2 == 0))
                     },
                 )
                 val bare = one.copy(sky = null, alarm = null, cities = one.cities.map { it.copy(sky = null) })
-                val moments = listOf("light" to one, "dark" to one, "blur" to one.copy(sky = SkyNow(16, 0, "Clear", false)), "pale" to one, "dark" to long.copy(accent = 0xFF5C97BD.toInt(), cities = long.cities.map { it.copy(day = false) }), "light" to bare.copy(cities = bare.cities.map { it.copy(day = false) }), "light" to long.copy(hour = 6, minute = 37, sky = SkyNow(104, 0, "Sunny")))
+                val moments = listOf("light" to one, "dark" to one, "blur" to one.copy(sky = SkyNow(16, 0, "Clear", false)), "pale" to one, "dark" to long.copy(accent = 0xFF5C97BD.toInt(), cities = long.cities.map { it.copy(day = false) }), "light" to bare.copy(cities = bare.cities.map { it.copy(day = false) }), "light" to long.copy(hour = 6, minute = 37, sky = SkyNow(104, 0, WeatherProvider.describe(0, true))))
                 val all = (Presets.clockStyles + Presets.weatherClockStyles).map { it.second } + Presets.all.first { it.id == "city_clock" }
                 for (design in all) {
                     val sheet = Bitmap.createBitmap(1640, moments.size * 400 + 20, Bitmap.Config.ARGB_8888)

@@ -1,5 +1,7 @@
 package com.widgetlab.app.engine.render
 
+import com.widgetlab.app.engine.Lang
+import com.widgetlab.app.engine.tr
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
@@ -447,8 +449,8 @@ internal class ClockPainter(private val b: BoardPainter, private val d: ClocksDa
 
     private fun alarm() {
         val a = d.alarm
-        val time = a?.time ?: "No alarm"
-        val left = a?.left ?: if (!two && small) "Set one in Clock" else "Set one in your clock app"
+        val time = a?.time ?: tr("No alarm")
+        val left = a?.left ?: if (!two && small) tr("Set one in Clock") else tr("Set one in your clock app")
         val color = if (a == null) fg2 else fg
         fun time(x: Float, base: Float, size: Float, room: Float) {
             val half = a?.half.orEmpty()
@@ -462,7 +464,7 @@ internal class ClockPainter(private val b: BoardPainter, private val d: ClocksDa
             bell(w - 27f - r, h / 2f, r)
             val room = w - 27f - 2 * r - 14f - x
             time(x, h / 2f + 0f, 40f, room)
-            val under = if (small || a == null) left else "${a.day}, $left"
+            val under = if (small || a == null) left else "${a.day}, ${left.replaceFirstChar { it.lowercase(Lang.locale) }}"
             b.text(under, x, h / 2f + 14f + 24f * CAP, 24f, fg2, 500, room = room)
             return
         }

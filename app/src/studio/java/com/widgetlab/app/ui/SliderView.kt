@@ -75,6 +75,8 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sign
 import com.itos.coui.text.Text as CouiText
+import com.widgetlab.app.engine.Lang
+import com.widgetlab.app.engine.tr
 
 /**
  * The widgets as a slider: three in view on a rounded patch of the wallpaper, the middle one the
@@ -98,10 +100,10 @@ internal fun WidgetSliderPage(
     val values by produceState(emptyMap<String, String>(), resumeTick, live) {
         liveValues(ctx, live) { value = it }
     }
-    val designs = remember(all, query) {
+    val designs = remember(all, query, Lang.current) {
         if (query.isBlank()) all
         else all.filter {
-            it.name.contains(query, ignoreCase = true) || it.description.contains(query, ignoreCase = true)
+            it.matches(query)
         }
     }
     val look = remember(resumeTick) { AppSettings.look(ctx) }
@@ -168,7 +170,7 @@ internal fun WidgetSliderPage(
                             translationX = -sign(d) * pull * away
                             alpha = lerp(1f, SIDE_ALPHA, away)
                         }
-                        .clickable(onClickLabel = "Open ${design.name}") {
+                        .clickable(onClickLabel = tr("Open {0}", design.title)) {
                             // A tap on a neighbour brings it to the middle; on the middle one, opens it.
                             if (index == pager.currentPage) onOpen(design.id)
                             else scope.launch { pager.animateScrollToPage(index, animationSpec = settle) }
@@ -192,13 +194,13 @@ internal fun WidgetSliderPage(
         Group(colors = colors) {
             Item(
                 title = {
-                    CouiText(text = active.name, kind = CouiTextKind.TopBar, color = colors.title, maxLines = 1)
+                    CouiText(text = active.title, kind = CouiTextKind.TopBar, color = colors.title, maxLines = 1)
                 },
                 trailing = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (showsLiveData(active)) LiveMark()
                         CouiText(
-                            text = "${pager.currentPage + 1} of ${designs.size}",
+                            text = tr("{0} of {1}", pager.currentPage + 1, designs.size),
                             kind = CouiTextKind.ItemValue,
                             color = colors.summary,
                         )
@@ -208,7 +210,7 @@ internal fun WidgetSliderPage(
             // Two lines whatever the text, ending in an ellipsis, so the card does not jump
             // between widgets and a long description is not cut through a line.
             SummaryText(
-                active.description, colors,
+                active.about, colors,
                 minLines = 2,
                 maxLines = 2,
                 modifier = Modifier.padding(horizontal = CouiPageDefaults.rowPadding),
@@ -222,16 +224,16 @@ internal fun WidgetSliderPage(
                     CouiText(text = "${size.columns}×${size.rows}", kind = CouiTextKind.Chip)
                 }
             }
-            GroupButton("Add to Home screen", CouiButtonStyle.Primary, CouiButtonDefaults.primaryColors(blue)) {
+            GroupButton(tr("Add to Home screen"), CouiButtonStyle.Primary, CouiButtonDefaults.primaryColors(blue)) {
                 if (!WidgetHelper.requestPin(ctx, active.id, square.columns)) {
-                    toast(ctx, "Long-press your Home screen → Widgets → WidgetLab Helper")
+                    toast(ctx, tr("Long-press your Home screen → Widgets → WidgetLab Helper"))
                 }
             }
         }
     }
 }
 
-/** The blue "Live" mark, on a widget that updates every second. */
+/** The blue tr("Live") mark, on a widget that updates every second. */
 @Composable
 private fun LiveMark() {
     val blue = remember { Color(android.graphics.Color.parseColor(Brand.BLUE)) }
@@ -244,7 +246,7 @@ private fun LiveMark() {
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Box(Modifier.size(6.dp).background(blue, CouiCapsuleShape))
-        CouiText(text = "Live", kind = CouiTextKind.GroupTitle, color = blue)
+        CouiText(text = tr("Live"), kind = CouiTextKind.GroupTitle, color = blue)
     }
 }
 

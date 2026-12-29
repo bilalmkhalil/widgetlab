@@ -1,5 +1,7 @@
 package com.widgetlab.app.engine.data
 
+import com.widgetlab.app.engine.tr
+import com.widgetlab.app.engine.PerLanguage
 import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.content.ComponentName
@@ -66,7 +68,7 @@ data class MusicData(
         val SAMPLE_3 by lazy { sample("Green Room", "June Arcade", 119, 187, "phones", ::ring) }
 
         /** The words stand in the artist's place, which is the lighter of the two. */
-        val IDLE = MusicData(artist = "Not playing", idle = true)
+        val IDLE by PerLanguage { MusicData(artist = tr("Not playing"), idle = true) }
 
         fun values(d: MusicData) = mapOf("music.data" to BoardJson.encodeToString(serializer(), d))
 
@@ -202,7 +204,7 @@ object MusicProvider : DataProvider {
 
     override fun collect(context: Context, out: MutableMap<String, String>) {
         val data = when {
-            !hasAccess(context) -> MusicData(ask = Ask("Music", "Allow media in WidgetLab")).also { forget() }
+            !hasAccess(context) -> MusicData(ask = Ask(tr("Music"), tr("Allow media in WidgetLab"))).also { forget() }
             else -> runCatching { now(context) }.fold({ it ?: closed(context) }) {
                 Log.w("WidgetLabMusic", "could not read the player", it)
                 last?.copy(playing = false) ?: idle(context)

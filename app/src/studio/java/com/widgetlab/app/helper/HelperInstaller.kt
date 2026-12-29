@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.widgetlab.app.bridge.Bridge
+import com.widgetlab.app.engine.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -56,7 +57,7 @@ object HelperInstaller {
         } catch (e: Exception) {
             Log.w(TAG, "could not hand the helper over", e)
             working = false
-            problem = "The helper could not be handed to Android's installer. Try again."
+            problem = tr("The helper could not be handed to Android's installer. Try again.")
         }
     }
 
@@ -91,11 +92,11 @@ object HelperInstaller {
         working = false
         problem = when (status) {
             PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED -> null
-            PackageInstaller.STATUS_FAILURE_STORAGE -> "There is not enough free space for the helper."
-            PackageInstaller.STATUS_FAILURE_BLOCKED -> "The phone blocked the install."
+            PackageInstaller.STATUS_FAILURE_STORAGE -> tr("There is not enough free space for the helper.")
+            PackageInstaller.STATUS_FAILURE_BLOCKED -> tr("The phone blocked the install.")
             PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE ->
-                "Another app on this phone is in the helper's way."
-            else -> "The helper was not installed. Try again."
+                tr("Another app on this phone is in the helper's way.")
+            else -> tr("The helper was not installed. Try again.")
         }
         reports++
     }

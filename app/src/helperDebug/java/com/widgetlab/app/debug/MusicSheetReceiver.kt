@@ -1,5 +1,7 @@
 package com.widgetlab.app.debug
 
+import com.widgetlab.app.engine.Lang
+import com.widgetlab.app.engine.tr
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -27,6 +29,7 @@ class MusicSheetReceiver : BroadcastReceiver() {
         Thread {
             val dir = File(context.filesDir, "music").apply { mkdirs() }
             try {
+                intent.getStringExtra("lang")?.let { Lang.choose(context, it) }
                 val a = MusicData.SAMPLE
                 val b = MusicData.SAMPLE_2
                 val g = MusicData.SAMPLE_3
@@ -40,7 +43,7 @@ class MusicSheetReceiver : BroadcastReceiver() {
                     Triple("start", "dark", b.copy(at = 6)), Triple("end", "light", b.copy(at = 301)),
                     Triple("nocover", "dark", a.copy(cover = "", colors = com.widgetlab.app.engine.data.CoverColors.NONE)),
                     Triple("stream", "dark", g.copy(length = 0, at = 4210)),
-                    Triple("ask", "dark", MusicData(ask = Ask("Music", "Allow media in WidgetLab"))),
+                    Triple("ask", "dark", MusicData(ask = Ask(tr("Music"), tr("Allow media in WidgetLab")))),
                     Triple("idle", "light", MusicData.IDLE), Triple("idle_dark", "dark", MusicData.IDLE.copy(out = "buds")), Triple("idle_blur", "blur", MusicData.IDLE),
                 )
                 for ((name, mode, d) in cases) File(dir, "$name.png").outputStream().use { sheet(context, mode, d).compress(Bitmap.CompressFormat.PNG, 100, it) }

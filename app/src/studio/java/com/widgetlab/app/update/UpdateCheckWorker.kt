@@ -21,6 +21,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.widgetlab.app.BuildConfig
 import com.widgetlab.app.R
+import com.widgetlab.app.engine.tr
 import com.widgetlab.app.ui.MainActivity
 import java.util.concurrent.TimeUnit
 
@@ -93,8 +94,8 @@ class UpdateCheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorke
             if (AppUpdate.release?.version != version) AppUpdate.heard()
             val nm = ctx.getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL, "App updates", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "Says when a new version of WidgetLab is out"
+                NotificationChannel(CHANNEL, tr("App updates"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = tr("Says when a new version of WidgetLab is out")
                 },
             )
             val open = PendingIntent.getActivity(
@@ -108,8 +109,8 @@ class UpdateCheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorke
                 NotificationCompat.Builder(ctx, CHANNEL)
                     .setSmallIcon(R.drawable.ic_stat_update)
                     .setColor(0xFF3380FF.toInt())
-                    .setContentTitle("WidgetLab $version is out")
-                    .setContentText("Tap to see what's new and update")
+                    .setContentTitle(tr("WidgetLab {0} is out", version))
+                    .setContentText(tr("Tap to see what's new and update"))
                     .setContentIntent(open)
                     .setAutoCancel(true)
                     .build(),

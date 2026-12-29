@@ -1,5 +1,6 @@
 package com.widgetlab.app.widget
 
+import com.widgetlab.app.engine.tr
 import android.app.PendingIntent
 import android.content.Context
 import android.content.res.ColorStateList
@@ -451,10 +452,10 @@ internal object MusicViews {
                 setViewVisibility(b.view, View.VISIBLE)
                 place(b.view, s.x - s.reach, s.y - s.reach, 2 * s.reach, 2 * s.reach)
                 setContentDescription(b.view, when (b.key) {
-                    "prev" -> "Previous song"
-                    "next" -> "Next song"
-                    "app" -> "Open the player"
-                    else -> "Where it plays"
+                    "prev" -> tr("Previous song")
+                    "next" -> tr("Next song")
+                    "app" -> tr("Open the player")
+                    else -> tr("Where it plays")
                 })
                 // With no player open there is nothing for any of them to do.
                 val off = d.idle
@@ -485,7 +486,7 @@ internal object MusicViews {
                     ColorStateList.valueOf(MusicPainter.onDisc(at, d, lit)), ColorStateList.valueOf(MusicPainter.onDisc(at, d, dark)),
                 )
                 setColorStateList(R.id.music_play, "setForegroundTintList", ColorStateList.valueOf(lit.touch), ColorStateList.valueOf(dark.touch))
-                setContentDescription(R.id.music_play, if (d.playing) "Pause" else "Play")
+                setContentDescription(R.id.music_play, if (d.playing) tr("Pause") else tr("Play"))
                 setBoolean(R.id.music_play, "setEnabled", !d.idle)
                 setCompoundButtonChecked(R.id.music_play, d.playing)
                 setOnCheckedChangeResponse(R.id.music_play, RemoteViews.RemoteResponse.fromPendingIntent(taps.getValue("play")))

@@ -1,5 +1,6 @@
 package com.widgetlab.app.engine.render
 
+import com.widgetlab.app.engine.tr
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import com.widgetlab.app.engine.data.TogglesData
@@ -165,7 +166,7 @@ internal object TogglePress {
                 k.faces.indices.map { v ->
                     art((k.s.w * px).roundToInt(), (k.s.h * px).roundToInt()) {
                         val s = k.s
-                        state(ToggleLayout.Spot(s.key, 0f, 0f, s.w, s.h, s.cx - s.x, s.cy - s.y, s.d), if (v == now.value) now.state else if (s.key == "sound") listOf("Ring", "Vibrate", "Silent")[v] else listOf("Off", "On")[v])
+                        state(ToggleLayout.Spot(s.key, 0f, 0f, s.w, s.h, s.cx - s.x, s.cy - s.y, s.d), if (v == now.value) now.state else if (s.key == "sound") listOf(tr("Ring"), tr("Vibrate"), tr("Silent"))[v] else listOf(tr("Off"), tr("On"))[v])
                     }
                 }
             }

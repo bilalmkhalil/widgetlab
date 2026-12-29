@@ -9,6 +9,7 @@ import com.widgetlab.app.engine.model.Element.Ring
 import com.widgetlab.app.engine.model.Element.Row
 import com.widgetlab.app.engine.model.Element.Spacer
 import com.widgetlab.app.engine.model.Element.Text
+import com.widgetlab.app.engine.phrase
 
 /**
  * The WidgetLab widgets, in the style of the "Dark Mode" set in the Community X Figma file
@@ -162,8 +163,8 @@ object Presets {
 
     val battery = WidgetDesign(
         id = "battery_zones",
-        name = "Battery",
-        description = "Your battery over the last day. Earbuds and a watch join in while they are connected.",
+        name = phrase("Battery"),
+        description = phrase("Your battery over the last day. Earbuds and a watch join in while they are connected."),
         root = batteryRibbon,
         layouts = listOf(
             sized(SizeClass.MINI, padding = 10f, root = batteryRibbon),
@@ -190,8 +191,8 @@ object Presets {
 
     val today = WidgetDesign(
         id = "day_arc",
-        name = "Today",
-        description = "The day as a dial. The sun or moon crosses it, over the weather, humidity and air quality.",
+        name = phrase("Today"),
+        description = phrase("The day as a dial. The sun or moon crosses it, over the weather, humidity and air quality."),
         padding = 0f,
         root = Column(
             spacing = 0f,
@@ -212,14 +213,14 @@ object Presets {
 
     val month = WidgetDesign(
         id = "month_dots",
-        name = "Month",
-        description = "The month in dots. The days gone, today, and the days still to come.",
+        name = phrase("Month"),
+        description = phrase("The month in dots. The days gone, today, and the days still to come."),
         root = Column(
             spacing = 0f,
             children = listOf(
-                header("calendar", "{date.month} · day {date.day}"),
+                header("calendar", phrase("{date.month} · day {date.day}")),
                 Spacer(size = 2f),
-                figure("{progress.month_days_left}", "days left", 36f, unitSize = 12f),
+                figure("{progress.month_days_left}", "{progress.month_days_word}", 36f, unitSize = 12f),
                 Spacer(size = 8f),
                 Graphic(GraphicKind.DOT_GRID, TODAY_N, total = DAYS_N, weight = 1f),
             ),
@@ -234,7 +235,7 @@ object Presets {
                             spacing = 0f, weight = 1f, valign = VAlign.CENTER,
                             children = listOf(
                                 header("calendar", "{date.month_short} {date.day}"),
-                                figure("{progress.month_days_left}", "left", 28f, unitSize = 11f),
+                                figure("{progress.month_days_left}", phrase("left"), 28f, unitSize = 11f),
                             ),
                         ),
                         Graphic(GraphicKind.DOT_GRID, TODAY_N, total = DAYS_N, width = 66f),
@@ -249,8 +250,8 @@ object Presets {
                         Column(
                             spacing = 0f, valign = VAlign.CENTER,
                             children = listOf(
-                                header("calendar", "{date.month} · day {date.day}"),
-                                figure("{progress.month_days_left}", "days left", 28f, unitSize = 11f),
+                                header("calendar", phrase("{date.month} · day {date.day}")),
+                                figure("{progress.month_days_left}", "{progress.month_days_word}", 28f, unitSize = 11f),
                             ),
                         ),
                         Graphic(GraphicKind.DOT_GRID, TODAY_N, total = DAYS_N, columns = 16, weight = 1f),
@@ -267,8 +268,8 @@ object Presets {
                             children = listOf(
                                 header("calendar", "{date.month}"),
                                 Spacer(weight = 1f),
-                                figure("{progress.month_days_left}", "days left", 48f, unitSize = 13f),
-                                Text("Day {date.day} of {date.days_in_month}", size = 11f, color = "@fg2"),
+                                figure("{progress.month_days_left}", "{progress.month_days_word}", 48f, unitSize = 13f),
+                                Text(phrase("Day {date.day} of {date.days_in_month}"), size = 11f, color = "@fg2"),
                             ),
                         ),
                         Graphic(GraphicKind.DOT_GRID, TODAY_N, total = DAYS_N, width = 150f),
@@ -283,27 +284,27 @@ object Presets {
     private const val USED = "{storage.used_pct}"
 
     private fun free(size: Float, unitSize: Float) =
-        figure("{storage.free_value}", "{storage.free_unit} free", size, unitSize)
+        figure("{storage.free_value}", phrase("{storage.free_unit} free"), size, unitSize)
 
     private fun capacity(height: Float) = Graphic(GraphicKind.SEGMENTS, USED, height = height)
 
     val storage = WidgetDesign(
         id = "storage_ruler",
-        name = "Storage",
-        description = "Free space on your phone. The bar shows how full it is.",
+        name = phrase("Storage"),
+        description = phrase("Free space on your phone. The bar shows how full it is."),
         root = Column(
             spacing = 0f,
             children = listOf(
-                header("storage", "Storage", trailing = "$USED%"),
+                header("storage", phrase("Storage"), trailing = "$USED%"),
                 Spacer(weight = 1f),
                 free(34f, 12f),
-                Text("of {storage.total}", size = 11f, color = "@fg2", font = FontStyle.MEDIUM),
+                Text(phrase("of {storage.total}"), size = 11f, color = "@fg2", font = FontStyle.MEDIUM),
                 Spacer(size = 10f),
                 capacity(12f),
                 Spacer(size = 6f),
                 Row(
                     children = listOf(
-                        Text("{storage.used} used", size = 10.5f, color = "@fg2", weight = 1f),
+                        Text(phrase("{storage.used} used"), size = 10.5f, color = "@fg2", weight = 1f),
                         Text("{storage.total}", size = 10.5f, color = "@fg2"),
                     ),
                 ),
@@ -317,7 +318,7 @@ object Presets {
                     children = listOf(
                         Column(
                             spacing = 2f, weight = 1f, valign = VAlign.CENTER,
-                            children = listOf(header("storage", "Storage"), free(24f, 9.5f)),
+                            children = listOf(header("storage", phrase("Storage")), free(24f, 9.5f)),
                         ),
                         Ring(USED, diameter = 40f, thickness = 4.5f, label = "$USED%", labelSize = 10.5f),
                     ),
@@ -330,7 +331,7 @@ object Presets {
                     children = listOf(
                         Column(
                             spacing = 2f, valign = VAlign.CENTER,
-                            children = listOf(header("storage", "Storage"), free(26f, 10.5f)),
+                            children = listOf(header("storage", phrase("Storage")), free(26f, 10.5f)),
                         ),
                         Column(
                             spacing = 6f, weight = 1f, valign = VAlign.CENTER,
@@ -338,8 +339,8 @@ object Presets {
                                 capacity(12f),
                                 Row(
                                     children = listOf(
-                                        Text("{storage.used} used", size = 10.5f, color = "@fg2", weight = 1f),
-                                        Text("$USED% of {storage.total}", size = 10.5f, color = "@fg2"),
+                                        Text(phrase("{storage.used} used"), size = 10.5f, color = "@fg2", weight = 1f),
+                                        Text(phrase("$USED% of {storage.total}"), size = 10.5f, color = "@fg2"),
                                     ),
                                 ),
                             ),
@@ -352,7 +353,7 @@ object Presets {
                 root = Column(
                     spacing = 0f,
                     children = listOf(
-                        header("storage", "Storage", trailing = "$USED% used"),
+                        header("storage", phrase("Storage"), trailing = phrase("$USED% used")),
                         Spacer(weight = 1f),
                         Row(
                             spacing = 12f, align = VAlign.BOTTOM,
@@ -363,7 +364,7 @@ object Presets {
                                     spacing = 1f, align = HAlign.END, valign = VAlign.BOTTOM,
                                     children = listOf(
                                         Text("{storage.used}", size = 13f, bold = true),
-                                        Text("used of {storage.total}", size = 11f, color = "@fg2"),
+                                        Text(phrase("used of {storage.total}"), size = 11f, color = "@fg2"),
                                         Spacer(size = 6f),
                                     ),
                                 ),
@@ -380,18 +381,18 @@ object Presets {
     // ---------------------------------------------------------------- memory (plant tile)
 
     private const val RAM = "{ram.used_pct}"
-    private const val RAM_PILL = "{ram.free} free of {ram.total}"
+    private val RAM_PILL = phrase("{ram.free} free of {ram.total}")
 
     val memory = WidgetDesign(
         id = "memory_ticks",
-        name = "Memory",
-        description = "How busy memory is. One word for it, and a row of ticks.",
+        name = phrase("Memory"),
+        description = phrase("How busy memory is. One word for it, and a row of ticks."),
         root = Column(
             spacing = 0f,
             children = listOf(
-                header("memory", "Memory · $RAM% in use"),
+                header("memory", phrase("Memory · $RAM% in use")),
                 Spacer(size = 2f),
-                headline("RAM is", "{ram.state}.", 21f, firstStrong = true),
+                headline(phrase("RAM is"), "{ram.state}.", 21f, firstStrong = true),
                 Spacer(size = 8f),
                 Graphic(GraphicKind.TICKS, RAM, height = 14f),
                 Spacer(weight = 1f),
@@ -408,7 +409,7 @@ object Presets {
                         Row(
                             spacing = 4f, align = VAlign.CENTER,
                             children = listOf(
-                                Text("RAM $RAM%", size = 14f, bold = true),
+                                Text(phrase("RAM $RAM%"), size = 14f, bold = true),
                                 Spacer(weight = 1f),
                                 Text("{ram.state}", size = 12.5f, bold = true, color = "@accent"),
                             ),
@@ -426,12 +427,12 @@ object Presets {
                         Column(
                             spacing = 0f, valign = VAlign.CENTER,
                             children = listOf(
-                                header("memory", "Memory · $RAM%"),
-                                inline("RAM is", "{ram.state}.", 18f, firstStrong = true),
+                                header("memory", phrase("Memory · $RAM%")),
+                                inline(phrase("RAM is"), "{ram.state}.", 18f, firstStrong = true),
                             ),
                         ),
                         Graphic(GraphicKind.TICKS, RAM, height = 22f, weight = 1f),
-                        Column(valign = VAlign.CENTER, children = listOf(Pill("{ram.free} free", size = 10.5f))),
+                        Column(valign = VAlign.CENTER, children = listOf(Pill(phrase("{ram.free} free"), size = 10.5f))),
                     ),
                 ),
             ),
@@ -443,10 +444,10 @@ object Presets {
                         Column(
                             spacing = 0f, weight = 1f,
                             children = listOf(
-                                header("memory", "Memory"),
+                                header("memory", phrase("Memory")),
                                 Spacer(weight = 1f),
-                                headline("RAM is", "{ram.state}.", 28f, firstStrong = true),
-                                Text("$RAM% in use", size = 11f, color = "@fg2"),
+                                headline(phrase("RAM is"), "{ram.state}.", 28f, firstStrong = true),
+                                Text(phrase("$RAM% in use"), size = 11f, color = "@fg2"),
                             ),
                         ),
                         Column(
@@ -471,8 +472,8 @@ object Presets {
 
     val phone = WidgetDesign(
         id = "phone_info",
-        name = "Phone",
-        description = "Your phone at a glance. Its name, system, chip, memory, screen and uptime.",
+        name = phrase("Phone"),
+        description = phrase("Your phone at a glance. Its name, system, chip, memory, screen and uptime."),
         root = Column(
             spacing = 0f,
             children = listOf(
@@ -483,9 +484,9 @@ object Presets {
                 Spacer(weight = 1f),
                 fact("cpu", "{device.chip}"),
                 Spacer(size = 5f),
-                fact("memory", "{ram.total} RAM · {storage.total}"),
+                fact("memory", phrase("{ram.total} RAM · {storage.total}")),
                 Spacer(size = 5f),
-                fact("power", "Up {device.uptime}"),
+                fact("power", phrase("Up {device.uptime}")),
             ),
         ),
         layouts = listOf(
@@ -522,7 +523,7 @@ object Presets {
                             spacing = 5f, weight = 1f, valign = VAlign.CENTER,
                             children = listOf(
                                 fact("cpu", "{device.chip}", 10.5f),
-                                fact("power", "Up {device.uptime}", 10.5f),
+                                fact("power", phrase("Up {device.uptime}"), 10.5f),
                             ),
                         ),
                     ),
@@ -554,16 +555,16 @@ object Presets {
                                     spacing = 7f, weight = 1f,
                                     children = listOf(
                                         fact("cpu", "{device.chip}"),
-                                        fact("memory", "{ram.total} RAM"),
-                                        fact("storage", "{storage.total} storage"),
+                                        fact("memory", phrase("{ram.total} RAM")),
+                                        fact("storage", phrase("{storage.total} storage")),
                                     ),
                                 ),
                                 Column(
                                     spacing = 7f, weight = 1f,
                                     children = listOf(
                                         fact("display", "{device.refresh} · {device.screen}"),
-                                        fact("shield", "Update {device.patch}"),
-                                        fact("power", "Up {device.uptime}"),
+                                        fact("shield", phrase("Update {device.patch}")),
+                                        fact("power", phrase("Up {device.uptime}")),
                                     ),
                                 ),
                             ),
@@ -576,21 +577,21 @@ object Presets {
 
     // ---------------------------------------------------------------- system
 
-    /** [short] is [detail] cut to fit a quarter of a 2x2's rim. */
-    private class Meter(val icon: String, val name: String, val value: String, val detail: String, val short: String)
+    /** [rim] is the whole of it cut to fit a quarter of a 2x2's rim. */
+    private class Meter(val icon: String, val name: String, val value: String, val detail: String, val rim: String)
 
     private val meters = listOf(
-        Meter("{system.load_icon}", "{system.load_name}", "{system.load}", "{battery.temp_short} \u00b7 {thermal.status}", "{battery.temp_short}"),
-        Meter("memory", "RAM", "{ram.used_pct}", "{ram.used} of {ram.total}", "{ram.used}"),
-        Meter("storage", "Storage", "{storage.used_pct}", "{storage.used} of {storage.total}", "{storage.used}"),
-        Meter("battery", "Battery", "{battery.level}", "{battery.left}", "{battery.left_short}"),
+        Meter("{system.load_icon}", "{system.load_name}", "{system.load}", "{battery.temp_short} \u00b7 {thermal.status}", "{system.load_name} {system.load}% \u00b7 {battery.temp_short}"),
+        Meter("memory", phrase("RAM"), "{ram.used_pct}", phrase("{ram.used} of {ram.total}"), phrase("RAM {ram.used_pct}% · {ram.used}")),
+        Meter("storage", phrase("Storage"), "{storage.used_pct}", phrase("{storage.used} of {storage.total}"), phrase("Storage {storage.used_pct}% · {storage.used}")),
+        Meter("battery", phrase("Battery"), "{battery.level}", "{battery.left}", phrase("Battery {battery.level}% · {battery.left_short}")),
     )
 
     /** The readings the dial shows, in the order its wedges run from twelve o\'clock. */
     private val dialValues = meters.joinToString(",") { it.value }
 
     /** The rim of the 2x2: each quarter says what it is, how full, and what it is out of. */
-    private val dialRim = meters.joinToString("|") { "${it.name} ${it.value}% \u00b7 ${it.short}" }
+    private val dialRim = meters.joinToString("|") { it.rim }
 
     /**
      * Each reading takes a quarter of the face and says its value by how far out it reaches.
@@ -642,8 +643,8 @@ object Presets {
 
     val system = WidgetDesign(
         id = "system_stats",
-        name = "System",
-        description = "Four readings on one dial. Heat or processor, memory, storage and battery.",
+        name = phrase("System"),
+        description = phrase("Four readings on one dial. Heat or processor, memory, storage and battery."),
         root = Column(align = HAlign.CENTER, valign = VAlign.CENTER, children = listOf(dial(dialRim))),
         layouts = listOf(
             // Every size wears the same dial. The short ones make it small and set the four
@@ -714,8 +715,8 @@ object Presets {
     /** The moon's real phase, worked out on the phone; see MoonCalc. */
     val moon = WidgetDesign(
         id = "moon_phase",
-        name = "Moon phase",
-        description = "Tonight's moon at its real phase. With the next full or new moon, and a day ruler.",
+        name = phrase("Moon phase"),
+        description = phrase("Tonight's moon at its real phase. With the next full or new moon, and a day ruler."),
         solid = "#FF1C1C20",
         root = Column(
             spacing = 0f, align = HAlign.CENTER,
@@ -723,7 +724,7 @@ object Presets {
                 Row(
                     spacing = 6f,
                     children = listOf(
-                        Text("Moon phase", size = 12f, font = FontStyle.MEDIUM),
+                        Text(phrase("Moon phase"), size = 12f, font = FontStyle.MEDIUM),
                         Spacer(weight = 1f),
                         Text("{moon.lit}", size = 12f, color = "@fg2"),
                     ),
@@ -747,7 +748,7 @@ object Presets {
                             weight = 1f, spacing = 2f, valign = VAlign.CENTER,
                             children = listOf(
                                 Text("{moon.name}", size = 14f, bold = true, maxLines = 2),
-                                Text("{moon.lit} lit", size = 11f, color = "@fg2"),
+                                Text(phrase("{moon.lit} lit"), size = 11f, color = "@fg2"),
                             ),
                         ),
                     ),
@@ -763,7 +764,7 @@ object Presets {
                             weight = 1f, spacing = 2f, valign = VAlign.CENTER,
                             children = listOf(
                                 Text("{moon.name}", size = 15f, bold = true),
-                                Text("{moon.lit} lit · {moon.age}", size = 11f, color = "@fg2"),
+                                Text(phrase("{moon.lit} lit · {moon.age}"), size = 11f, color = "@fg2"),
                             ),
                         ),
                         moonEvent(1),
@@ -783,9 +784,9 @@ object Presets {
                                 Column(
                                     weight = 1f, spacing = 3f, valign = VAlign.CENTER,
                                     children = listOf(
-                                        Text("Moon phase", size = 11f, color = "@fg2", font = FontStyle.MEDIUM),
+                                        Text(phrase("Moon phase"), size = 11f, color = "@fg2", font = FontStyle.MEDIUM),
                                         Text("{moon.name}", size = 18f, bold = true, maxLines = 2),
-                                        Text("{moon.lit} lit · {moon.next} {moon.next_short}", size = 11.5f, color = "@fg2", maxLines = 2),
+                                        Text(phrase("{moon.lit} lit · {moon.next} {moon.next_short}"), size = 11.5f, color = "@fg2", maxLines = 2),
                                     ),
                                 ),
                             ),
@@ -828,8 +829,8 @@ object Presets {
 
     val cores = WidgetDesign(
         id = "cpu_cores",
-        name = "Cores",
-        description = "How hard every core is working. A live line of the last few minutes.",
+        name = phrase("Cores"),
+        description = phrase("How hard every core is working. A live line of the last few minutes."),
         solid = "#FF262624",
         solidLight = "#FFFFFFFF",
         // The blue and the tracks are the brand's, named here only because this design wants
@@ -841,13 +842,13 @@ object Presets {
         root = Column(
             spacing = 0f,
             children = listOf(
-                header("cpu", "Processor"),
+                header("cpu", phrase("Processor")),
                 Spacer(size = 3f),
-                reading(28f, "of {cpu.core_count} cores", 11f),
+                reading(28f, phrase("of {cpu.core_count} cores"), 11f),
                 Spacer(weight = 1f),
                 load(46f),
                 Spacer(size = 7f),
-                Text("$CLOCK · up to {cpu.clock_top}", size = 10f, color = "@fg2"),
+                Text(phrase("$CLOCK · up to {cpu.clock_top}"), size = 10f, color = "@fg2"),
             ),
         ),
         layouts = listOf(
@@ -881,7 +882,7 @@ object Presets {
                                 Text(PCT, size = 19f, bold = true, color = "@accent"),
                                 Text(CLOCK, size = 19f, bold = true),
                                 Spacer(weight = 1f),
-                                Text("{cpu.core_count} cores", size = 11f, color = "@fg2", font = FontStyle.MEDIUM),
+                                Text(phrase("{cpu.core_count} cores"), size = 11f, color = "@fg2", font = FontStyle.MEDIUM),
                             ),
                         ),
                         Spacer(size = 7f),
@@ -894,14 +895,14 @@ object Presets {
                 root = Column(
                     spacing = 0f,
                     children = listOf(
-                        header("cpu", "Processor", trailing = "{cpu.core_count} cores"),
+                        header("cpu", phrase("Processor"), trailing = phrase("{cpu.core_count} cores")),
                         Spacer(size = 4f),
-                        reading(25f, "of {cpu.core_count} cores · $CLOCK", 11f),
+                        reading(25f, phrase("of {cpu.core_count} cores · $CLOCK"), 11f),
                         Spacer(weight = 1f),
                         load(50f),
                         Spacer(size = 8f),
                         Text(
-                            "The line is all {cpu.core_count} cores; behind it is the busiest one.",
+                            phrase("The line is all {cpu.core_count} cores; behind it is the busiest one."),
                             size = 11f, color = "@fg2",
                         ),
                     ),
@@ -929,41 +930,41 @@ object Presets {
     }
 
     private val hours = board(
-        "hours", "Rain and hours", GraphicKind.HOURS, "{hours.data}",
-        "The next twelve hours. The line is the temperature, and each bar the chance of rain.",
+        "hours", phrase("Rain and hours"), GraphicKind.HOURS, "{hours.data}",
+        phrase("The next twelve hours. The line is the temperature, and each bar the chance of rain."),
     )
     private val countdown = board(
-        "countdown", "Countdown", GraphicKind.COUNTDOWN, "{countdown.data}",
-        "The days to a date you choose. Each lit tick is one day, and one goes out every night.",
+        "countdown", phrase("Countdown"), GraphicKind.COUNTDOWN, "{countdown.data}",
+        phrase("The days to a date you choose. Each lit tick is one day, and one goes out every night."),
     )
     private val nextUp = board(
-        "next_up", "Next up", GraphicKind.NEXT_UP, "{nextup.data}",
-        "Your next event, and how long you have. The gaps in the day are your free time.",
+        "next_up", phrase("Next up"), GraphicKind.NEXT_UP, "{nextup.data}",
+        phrase("Your next event, and how long you have. The gaps in the day are your free time."),
     )
     private val usage = board(
-        "data_usage", "Data usage", GraphicKind.DATA_USAGE, "{usage.data}",
-        "Mobile data used this month. If the dots cross the dashed line, you will run out.",
+        "data_usage", phrase("Data usage"), GraphicKind.DATA_USAGE, "{usage.data}",
+        phrase("Mobile data used this month. If the dots cross the dashed line, you will run out."),
     )
     private val speed = board(
-        "net_speed", "Network speed", GraphicKind.NET_SPEED, "{speed.data}",
-        "What your connection is doing now. Download is above the middle, upload below it.",
+        "net_speed", phrase("Network speed"), GraphicKind.NET_SPEED, "{speed.data}",
+        phrase("What your connection is doing now. Download is above the middle, upload below it."),
     )
     private val steps = board(
-        "steps", "Steps", GraphicKind.STEPS, "{steps.data}",
-        "Today's steps, and the week behind them. Each day fills up to your goal.",
+        "steps", phrase("Steps"), GraphicKind.STEPS, "{steps.data}",
+        phrase("Today's steps, and the week behind them. Each day fills up to your goal."),
     )
     private val worldClock = board(
-        "world_clock", "World clock", GraphicKind.WORLD_CLOCK, "{clock.data}",
-        "The time in your cities. Each has its own sky, with the sun or moon where it is now.",
+        "world_clock", phrase("World clock"), GraphicKind.WORLD_CLOCK, "{clock.data}",
+        phrase("The time in your cities. Each has its own sky, with the sun or moon where it is now."),
     )
     private val toggles = board(
-        TOGGLES_ID, "Toggles", GraphicKind.TOGGLES, "{toggles.data}",
-        "Wi-Fi, Bluetooth, sound and flashlight. Tap a circle to switch it on or off. The 4×2 also has sliders for media and ringtone volume.",
+        TOGGLES_ID, phrase("Toggles"), GraphicKind.TOGGLES, "{toggles.data}",
+        phrase("Wi-Fi, Bluetooth, sound and flashlight. Tap a circle to switch it on or off. The 4×2 also has sliders for media and ringtone volume."),
     )
 
     val music = board(
-        MUSIC_ID, "Music", GraphicKind.MUSIC, "{music.data}",
-        "What is playing, lit in the colour of its cover. Pause, skip and go back at one tap.",
+        MUSIC_ID, phrase("Music"), GraphicKind.MUSIC, "{music.data}",
+        phrase("What is playing, lit in the colour of its cover. Pause, skip and go back at one tap."),
     )
 
     /**
@@ -976,37 +977,37 @@ object Presets {
 
     /** The Battery widget's styles and their names, in the order they are offered. The first is the usual one. */
     val batteryStyles: List<Pair<String, WidgetDesign>> = listOf(
-        "Ribbon" to battery,
-        "Skyline" to batteryStyle("battery_skyline", GraphicKind.BATTERY_SKYLINE),
-        "Day ring" to batteryStyle("battery_ring", GraphicKind.BATTERY_RING),
-        "Bands" to batteryStyle("battery_bands", GraphicKind.BATTERY_BANDS),
-        "Until" to batteryStyle("battery_until", GraphicKind.BATTERY_UNTIL),
-        "Figures" to batteryStyle("battery_figures", GraphicKind.BATTERY_FIGURES),
+        phrase("Ribbon") to battery,
+        phrase("Skyline") to batteryStyle("battery_skyline", GraphicKind.BATTERY_SKYLINE),
+        phrase("Day ring") to batteryStyle("battery_ring", GraphicKind.BATTERY_RING),
+        phrase("Bands") to batteryStyle("battery_bands", GraphicKind.BATTERY_BANDS),
+        phrase("Until") to batteryStyle("battery_until", GraphicKind.BATTERY_UNTIL),
+        phrase("Figures") to batteryStyle("battery_figures", GraphicKind.BATTERY_FIGURES),
     )
 
     private val cityClock = board(
-        "city_clock", "City clock", GraphicKind.CITY_CLOCK, "{clocks.data}",
-        "A dial for each of your cities, its second hand moving. The 4×2 has four, dark where it is night.",
+        "city_clock", phrase("City clock"), GraphicKind.CITY_CLOCK, "{clocks.data}",
+        phrase("A dial for each of your cities, its second hand moving. The 4×2 has four, dark where it is night."),
     )
 
-    private const val CLOCK_ABOUT = "A clock with moving hands. In five styles: the weather, plain marks, Roman numbers, big digits or your next alarm."
-    private const val WEATHER_CLOCK_ABOUT = "The time in tall digits behind moving hands, with the date and the weather. In three styles."
+    private val CLOCK_ABOUT = phrase("A clock with moving hands. In five styles: the weather, plain marks, Roman numbers, big digits or your next alarm.")
+    private val WEATHER_CLOCK_ABOUT = phrase("The time in tall digits behind moving hands, with the date and the weather. In three styles.")
 
-    private fun clock(id: String, kind: GraphicKind) = board(id, "Clock", kind, "{clocks.data}", CLOCK_ABOUT)
-    private fun weatherClock(id: String, kind: GraphicKind) = board(id, "Weather clock", kind, "{clocks.data}", WEATHER_CLOCK_ABOUT)
+    private fun clock(id: String, kind: GraphicKind) = board(id, phrase("Clock"), kind, "{clocks.data}", CLOCK_ABOUT)
+    private fun weatherClock(id: String, kind: GraphicKind) = board(id, phrase("Weather clock"), kind, "{clocks.data}", WEATHER_CLOCK_ABOUT)
 
     val clockStyles: List<Pair<String, WidgetDesign>> = listOf(
         // Drawn as the Weather clock: ColorOS's own clock with the weather is that one now.
-        "Weather" to clock("clock_weather", GraphicKind.WEATHER_CLOCK),
-        "Marks" to clock("clock_marks", GraphicKind.CLOCK_MARKS),
-        "Roman" to clock("clock_roman", GraphicKind.CLOCK_ROMAN),
-        "Digits" to clock("clock_digits", GraphicKind.CLOCK_DIGITS),
-        "Alarm" to clock("clock_alarm", GraphicKind.CLOCK_ALARM),
+        phrase("Weather") to clock("clock_weather", GraphicKind.WEATHER_CLOCK),
+        phrase("Marks") to clock("clock_marks", GraphicKind.CLOCK_MARKS),
+        phrase("Roman") to clock("clock_roman", GraphicKind.CLOCK_ROMAN),
+        phrase("Digits") to clock("clock_digits", GraphicKind.CLOCK_DIGITS),
+        phrase("Alarm") to clock("clock_alarm", GraphicKind.CLOCK_ALARM),
     )
     val weatherClockStyles: List<Pair<String, WidgetDesign>> = listOf(
-        "Plain" to weatherClock("weather_clock", GraphicKind.WEATHER_CLOCK),
-        "Two cities" to weatherClock(WEATHER_CLOCK_TWO_ID, GraphicKind.WEATHER_CLOCK_TWO),
-        "Sky" to weatherClock("weather_clock_sky", GraphicKind.WEATHER_CLOCK_SKY),
+        phrase("Plain") to weatherClock("weather_clock", GraphicKind.WEATHER_CLOCK),
+        phrase("Two cities") to weatherClock(WEATHER_CLOCK_TWO_ID, GraphicKind.WEATHER_CLOCK_TWO),
+        phrase("Sky") to weatherClock("weather_clock_sky", GraphicKind.WEATHER_CLOCK_SKY),
     )
 
     /** The widgets that come in styles, each with the names of its own. The first is the usual one, and the one in [all]. */

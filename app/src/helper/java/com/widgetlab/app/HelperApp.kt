@@ -2,8 +2,10 @@ package com.widgetlab.app
 
 import android.app.Application
 import android.app.WallpaperManager
+import android.content.res.Configuration
 import android.os.Handler
 import android.os.Looper
+import com.widgetlab.app.engine.Lang
 import com.widgetlab.app.engine.data.DataRegistry
 import com.widgetlab.app.engine.data.MusicProvider
 import com.widgetlab.app.engine.model.Presets
@@ -24,6 +26,7 @@ class HelperApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        Lang.load(this)
         com.widgetlab.app.engine.render.PhoneFonts.start(this)
         // Debug builds only: shouts if a layout edit has put something in front of the view
         // ColorOS blurs, which would turn Live Blur off with nothing in the log.
@@ -57,5 +60,13 @@ class HelperApp : Application() {
                 }
             }, Handler(Looper.getMainLooper()))
         }
+    }
+
+    /** The phone's language may be another now, and the widgets go with it unless one was chosen. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val before = Lang.current
+        Lang.load(this)
+        if (Lang.current !== before) scope.launch { WidgetUpdater.updateAll(this@HelperApp) }
     }
 }

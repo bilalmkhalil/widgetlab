@@ -1,5 +1,6 @@
 package com.widgetlab.app.engine.render
 
+import com.widgetlab.app.engine.trAbout
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -103,7 +104,7 @@ internal class MusicLayout(val w: Float, val two: Boolean) {
         fun clock(s: Int): String =
             if (s >= 3600) "%d:%02d:%02d".format(Locale.US, s / 3600, s / 60 % 60, s % 60) else "%02d:%02d".format(Locale.US, s / 60, s % 60)
 
-        fun end(d: MusicData) = if (d.length > 0 || d.idle) clock(d.length) else "Live"
+        fun end(d: MusicData) = if (d.length > 0 || d.idle) clock(d.length) else trAbout("short", "Live")
 
         /** One of COUI-Kit's px in the boards' units: the phone draws 506 px over 288 of these. */
         const val KIT = 288f / 506f

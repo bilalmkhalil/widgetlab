@@ -4,6 +4,7 @@ import android.app.Activity
 import android.os.Bundle
 import android.widget.Toast
 import android.content.pm.PackageManager
+import com.widgetlab.app.engine.tr
 import com.widgetlab.app.widget.WidgetUpdater
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -46,7 +47,7 @@ class PinActivity : Activity() {
                 break
             }
             if (asked != true) Toast.makeText(
-                this@PinActivity, "Long-press your Home screen → Widgets → WidgetLab Helper", Toast.LENGTH_LONG,
+                this@PinActivity, tr("Long-press your Home screen → Widgets → WidgetLab Helper"), Toast.LENGTH_LONG,
             ).show()
             finish()
         }

@@ -59,7 +59,10 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.itos.coui.layout.CouiPageColors
 import com.widgetlab.app.engine.AppSettings
+import com.widgetlab.app.engine.Lang
 import com.widgetlab.app.engine.model.showsLiveData
+import com.widgetlab.app.engine.phrase
+import com.widgetlab.app.engine.tr
 import com.widgetlab.app.engine.store.DesignRepository
 import com.widgetlab.app.widget.WidgetSizes
 import kotlinx.coroutines.Job
@@ -76,7 +79,11 @@ import kotlin.math.roundToInt
  * brings the other side back round. [SLIDER] shows three at a time, the middle one large and
  * lifted, with three dots below. The view button opens a menu with all three.
  */
-enum class ViewMode(val label: String) { LIST("List"), CANVAS("Canvas"), SLIDER("Slider") }
+enum class ViewMode(private val english: String) {
+    LIST(phrase("List")), CANVAS(phrase("Canvas")), SLIDER(phrase("Slider"));
+
+    val label: String get() = tr(english)
+}
 
 /** The widgets as a looping, zoomable board: one tile per design, in a grid with no holes. */
 @Composable
@@ -95,10 +102,10 @@ internal fun WidgetCanvasPage(
     val values by produceState(emptyMap<String, String>(), resumeTick, live) {
         liveValues(ctx, live) { value = it }
     }
-    val designs = remember(all, query) {
+    val designs = remember(all, query, Lang.current) {
         if (query.isBlank()) all
         else all.filter {
-            it.name.contains(query, ignoreCase = true) || it.description.contains(query, ignoreCase = true)
+            it.matches(query)
         }
     }
     val look = remember(resumeTick) { AppSettings.look(ctx) }
