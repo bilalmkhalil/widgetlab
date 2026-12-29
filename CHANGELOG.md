@@ -2,6 +2,11 @@
 
 Every release of WidgetLab, newest first. How the version number is chosen: [docs/VERSIONING.md](docs/VERSIONING.md).
 
+## 0.7.8.2 (2026-12-30)
+
+- Fixed: widgets were cut at the left and right on some phones, such as the OnePlus 12. They now fit OnePlus, OPPO and realme phones of any screen size
+- Fixed: in dark mode, widgets with Dynamic Color or Solid sat lower than the folders beside them
+
 ## 0.7.8.1 (2026-12-29)
 
 - **WidgetLab in Polish.** The app and its widgets speak Polish on a phone set to Polish. Choose English or Polish yourself under Language in Settings; a new install asks on its first page.

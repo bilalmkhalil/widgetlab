@@ -266,14 +266,19 @@ leaves the phone.
 
 <!-- changelog:start (filled in from CHANGELOG.md by tools/bump_version.py; edit it there) -->
 
-### Latest: 0.7.8.1 (2026-12-29)
+### Latest: 0.7.8.2 (2026-12-30)
+
+- Fixed: widgets were cut at the left and right on some phones, such as the OnePlus 12. They now fit OnePlus, OPPO and realme phones of any screen size
+- Fixed: in dark mode, widgets with Dynamic Color or Solid sat lower than the folders beside them
+
+<details>
+<summary>Earlier releases</summary>
+
+### 0.7.8.1 (2026-12-29)
 
 - **WidgetLab in Polish.** The app and its widgets speak Polish on a phone set to Polish. Choose English or Polish yourself under Language in Settings; a new install asks on its first page.
 - Fixed: the time touched the bar in the Music widget once a song or live stream was an hour in
 - Fixed: widgets were cut off or too narrow on phones with another screen, Home screen layout or icon size
-
-<details>
-<summary>Earlier releases</summary>
 
 ### 0.7.8 (2026-12-28)
 
@@ -300,16 +305,6 @@ leaves the phone.
 - **Volume sliders in Toggles.** The 4×2 now has two sliders in place of the words: media above, ringtone below. Slide or tap to set the volume. They stretch a little when you pull past the end, as ColorOS's own do. With the ringtone all the way down the phone vibrates instead, and the Sound button shows it.
 - **Toggles with lit edges.** Every button and slider has the soft light along its edge that ColorOS's folders have, at every size.
 - **Notification access.** Android gives what is playing together with it. Switch it on from the Music page or in Permissions; WidgetLab never reads a notification.
-
-### 0.7.6 (2026-12-26)
-
-- **Six Battery styles.** Ribbon, Skyline, Day ring, Bands, Until and Figures. Choose one on the Battery page, or in the list when you add it.
-- **Earbuds and watch in Battery.** Each joins with its own level when it connects, and leaves when it disconnects.
-- **Every size from 2×1 to 4×2.** Hold a widget on the Home screen, then drag its edge.
-- **Clearer one-row widgets.** Memory, Today, World clock and Battery are easier to read when they are one row high.
-- **Changelog in About.** Every release so far with its pictures, newest first. What's new shows only the latest one.
-- **Text that is easier to read.** Explanations across the app are larger, better spaced and shorter, and What's new has pictures.
-- Fixed: What's new went blank when the phone turned or changed between light and dark while it was open
 
 </details>
 

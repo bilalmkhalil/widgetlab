@@ -56,6 +56,17 @@ object WidgetRenderer {
      */
     enum class Pass { ALL, BASE, LOCATE }
 
+    /**
+     * How large content is drawn, of what its layout was made for. Within limits, so text looks
+     * the same size across widgets; but a row lower than [LOW_ROW] (small app icons) has no room
+     * for that, and is a smaller picture of one that high.
+     */
+    private fun contentScale(size: SizeClass, widthDp: Float, heightDp: Float) =
+        min(widthDp / size.refW, heightDp / size.refH).coerceIn(0.78f * min(1f, heightDp / LOW_ROW), 1.35f)
+
+    /** The least height content fits at the least scale, in dp. One row on a Reno 15 is 54.9. */
+    private const val LOW_ROW = 54.8f
+
     /** Where the main moon is in [design] drawn at [widthDp]x[heightDp]: its square in dp, and its phase. */
     class MoonSpot(val rect: RectF, val phase: Float)
 
@@ -63,7 +74,7 @@ object WidgetRenderer {
     fun mainMoon(context: Context, design: WidgetDesign, widthDp: Float, heightDp: Float, values: Map<String, String>): MoonSpot? {
         val d = context.resources.displayMetrics.density
         val layout = design.layoutFor(SizeClass.of(widthDp, heightDp))
-        val scale = min(widthDp / layout.size.refW, heightDp / layout.size.refH).coerceIn(0.78f, 1.35f)
+        val scale = contentScale(layout.size, widthDp, heightDp)
         val cd = d * scale
         val pad = (layout.padding ?: design.padding) * cd
         val w = widthDp * d
@@ -135,7 +146,7 @@ object WidgetRenderer {
         // Kept in a narrow range so text looks the same size across all widgets.
         // Grids differ between phones and launcher settings (4x6, 5x6, ...), so content scales
         // with the real size, within limits that keep text readable.
-        val scale = min(widthDp / layout.size.refW, heightDp / layout.size.refH).coerceIn(0.78f, 1.35f)
+        val scale = contentScale(layout.size, widthDp, heightDp)
         val cd = d * scale
         val palette = if (blur) blurPalette(context, design.palette, glass, onLight) else {
             resolvePalette(context, if (night) design.palette else design.lightPalette, night)

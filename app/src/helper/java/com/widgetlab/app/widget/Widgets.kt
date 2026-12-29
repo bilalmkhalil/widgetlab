@@ -283,17 +283,14 @@ object WidgetUpdater {
     }
 
     /**
-     * The launcher lays the widget out a bit larger than it shows it, and cuts it to a smaller
-     * box aligned with the app icons, with straight edges. It doesn't say how big that box is,
-     * but when a widget offers layouts for several sizes it picks the biggest that fits the box.
-     * So we offer 16 sizes (see [WidgetSizes.box]); each sets `widget_box`, which holds
-     * the tile (or live blur) and the content, to exactly its size, centred. The tile's rounded
-     * corners then sit inside the box instead of being cut square.
+     * `widget_box` holds the tile (or live blur) and the content. It fills the width the launcher
+     * leaves the widget, which reaches from the first app icon to the last on every phone, and is
+     * as tall and as far down as a folder of that span (see [WidgetSizes.box]).
      *
      * Glass: the box holds the view the launcher blurs; the content's colours follow the
      * wallpaper (dark or white text, whichever reads on it). Tile and Pure: the box's background
      * is the solid tile, with two content bitmaps, light and dark; the layout (layout/ or
-     * layout-night/) shows the ones matching the phone's mode. All sizes share the same bitmaps.
+     * layout-night/) shows the ones matching the phone's mode.
      *
      * A moon design's main moon is left out of the bitmaps: the launcher draws it, as a surface
      * that turns into place each time the widget comes into view (widget_moon_spin) under the
@@ -395,8 +392,8 @@ object WidgetUpdater {
         val debug = ctx.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         fun views(boxW: Float?, boxH: Float?) = RemoteViews(ctx.packageName, layout).apply {
             if (boxW != null && boxH != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                if (box.fill) setViewLayoutWidth(R.id.widget_box, ViewGroup.LayoutParams.MATCH_PARENT.toFloat(), TypedValue.COMPLEX_UNIT_PX)
-                else setViewLayoutWidth(R.id.widget_box, boxW, TypedValue.COMPLEX_UNIT_DIP)
+                // As wide as the launcher leaves it, never a width of our own: see [WidgetSizes].
+                setViewLayoutWidth(R.id.widget_box, ViewGroup.LayoutParams.MATCH_PARENT.toFloat(), TypedValue.COMPLEX_UNIT_PX)
                 setViewLayoutHeight(R.id.widget_box, boxH, TypedValue.COMPLEX_UNIT_DIP)
                 // Not centred in the cell: a folder sits this far below its top, and the rest of
                 // the cut stays under it. widget_box's gravity is top|center_horizontal.

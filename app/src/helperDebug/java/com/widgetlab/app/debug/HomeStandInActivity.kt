@@ -69,12 +69,13 @@ class HomeStandInActivity : Activity() {
         // `--ez hold true`: as ColorOS's launcher has it while it believes something moves.
         val hold = intent.getBooleanExtra("hold", false)
         val alike = !intent.getBooleanExtra("aosp", false)
-        // The Home screen's layout: `--ei columns 4 --ei rows 7 --ei icon 60 --ez names false` is the Find X9 Pro of issue 1.
+        // The Home screen's layout: `--ei columns 4 --ei rows 7 --ei icon 60 --ez names false` is the Find X9 Pro of issue 1,
+        // `--ei icon 60 --ei name 1825` (hundredths of a dp) a OnePlus 12.
         val metrics = resources.displayMetrics
         val screen = minOf(metrics.widthPixels, metrics.heightPixels)
         val home = LauncherModel(
             screen, WidgetSizes.launcherDensity(screen, metrics.density), intent.getIntExtra("columns", 4), intent.getIntExtra("rows", 6),
-            intent.getIntExtra("icon", 0).takeIf { it > 0 }?.toFloat() ?: (192 / 3.5f), intent.getBooleanExtra("names", true),
+            intent.getIntExtra("icon", 0).takeIf { it > 0 }?.toFloat() ?: (192 / 3.5f), if (!intent.getBooleanExtra("names", true)) 0f else intent.getIntExtra("name", 0).takeIf { it > 0 }?.let { it / 100f } ?: if (intent.getIntExtra("columns", 4) == 5) 17f else 20f,
         )
         // Each as large as the launcher shows it: what is larger is cut.
         val all = listOf(4 to 2, 2 to 2, 3 to 2, 4 to 1, 3 to 1, 2 to 1).map { (c, r) ->

@@ -94,7 +94,9 @@ enum class SizeClass(val refW: Float, val refH: Float) {
     companion object {
         fun of(widthDp: Float, heightDp: Float): SizeClass {
             val narrow = widthDp < 230f
-            val short = heightDp < 115f
+            // One row is as tall as an app icon, 62 dp at most. Two are 110 dp and more, the least
+            // being ColorOS's 5x9 layout with small icons.
+            val short = heightDp < 90f
             // Three rows and four are both taller than a card, but only four leaves room for a
             // layout built to the full height, so the two are not run together.
             val threeRows = heightDp >= 200f

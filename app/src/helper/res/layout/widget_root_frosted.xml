@@ -1,16 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Live blur on. The launcher finds the view tagged "OplusBlurBg" and gives it its live folder
      blur (see DesktopSearchWidgetProvider); the content bitmap is drawn on top.
-     The launcher lays widget_frame out a bit larger than what it shows, and cuts it to a
-     smaller box (aligned with the app icons) with straight edges. So everything sits in
-     widget_box, which the app sizes to that box (see WidgetUpdater.buildViews) and centres.
+     The launcher pads widget_frame so that it reaches from the first app icon to the last, and
+     what it is told of the width is more than that. So widget_box fills the width, on every phone,
+     and only its height and how far down it sits are the app's (see WidgetSizes).
      Corners: the launcher rounds the blur at the folder's corner, because of the app's package
      name (see LAUNCHER_BLUR_CORNER_DP and build.gradle.kts). widget_image is a sibling of the
      blurred view rather than a child, so nothing clips the bitmap; it is drawn on that same
      corner on purpose. Round it more and the corners show bare blur with no tint over it, round
      it less and the content stops short of the blur's own edge.
-     fitXY, not fitCenter: where the width is only about right (WidgetSizes.Box.fill) the picture
-     still has to reach both sides. Everywhere else it is exactly as large as the view.
+     fitXY, not fitCenter: where the size of the icons can't be told (WidgetSizes.fit) the picture
+     is a few dp wider or narrower than the view, and still has to reach both sides. Everywhere
+     else it is exactly as large.
      Don't add @android:id/background: the launcher then measures the widget differently. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_frame"
