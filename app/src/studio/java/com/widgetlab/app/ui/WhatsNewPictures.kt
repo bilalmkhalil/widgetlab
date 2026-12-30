@@ -70,6 +70,7 @@ import com.widgetlab.app.engine.data.ClocksData
 import com.widgetlab.app.engine.data.ClocksProvider
 import com.widgetlab.app.engine.data.MusicData
 import com.widgetlab.app.engine.data.PhoneProvider
+import com.widgetlab.app.engine.data.SpeedData
 import com.widgetlab.app.engine.data.StepsData
 import com.widgetlab.app.engine.data.MemoryData
 import com.widgetlab.app.engine.data.MonthData
@@ -113,6 +114,7 @@ internal fun pictureOf(change: String): (@Composable (CouiPageColors) -> Unit)? 
     "Tap for the weather or the calendar" -> { c -> TapsPicture(c) }
     "Steps in three styles" -> { c -> ThreeStylesPicture(Presets.stepsStyles, StepsData.sampleValues, c) }
     "Days in a row" -> { c -> StreakPicture(c) }
+    "Network speed in six styles" -> { c -> SpeedStylesPicture(c) }
 
     "City clock" -> { c -> CitiesPicture(c) }
     "Clock in five styles" -> { c -> ClocksPicture(c) }
@@ -198,6 +200,18 @@ private fun ThreeStylesPicture(styles: List<Pair<String, WidgetDesign>>, values:
         Tile(styles[0].second, 4, 2, values, colors, Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             for ((_, design) in styles.drop(1)) Tile(design, 2, 2, values, colors, Modifier.weight(1f))
+        }
+    }
+}
+
+/** The new styles of Network speed, the head-up display wide and the other four under it. */
+@Composable
+private fun SpeedStylesPicture(colors: CouiPageColors) = Stage {
+    val styles = Presets.speedStyles.drop(1).map { it.second }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Tile(styles[0], 4, 2, SpeedData.sampleValues, colors, Modifier.fillMaxWidth())
+        for (row in styles.drop(1).chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (design in row) Tile(design, 2, 2, SpeedData.sampleValues, colors, Modifier.weight(1f))
         }
     }
 }

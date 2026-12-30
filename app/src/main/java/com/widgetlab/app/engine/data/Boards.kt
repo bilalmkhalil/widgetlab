@@ -16,6 +16,7 @@ import android.provider.CalendarContract
 import android.text.format.DateFormat
 import androidx.core.content.ContextCompat
 import com.widgetlab.app.engine.Lang
+import com.widgetlab.app.engine.PerLanguage
 import com.widgetlab.app.engine.tr
 import com.widgetlab.app.engine.trCount
 import com.widgetlab.app.engine.store.BoardOptions
@@ -127,7 +128,34 @@ data class SpeedData(
     val via: String = "",
     val total: String = "",
     val last: String = "",
-)
+    /** What it is connected through, "Wi-Fi", and only the time out of [last]. */
+    val net: String = "",
+    val lastAt: String = "",
+    /** One more with every reading that found something moving, for what moves along with it. */
+    val tick: Int = 0,
+) {
+    companion object {
+        /** A made-up minute, for the pictures of the styles. */
+        val SAMPLE: SpeedData by PerLanguage {
+            fun minute(keys: List<Float>, last: Float) = List(60) { i ->
+                val q = i / 59f * (keys.size - 1)
+                val a = min(q.toInt(), keys.size - 2)
+                val f = (1 - kotlin.math.cos(Math.PI * (q - a))).toFloat() / 2f
+                val wobble = kotlin.math.sin(i * 2.4f) * 0.035f + kotlin.math.sin(i * 5.1f) * 0.02f
+                if (i == 59) last else ((keys[a] + (keys[a + 1] - keys[a]) * f) * (1 + wobble) * 10).roundToInt() / 10f
+            }
+            SpeedData(
+                true, SpeedProvider.rate(84.2f).first, SpeedProvider.rate(12.6f).first,
+                downs = minute(listOf(24f, 30f, 57f, 66f, 60f, 91f, 114f, 103f, 68f, 44f, 50f, 86f, 98f, 76f, 64f, 92f, 84.2f), 84.2f),
+                ups = minute(listOf(6f, 9f, 8f, 13.5f, 12f, 9.5f, 17.8f, 15f, 9f, 7f, 10.5f, 15.5f, 13f, 10f, 11.5f, 14f, 12.6f), 12.6f),
+                via = tr("{0} · last minute", "Wi-Fi"), total = String.format(Lang.locale, "%.1f GB", 3.4f) + " " + tr("since midnight"), net = "Wi-Fi", tick = 3,
+            )
+        }
+
+        fun values(d: SpeedData) = mapOf("speed.data" to BoardJson.encodeToString(serializer(), d))
+        val sampleValues: Map<String, String> by PerLanguage { values(SAMPLE) }
+    }
+}
 
 @Serializable
 data class ClockCity(
@@ -444,6 +472,8 @@ object SpeedProvider : DataProvider {
     private val downs = ArrayList<Float>()
     private val ups = ArrayList<Float>()
 
+    private var tick = 0
+
     private var day: String? = null
     private var since = ""
     private var total = 0L
@@ -497,7 +527,7 @@ object SpeedProvider : DataProvider {
     }
 
     /** 24.6 Mbps, or 42 Kbps: most of the time a phone is quiet, and 0.0 says nothing. */
-    private fun rate(mbps: Float): Pair<String, String> = when {
+    internal fun rate(mbps: Float): Pair<String, String> = when {
         mbps >= 99.95f -> mbps.roundToInt().toString() to "Mbps"
         mbps >= 0.9995f -> String.format(Lang.locale, "%.1f", mbps) to "Mbps"
         else -> (mbps * 1000).roundToInt().toString() to "Kbps"
@@ -513,6 +543,7 @@ object SpeedProvider : DataProvider {
         if (known && gap >= STEP_MS) {
             if (lastAt != 0L) {
                 fun mbps(d: Long) = max(0L, d) * 8f / 1_000f / gap
+                if (rx > lastRx || tx > lastTx) tick = (tick + 1) % 10_000
                 add(downs, mbps(rx - lastRx), gap)
                 add(ups, mbps(tx - lastTx), gap)
             }
@@ -534,6 +565,17 @@ object SpeedProvider : DataProvider {
         val gb = total / 1_000_000_000f
         val (down, downUnit) = rate(downs.lastOrNull() ?: 0f)
         val (up, upUnit) = rate(ups.lastOrNull() ?: 0f)
+        val net = when {
+            caps == null -> ""
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> tr("Mobile")
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
+            else -> ""
+        }
+        val lastAt = sp.getLong("online", 0L).takeIf { it > 0 }?.let {
+            val t = LocalDateTime.ofInstant(Instant.ofEpochMilli(it * 60_000L), ZoneId.systemDefault())
+            if (t.toLocalDate() == LocalDate.now()) clockLabel(context, t.toLocalTime()) else shortDate(t.toLocalDate())
+        }.orEmpty()
         out.board(
             "speed.data",
             SpeedData(
@@ -541,18 +583,10 @@ object SpeedProvider : DataProvider {
                 down = down, up = up, downUnit = downUnit, upUnit = upUnit,
                 downs = if (online) downs.map { (it * 1000).roundToInt() / 1000f } else emptyList(),
                 ups = if (online) ups.map { (it * 1000).roundToInt() / 1000f } else emptyList(),
-                via = when {
-                    caps == null -> ""
-                    caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> tr("{0} · last minute", "Wi-Fi")
-                    caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> tr("{0} · last minute", tr("Mobile"))
-                    caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> tr("{0} · last minute", "Ethernet")
-                    else -> tr("Last minute")
-                },
+                via = if (caps == null) "" else if (net.isEmpty()) tr("Last minute") else tr("{0} · last minute", net),
+                net = net, lastAt = lastAt, tick = tick,
                 total = (if (gb >= 1f) String.format(Lang.locale, "%.1f GB", gb) else "${(gb * 1000).roundToInt()} MB") + " " + said(since),
-                last = sp.getLong("online", 0L).takeIf { it > 0 }?.let {
-                    val t = LocalDateTime.ofInstant(Instant.ofEpochMilli(it * 60_000L), ZoneId.systemDefault())
-                    tr("Last online {0}", if (t.toLocalDate() == LocalDate.now()) clockLabel(context, t.toLocalTime()) else shortDate(t.toLocalDate()))
-                } ?: tr("No connection"),
+                last = if (lastAt.isEmpty()) tr("No connection") else tr("Last online {0}", lastAt),
             ),
         )
     }

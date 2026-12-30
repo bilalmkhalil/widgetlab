@@ -52,6 +52,11 @@ object PhoneFonts {
         runCatching { Typeface.Builder(File("/system/fonts/NotoSerif-Bold.ttf")).build() }.getOrNull() ?: Typeface.create(Typeface.SERIF, Typeface.BOLD)
     }
 
+    /** Android's own typeface with every letter of one width, from its file for the same reason. It comes in one weight. */
+    internal val mono: Typeface by lazy {
+        runCatching { Typeface.Builder(File("/system/fonts/DroidSansMono.ttf")).build() }.getOrNull() ?: Typeface.MONOSPACE
+    }
+
     /**
      * The tall digits of the Weather clock at one of its sizes, "0" to "9" and ":", in the units of
      * their own pictures. They are drawings in a card inside the phone's Clock app, not a font.

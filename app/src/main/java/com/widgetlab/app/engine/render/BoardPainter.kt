@@ -152,6 +152,8 @@ internal class BoardPainter(
                 GraphicKind.NEXT_UP -> nextUp(BoardJson.decodeFromString(NextUpData.serializer(), json))
                 GraphicKind.DATA_USAGE -> usage(BoardJson.decodeFromString(UsageData.serializer(), json))
                 GraphicKind.NET_SPEED -> speed(BoardJson.decodeFromString(SpeedData.serializer(), json))
+                GraphicKind.SPEED_HUD, GraphicKind.SPEED_TERMINAL, GraphicKind.SPEED_LCD, GraphicKind.SPEED_WORLD, GraphicKind.SPEED_STREAKS ->
+                    SpeedPainter(this, BoardJson.decodeFromString(SpeedData.serializer(), json), kind).draw()
                 GraphicKind.STEPS_WALK, GraphicKind.STEPS_COLUMNS, GraphicKind.STEPS_STAIRS ->
                     BoardJson.decodeFromString(StepsData.serializer(), json).let { d -> d.ask?.let { ask(it) } ?: StepsPainter(this, d, kind).draw() }
                 GraphicKind.STORAGE_MARKER, GraphicKind.STORAGE_HANGING, GraphicKind.STORAGE_SCALE ->
@@ -686,7 +688,7 @@ internal class BoardPainter(
 
     // ---------------------------------------------------------------- network speed
 
-    private fun arrow(x: Float, y: Float, z: Float, up: Boolean, color: Int) {
+    internal fun arrow(x: Float, y: Float, z: Float, up: Boolean, color: Int) {
         val k = z / 2f
         val tip = if (up) y - k else y + k
         val back = if (up) y - k * 0.2f else y + k * 0.2f

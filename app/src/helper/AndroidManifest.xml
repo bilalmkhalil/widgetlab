@@ -152,6 +152,16 @@
             <meta-data android:name="pin.next_up.4" android:resource="@xml/pin_next_up_4" />
             <meta-data android:name="pin.phone_info.2" android:resource="@xml/pin_phone_info_2" />
             <meta-data android:name="pin.phone_info.4" android:resource="@xml/pin_phone_info_4" />
+            <meta-data android:name="pin.speed_hud.2" android:resource="@xml/pin_speed_hud_2" />
+            <meta-data android:name="pin.speed_hud.4" android:resource="@xml/pin_speed_hud_4" />
+            <meta-data android:name="pin.speed_lcd.2" android:resource="@xml/pin_speed_lcd_2" />
+            <meta-data android:name="pin.speed_lcd.4" android:resource="@xml/pin_speed_lcd_4" />
+            <meta-data android:name="pin.speed_streaks.2" android:resource="@xml/pin_speed_streaks_2" />
+            <meta-data android:name="pin.speed_streaks.4" android:resource="@xml/pin_speed_streaks_4" />
+            <meta-data android:name="pin.speed_terminal.2" android:resource="@xml/pin_speed_terminal_2" />
+            <meta-data android:name="pin.speed_terminal.4" android:resource="@xml/pin_speed_terminal_4" />
+            <meta-data android:name="pin.speed_world.2" android:resource="@xml/pin_speed_world_2" />
+            <meta-data android:name="pin.speed_world.4" android:resource="@xml/pin_speed_world_4" />
             <meta-data android:name="pin.steps.2" android:resource="@xml/pin_steps_2" />
             <meta-data android:name="pin.steps.4" android:resource="@xml/pin_steps_4" />
             <meta-data android:name="pin.steps_columns.2" android:resource="@xml/pin_steps_columns_2" />

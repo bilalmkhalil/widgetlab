@@ -137,7 +137,7 @@ move like ColorOS 17.
 | **Countdown** | Days to a date you choose, one lit tick for each |
 | **Next up** | The next calendar event, how long until it, and the rest of the day |
 | **Data usage** | Mobile data this month, and where it is heading |
-| **Network speed** | Download and upload over the last minute |
+| **Network speed** | Download and upload now and over the last minute, in six styles: Waves, Head-up display, Terminal, LCD bars, Phone and world, and Streaks |
 | **World clock** | Up to four cities, each under its own sky |
 | **City clock** | A dial for each of your cities, dark where it is night, with its day and how far away its time is |
 | **Clock** | A clock with moving hands in five styles: Weather, Marks, Roman, Digits and Alarm, which shows your next alarm |
@@ -278,7 +278,9 @@ leaves the phone.
 - **Tap for the weather or the calendar.** Tap the weather in any widget to open your phone's weather app: Today, Rain and hours, and the clocks. Tap Month to open the calendar.
 - **Steps in three styles.** The Steps widget is redrawn. Walk shows your last hours with distance, time and calories, Columns the week in tall bars, and Stairs the week as a climb.
 - **Days in a row.** Walk counts the days you have met your goal, one after the other.
+- **Network speed in six styles.** Beside the waves come a Head-up display as in films, a Terminal with the last minute in dots, LCD bars that light up, your Phone and the world with data on its way between them, and Streaks of light that run by. Pick one on the widget's page.
 - Fixed: after a search was closed, the big title could lie on top of the widgets
+- Fixed: Steps could count thousands or millions of steps too many. Days with impossible counts are removed
 
 <details>
 <summary>Earlier releases</summary>

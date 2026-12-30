@@ -14,7 +14,9 @@ Every release of WidgetLab, newest first. How the version number is chosen: [doc
 - **Tap for the weather or the calendar.** Tap the weather in any widget to open your phone's weather app: Today, Rain and hours, and the clocks. Tap Month to open the calendar.
 - **Steps in three styles.** The Steps widget is redrawn. Walk shows your last hours with distance, time and calories, Columns the week in tall bars, and Stairs the week as a climb.
 - **Days in a row.** Walk counts the days you have met your goal, one after the other.
+- **Network speed in six styles.** Beside the waves come a Head-up display as in films, a Terminal with the last minute in dots, LCD bars that light up, your Phone and the world with data on its way between them, and Streaks of light that run by. Pick one on the widget's page.
 - Fixed: after a search was closed, the big title could lie on top of the widgets
+- Fixed: Steps could count thousands or millions of steps too many. Days with impossible counts are removed
 
 ## 0.7.8.2 (2026-12-30)
 

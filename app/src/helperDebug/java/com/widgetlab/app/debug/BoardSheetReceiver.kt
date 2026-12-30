@@ -142,7 +142,18 @@ class BoardSheetReceiver : BroadcastReceiver() {
             month(2026, 8, 30, java.time.DayOfWeek.MONDAY, busy),
             month(2026, 9, 30, java.time.DayOfWeek.SATURDAY, busy.take(0) + MonthProvider.Event(1, "Trip to the mountains", java.time.LocalDate.of(2026, 9, 28).atStartOfDay(), java.time.LocalDate.of(2026, 10, 4).atStartOfDay(), true, 0)),
         ).map { MonthData.values(it).entries.first().toPair() }
-        return Presets.monthStyles.associate { it.second.id to months } + Presets.memoryStyles.associate { it.second.id to memory } + Presets.stepsStyles.associate { it.second.id to walked } + Presets.storageStyles.associate { it.second.id to filled } + mapOf(
+        val fast = SpeedData.SAMPLE
+        val speeds = listOf(
+            fast,
+            fast.copy(down = "62", up = "20", downUnit = "Kbps", upUnit = "Kbps", downs = List(60) { 0.05f + it % 3 * 0.02f }.dropLast(1) + 0.062f, ups = List(60) { 0.02f }, net = tr("Mobile"), tick = 11),
+            // Four figures, and only the first seconds of them.
+            fast.copy(down = "1240", up = SpeedProvider.rate(96.4f).first, downs = fast.downs.take(11).map { it * 12 } + 1240f, ups = fast.ups.take(11).map { it * 5 } + 96.4f, tick = 12),
+            fast.copy(down = "0", up = "0", downUnit = "Kbps", upUnit = "Kbps", downs = emptyList(), ups = emptyList(), tick = 0),
+            // Fast a moment ago and quiet now, each in its own unit.
+            fast.copy(down = SpeedProvider.rate(1.4f).first, up = "386", upUnit = "Kbps", downs = fast.downs.dropLast(6) + listOf(40f, 12f, 4f, 2f, 1.6f, 1.4f), ups = fast.ups.dropLast(4) + listOf(4f, 1f, 0.5f, 0.386f), tick = 25),
+            SpeedData(false, "0", "0", "Kbps", "Kbps", last = tr("Last online {0}", "1:52pm"), lastAt = "1:52pm"),
+        ).map { SpeedData.values(it).entries.first().toPair() }
+        return Presets.speedStyles.drop(1).associate { it.second.id to speeds } + Presets.monthStyles.associate { it.second.id to months } + Presets.memoryStyles.associate { it.second.id to memory } + Presets.stepsStyles.associate { it.second.id to walked } + Presets.storageStyles.associate { it.second.id to filled } + mapOf(
             "hours" to listOf(
                 one("hours.data", h, HoursData(null, listOf(18, 18, 17, 16, 15, 15, 14, 13, 13, 12, 12, 11), listOf(5, 15, 55, 80, 90, 75, 45, 15, 5, 5, 0, 0), labels, tr("Rain from {0}", "4pm"), tr("Dry by {0}", "9pm"))),
                 one("hours.data", h, HoursData(null, listOf(8, 8, 9, 10, 11, 12, 13, 13, 14, 15, 15, 16), List(12) { 0 }, labels, tr("No rain"), tr("until {0}", "2am"))),

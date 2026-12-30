@@ -37,11 +37,11 @@ class BoardCheckReceiver : BroadcastReceiver() {
         check("first reading counts nothing", sp.getInt("d_2026-12-24", -1), 0)
         StepsProvider.add(ctx, 53_000, day.plusHours(2))
         check("then what is new", sp.getInt("d_2026-12-24", -1), 3_000)
-        StepsProvider.add(ctx, 400, day.plusHours(4))
+        StepsProvider.add(ctx, 400, day.plusHours(4), sp.getInt("boot", 0) + 1)
         check("a restart starts from zero", sp.getInt("d_2026-12-24", -1), 3_400)
-        StepsProvider.add(ctx, 8_600, day.plusHours(6))
+        StepsProvider.add(ctx, 8_600, day.plusHours(6), sp.getInt("boot", 0))
         check("the goal met is a day in a row", StepsProvider.read(ctx, day.plusHours(6)).streak, 1)
-        StepsProvider.add(ctx, 9_000, day.plusDays(1))
+        StepsProvider.add(ctx, 9_000, day.plusDays(1), sp.getInt("boot", 0))
         check("a new day starts its own count", sp.getInt("d_2026-12-25", -1), 400)
         sp.edit().clear().apply()
 
@@ -75,6 +75,39 @@ class BoardCheckReceiver : BroadcastReceiver() {
         check("a new day has its own minutes", read(25, 0, 5).minutes, 1)
         check("the hours go on through midnight", read(25, 0, 5).hours.last() , 100)
         check("an old day is not in the week", read(25, 0, 5).days, listOf(-1, -1, -1, -1, -1, 1_600, 100))
+        sp.edit().clear().apply()
+
+        // A counter that goes back without the phone being switched off.
+        fun today() = sp.getInt("d_2026-12-24", -1)
+        StepsProvider.add(ctx, 127_400, at(24, 9))
+        StepsProvider.add(ctx, 127_500, at(24, 9, 5))
+        StepsProvider.add(ctx, 127_497, at(24, 9, 6))
+        check("a few steps back add nothing", today(), 100)
+        StepsProvider.add(ctx, 127_500, at(24, 9, 7))
+        check("nor do they count twice", today(), 100)
+        StepsProvider.add(ctx, 127_520, at(24, 9, 8))
+        check("and it goes on from there", today(), 120)
+        StepsProvider.add(ctx, 0, at(24, 9, 9))
+        StepsProvider.add(ctx, 127_530, at(24, 9, 10))
+        check("a zero for a moment is not a walk", today(), 120)
+        StepsProvider.add(ctx, 127_630, at(24, 9, 12))
+        check("and the next steps count", today(), 220)
+        repeat(50) { StepsProvider.add(ctx, 127_630L - it % 2, at(24, 9, 13)) }
+        check("fifty wrong readings, still the same", today(), 220)
+        sp.edit().clear().apply()
+
+        // What the versions before made of it, as found on a phone.
+        val ten = java.time.LocalDateTime.of(2026, 12, 24, 9, 0).atZone(java.time.ZoneId.systemDefault()).toEpochSecond() / 600
+        sp.edit().putLong("total", 127_927).putLong("at", ten * 600).putInt("d_2026-12-24", 4_072_013).putInt("m_2026-12-24", 911_630)
+            .putInt("d_2026-12-23", 30_355_309).putInt("d_2026-12-22", 7_000).putInt("streak", 5).putString("streak_day", "2026-12-24")
+            .putString("recent", "${ten - 3}:64,${ten - 2}:508660,${ten - 1}:112").apply()
+        read(24, 9, 1).let {
+            check("days of millions go, the others stay", it.days.takeLast(3), listOf(7_000, -1, 176))
+            check("with their time and their run", listOf(it.minutes, it.streak), listOf(1, 0))
+            check("and their hours", it.hours.sum(), 176)
+        }
+        StepsProvider.add(ctx, 128_027, at(24, 9, 10))
+        check("then it counts on", today(), 276)
         sp.edit().clear().apply()
 
         val gb = 1_000_000_000L

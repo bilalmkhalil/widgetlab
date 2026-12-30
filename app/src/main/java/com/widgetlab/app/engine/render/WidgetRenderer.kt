@@ -687,7 +687,8 @@ internal class LayoutEngine(
             }
             GraphicKind.SKY_DIAL -> drawSkyDial(g, c, x, y, w, h)
             GraphicKind.HOURS, GraphicKind.COUNTDOWN, GraphicKind.NEXT_UP, GraphicKind.DATA_USAGE,
-            GraphicKind.NET_SPEED, GraphicKind.WORLD_CLOCK, GraphicKind.TOGGLES, GraphicKind.MUSIC, GraphicKind.PHONE, GraphicKind.MONTH, GraphicKind.MONTH_FLIP,
+            GraphicKind.NET_SPEED, GraphicKind.SPEED_HUD, GraphicKind.SPEED_TERMINAL, GraphicKind.SPEED_LCD, GraphicKind.SPEED_WORLD, GraphicKind.SPEED_STREAKS,
+            GraphicKind.WORLD_CLOCK, GraphicKind.TOGGLES, GraphicKind.MUSIC, GraphicKind.PHONE, GraphicKind.MONTH, GraphicKind.MONTH_FLIP,
             GraphicKind.BATTERY_RIBBON, GraphicKind.BATTERY_SKYLINE, GraphicKind.BATTERY_RING, GraphicKind.BATTERY_BANDS,
             GraphicKind.BATTERY_UNTIL, GraphicKind.BATTERY_FIGURES,
             GraphicKind.STEPS_WALK, GraphicKind.STEPS_COLUMNS, GraphicKind.STEPS_STAIRS,

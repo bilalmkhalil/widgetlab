@@ -12,6 +12,7 @@ import android.hardware.SensorManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import androidx.core.content.ContextCompat
 import com.widgetlab.app.engine.Lang
 import com.widgetlab.app.engine.PerLanguage
@@ -112,12 +113,50 @@ object StepsProvider : DataProvider, SensorEventListener {
         add(ctx, total, at)
     }
 
+    /** How often the phone has been switched on: the counter starts from zero each time. */
+    private fun boots(ctx: Context) = Settings.Global.getInt(ctx.contentResolver, Settings.Global.BOOT_COUNT, 0)
+
+    /**
+     * What is new in a reading of [total] after one of [last], [seconds] later. A counter that went
+     * back without the phone being [restarted] has not started over: some take a few steps back,
+     * and some give a wrong number for a moment. And nobody walks more than so many steps a second.
+     */
+    internal fun fresh(last: Long, total: Long, seconds: Long, restarted: Boolean): Int {
+        val new = if (last < 0) 0L else if (total >= last) total - last else if (restarted) total else 0L
+        return if (new <= min(seconds.coerceAtLeast(0L) * FASTEST + 50, MOST_AT_ONCE)) new.toInt() else 0
+    }
+
+    /** Up to 0.7.8.2 a counter that took a step back was added as a whole, which made days of millions. Those go. */
+    private fun mend(sp: SharedPreferences, today: LocalDate) {
+        val wrong = sp.all.filter { (k, v) -> k.startsWith("d_") && (v as? Int ?: 0) > MOST_A_DAY }.keys
+        if (wrong.isEmpty()) return
+        val pieces = recent(sp).filterValues { it <= PIECE_S * FASTEST }
+        sp.edit().apply {
+            wrong.forEach { remove(it); remove("m_" + it.drop(2)) }
+            // Of today, what is known to be right.
+            if ("d_$today" in wrong) {
+                val start = seconds(today.atStartOfDay()) / PIECE_S
+                pieces.filterKeys { it >= start }.values.sum().let { putInt("d_$today", it); putInt("m_$today", (it * STEP_S).toInt()) }
+            }
+            putString("recent", pieces.entries.sortedBy { it.key }.joinToString(",") { "${it.key}:${it.value}" })
+            // Counted again from the days that are left.
+            remove("streak")
+            remove("streak_day")
+        }.apply()
+    }
+
     @Synchronized
-    internal fun add(ctx: Context, total: Long, at: LocalDateTime) {
+    internal fun add(ctx: Context, total: Long, at: LocalDateTime, boot: Int = boots(ctx)) {
         val sp = prefs(ctx)
-        val last = sp.getLong("total", -1L)
-        val fresh = (if (last < 0) 0L else if (total >= last) total - last else total).toInt()
         val date = at.toLocalDate()
+        mend(sp, date)
+        val last = sp.getLong("total", -1L)
+        val restarted = sp.getInt("boot", boot) != boot
+        // Before the time was kept, any time may have passed.
+        val since = if (sp.contains("at")) seconds(at) - sp.getLong("at", 0L) else Long.MAX_VALUE / FASTEST / 2
+        val fresh = fresh(last, total, since, restarted)
+        // A few steps back: counted on from the highest, or they would count twice on the way up again.
+        val back = !restarted && total < last && total > last / 2 && last - total < 1_000
         val before = sp.getInt("d_$date", 0)
         val after = before + fresh
         val now = seconds(at)
@@ -127,7 +166,8 @@ object StepsProvider : DataProvider, SensorEventListener {
         val walked = min(now - from, (fresh * STEP_S).toLong()).toInt()
         val run = streak(sp, date, after, BoardOptions.stepGoal(ctx))
         sp.edit().apply {
-            putLong("total", total)
+            putLong("total", if (back) last else total)
+            putInt("boot", boot)
             putLong("at", now)
             putInt("d_$date", after)
             // Days counted before the time was: about as long as so many steps take.
@@ -213,9 +253,11 @@ object StepsProvider : DataProvider, SensorEventListener {
         out.board(KEY, read(context, LocalDateTime.now()))
     }
 
+    @Synchronized
     internal fun read(ctx: Context, now: LocalDateTime): StepsData {
         val sp = prefs(ctx)
         val today = now.toLocalDate()
+        mend(sp, today)
         val week = (6 downTo 0).map { today.minusDays(it.toLong()) }
         val days = week.map { sp.getInt("d_$it", -1) }
         return StepsData(
@@ -232,6 +274,10 @@ object StepsProvider : DataProvider, SensorEventListener {
 
     /** How long a step takes on a walk, at a hundred to the minute. */
     private const val STEP_S = 0.6f
+    /** More steps a second than a runner takes, more in one go than a day of hiking, and more than any day has. */
+    private const val FASTEST = 4L
+    private const val MOST_AT_ONCE = 60_000L
+    private const val MOST_A_DAY = 100_000
     private const val PIECE_S = 600L
     private const val PIECES_KEPT = 48
     /** Steps handed over after longer than this are taken to be from the end of it. */

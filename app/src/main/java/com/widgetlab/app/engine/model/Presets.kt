@@ -552,9 +552,19 @@ object Presets {
         "data_usage", phrase("Data usage"), GraphicKind.DATA_USAGE, "{usage.data}",
         phrase("Mobile data used this month. If the dots cross the dashed line, you will run out."),
     )
-    private val speed = board(
-        "net_speed", phrase("Network speed"), GraphicKind.NET_SPEED, "{speed.data}",
-        phrase("What your connection is doing now. Download is above the middle, upload below it."),
+    private fun speed(id: String, kind: GraphicKind) = board(
+        id, phrase("Network speed"), kind, "{speed.data}",
+        phrase("What your connection is doing now, and over the last minute. In six styles: waves, a head-up display, a terminal, bars, your phone and the world, or trails of light."),
+    )
+
+    /** The first still has the id of the widget's first design, so that those on a Home screen stay. */
+    val speedStyles: List<Pair<String, WidgetDesign>> = listOf(
+        phrase("Waves") to speed("net_speed", GraphicKind.NET_SPEED),
+        phrase("Head-up display") to speed("speed_hud", GraphicKind.SPEED_HUD),
+        phrase("Terminal") to speed("speed_terminal", GraphicKind.SPEED_TERMINAL),
+        phrase("LCD bars") to speed("speed_lcd", GraphicKind.SPEED_LCD),
+        phrase("Phone and world") to speed("speed_world", GraphicKind.SPEED_WORLD),
+        phrase("Streaks") to speed("speed_streaks", GraphicKind.SPEED_STREAKS),
     )
     private val worldClock = board(
         "world_clock", phrase("World clock"), GraphicKind.WORLD_CLOCK, "{clock.data}",
@@ -657,7 +667,7 @@ object Presets {
     )
 
     /** The widgets that come in styles, each with the names of its own. The first is the usual one, and the one in [all]. */
-    val styled: List<List<Pair<String, WidgetDesign>>> = listOf(batteryStyles, monthStyles, storageStyles, memoryStyles, stepsStyles, clockStyles, weatherClockStyles)
+    val styled: List<List<Pair<String, WidgetDesign>>> = listOf(batteryStyles, monthStyles, storageStyles, memoryStyles, stepsStyles, speedStyles, clockStyles, weatherClockStyles)
 
     /** The styles of the widget that [id] is one of, or null for one that has none. */
     fun stylesOf(id: String) = styled.firstOrNull { s -> s.any { it.second.id == id } }
@@ -668,7 +678,7 @@ object Presets {
 
     val all: List<WidgetDesign> = listOf(
         battery, today, music, month, storageStyles[0].second, memoryStyles[0].second, phone, system, cores, moon,
-        hours, countdown, nextUp, usage, speed, worldClock, stepsStyles[0].second, toggles,
+        hours, countdown, nextUp, usage, speedStyles[0].second, worldClock, stepsStyles[0].second, toggles,
         clockStyles[0].second, weatherClockStyles[0].second, cityClock,
     )
 }

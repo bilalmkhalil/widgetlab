@@ -227,6 +227,9 @@ enum class GraphicKind {
      */
     HOURS, COUNTDOWN, NEXT_UP, DATA_USAGE, NET_SPEED, WORLD_CLOCK, TOGGLES,
 
+    /** The Network speed widget's other styles, drawn the same way by SpeedPainter from `speed.data`. */
+    SPEED_HUD, SPEED_TERMINAL, SPEED_LCD, SPEED_WORLD, SPEED_STREAKS,
+
     /** The song that is playing, drawn the same way by MusicPainter from `music.data`. */
     MUSIC,
 

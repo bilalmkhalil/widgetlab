@@ -53,6 +53,17 @@ class BoardSvgReceiver : BroadcastReceiver() {
                     BoardPainter(c, w, h, WidgetRenderer.boardPalette(context, id, mode), mode == "blur", oneRow = row).draw(kind, month)
                     File(dir, "$name.svg").writeText(c.svg(w, h))
                 }
+                // Network speed's other styles the same way: moving fast, and with nothing to connect to.
+                val speeds = BoardSheetReceiver.samples().getValue("speed_hud")
+                for ((_, design) in Presets.speedStyles.drop(1)) for ((i, json) in listOf(speeds.first(), speeds.last()).map { it.second }.withIndex()) for (mode in listOf("dark", "light", "blur"))
+                    for ((size, w, row) in listOf(Triple("4x2", 597.63f, false), Triple("3x2", 434.84f, false), Triple("2x2", 272.06f, false), Triple("4x1", 597.63f, true), Triple("3x1", 434.84f, true), Triple("2x1", 272.06f, true))) {
+                        val name = "${design.id}_${i}_${mode}_$size"
+                        val h = if (row) BoardPainter.ONE else BoardPainter.TWO
+                        val c = SvgCanvas(name)
+                        BoardPainter(c, w, h, WidgetRenderer.boardPalette(context, design.id, mode), mode == "blur", oneRow = row)
+                            .draw((design.root as Element.Column).children.filterIsInstance<Element.Graphic>().first().kind, json)
+                        File(dir, "$name.svg").writeText(c.svg(w, h))
+                    }
                 val clocks = (Presets.clockStyles + Presets.weatherClockStyles).map { it.second } + Presets.find("city_clock")!!
                 for (design in clocks) for (mode in listOf("dark", "light", "blur")) for ((size, px) in listOf("4x2" to 1050f, "2x2" to 478f)) {
                     val name = "${design.id}_0_${mode}_$size"
@@ -89,7 +100,7 @@ private fun switches(samples: List<Pair<String, String>>): List<String> {
 
 /** A canvas that writes down the few things the boards draw with, as SVG. */
 private class SvgCanvas(private val id: String) : Canvas(Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)) {
-    private class Level { val out = StringBuilder(); var opens = 0; var mark = 0 }
+    private class Level { val out = StringBuilder(); var opens = 0; var mark = 0; var soft = false }
 
     private val levels = ArrayDeque<Level>().apply { add(Level()) }
     private val defs = StringBuilder()
@@ -113,10 +124,15 @@ private class SvgCanvas(private val id: String) : Canvas(Bitmap.createBitmap(8, 
         open("<g opacity=\"${f(alpha / 255f)}\">")
         return super.save()
     }
+    override fun saveLayerAlpha(bounds: RectF?, alpha: Int): Int = saveLayerAlpha(0f, 0f, 0f, 0f, alpha)
     override fun restore() {
         val l = levels.removeLast()
         repeat(l.opens) { l.out.append("</g>") }
-        out.append(l.out)
+        if (l.soft) {
+            val k = next()
+            defs.append("<filter id=\"$k\" filterUnits=\"userSpaceOnUse\" x=\"-50\" y=\"-50\" width=\"900\" height=\"500\"><feGaussianBlur stdDeviation=\"6\"></feGaussianBlur></filter>")
+            out.append("<g filter=\"url(#$k)\">").append(l.out).append("</g>")
+        } else out.append(l.out)
         super.restore()
     }
     override fun translate(dx: Float, dy: Float) { open("<g transform=\"translate(${f(dx)} ${f(dy)})\">"); super.translate(dx, dy) }
@@ -148,8 +164,20 @@ private class SvgCanvas(private val id: String) : Canvas(Bitmap.createBitmap(8, 
         return "url(#$k)"
     }
 
+    private fun radial(s: RadialGradient): String {
+        val k = next()
+        val colors = (field(s, "mColorLongs") as LongArray).map { Color.toArgb(it) }
+        val stops = field(s, "mPositions") as FloatArray? ?: FloatArray(colors.size) { it / (colors.size - 1f) }
+        fun at(name: String) = f(field(s, name) as Float)
+        defs.append("<radialGradient id=\"$k\" gradientUnits=\"userSpaceOnUse\" cx=\"${at("mX")}\" cy=\"${at("mY")}\" r=\"${at("mRadius")}\">${colors.indices.joinToString("") { "<stop offset=\"${f(stops[it])}\" stop-color=\"${hex(colors[it])}\"${alpha(colors[it], "stop-opacity")}></stop>" }}</radialGradient>")
+        return "url(#$k)"
+    }
+
     private fun style(p: Paint): String {
         val s = p.shader
+        // A light thrown by a shape is drawn in a layer of its own, which is blurred as one.
+        if (p.maskFilter != null) levels.last().soft = true
+        if (s is RadialGradient) return " fill=\"${radial(s)}\""
         if (s is LinearGradient) return gradient(s).let {
             if (p.style == Paint.Style.STROKE) " fill=\"none\" stroke=\"$it\" stroke-width=\"${f(p.strokeWidth)}\"" else " fill=\"$it\""
         }
@@ -201,7 +229,10 @@ private class SvgCanvas(private val id: String) : Canvas(Bitmap.createBitmap(8, 
         val s = text.replace("&", "&amp;").replace("<", "&lt;")
         // Set narrower, round the point it is drawn from.
         val thin = if (paint.textScaleX != 1f) " transform=\"translate(${f(x)} 0) scale(${f(paint.textScaleX)} 1) translate(${f(-x)} 0)\"" else ""
-        val face = if (paint.typeface === PhoneFonts.roman) " font-family=\"Noto Serif, serif\"" else ""
-        out.append("<text$thin$face x=\"${f(x)}\" y=\"${f(y)}\" font-size=\"${f(paint.textSize)}\" font-weight=\"${paint.typeface?.weight ?: 400}\"$anchor$ls${style(paint)}>$s</text>")
+        val mono = paint.typeface === PhoneFonts.mono
+        val face = if (mono) " font-family=\"Roboto Mono, monospace\"" else if (paint.typeface === PhoneFonts.roman) " font-family=\"Noto Serif, serif\"" else ""
+        // It has one weight; the line round its letters says which it stands for.
+        val weight = if (!mono) paint.typeface?.weight ?: 400 else if (paint.strokeWidth > paint.textSize * 0.03f) 700 else 500
+        out.append("<text$thin$face x=\"${f(x)}\" y=\"${f(y)}\" font-size=\"${f(paint.textSize)}\" font-weight=\"$weight\"$anchor$ls${style(paint)}>$s</text>")
     }
 }
