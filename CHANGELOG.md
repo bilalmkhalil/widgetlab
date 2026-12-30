@@ -2,6 +2,20 @@
 
 Every release of WidgetLab, newest first. How the version number is chosen: [docs/VERSIONING.md](docs/VERSIONING.md).
 
+## 0.7.9 (2026-12-30)
+
+- **Your own phone.** The Phone widget is new. It shows the real picture of the phone it is on, fetched from the site of OPPO, OnePlus or realme. Beside it are its memory, storage, screen and system.
+- **The colour you have.** Pick the colour of your phone on the Phone page, from those its maker shows it in.
+- **Storage in three styles.** The Storage widget is redrawn. Pick Marker, Hanging icons or Scale on its page.
+- **What fills your storage.** Storage shows how much your apps, photos, videos, music, files and the system take, in the colours of ColorOS. It needs Usage access, which you switch on from its page.
+- **Memory in three styles.** The Memory widget is redrawn, and turns orange when memory is full. Memory map shows what your apps and the system take, block by block. Circuit is a chip with its lines lighting up, and Slots four memory sticks.
+- **Your month and its events.** The Month widget is redrawn as a calendar page with today in a blue circle. Beside it are this month's events from your phone's calendar, each in its calendar's colour. It needs calendar access, which its page asks for.
+- **Month on a flip calendar.** Month has a second style: today's date on two flip cards, like the ones on a wall, with your next events beside it. Pick it on the Month page.
+- **Tap for the weather or the calendar.** Tap the weather in any widget to open your phone's weather app: Today, Rain and hours, and the clocks. Tap Month to open the calendar.
+- **Steps in three styles.** The Steps widget is redrawn. Walk shows your last hours with distance, time and calories, Columns the week in tall bars, and Stairs the week as a climb.
+- **Days in a row.** Walk counts the days you have met your goal, one after the other.
+- Fixed: after a search was closed, the big title could lie on top of the widgets
+
 ## 0.7.8.2 (2026-12-30)
 
 - Fixed: widgets were cut at the left and right on some phones, such as the OnePlus 12. They now fit OnePlus, OPPO and realme phones of any screen size

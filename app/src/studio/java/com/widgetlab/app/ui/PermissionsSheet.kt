@@ -60,14 +60,14 @@ internal enum class Access(private val english: String, private val reason: Stri
         phrase("Approximate location"), phrase("Weather in Today, Rain\u00A0and\u00A0hours and the clocks. Sent only to the weather service."),
         Manifest.permission.ACCESS_COARSE_LOCATION,
     ),
-    CALENDAR(phrase("Calendar"), phrase("Your next event in Next\u00A0up. Stays on this phone."), Manifest.permission.READ_CALENDAR),
+    CALENDAR(phrase("Calendar"), phrase("Your events in Month and Next\u00A0up. Stays on this phone."), Manifest.permission.READ_CALENDAR),
     STEPS(phrase("Physical activity"), phrase("The step count in Steps. Stays on this phone."), Manifest.permission.ACTIVITY_RECOGNITION),
 
     NEARBY(phrase("Nearby devices"), phrase("Your earbuds and watch in Battery"), Manifest.permission.BLUETOOTH_CONNECT),
 
     // Android has no question for these three, only a switch in its Settings.
     MEDIA(phrase("Notification access"), phrase("What is playing, in Music. No notification is read. Opens Android's Settings."), null),
-    USAGE(phrase("Usage access"), phrase("Your mobile data in Data\u00A0usage. Opens Android's Settings."), null),
+    USAGE(phrase("Usage access"), phrase("Your mobile data in Data\u00A0usage, and what fills the phone in Storage. Opens Android's Settings."), null),
     SILENCE(phrase("Do Not Disturb"), phrase("Lets Toggles silence the phone. Opens Android's Settings."), null);
 
     val title get() = tr(english)

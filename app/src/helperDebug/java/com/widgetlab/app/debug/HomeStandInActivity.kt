@@ -13,10 +13,16 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.RemoteViews
 import android.widget.ScrollView
+import com.widgetlab.app.engine.store.BoardOptions
+import com.widgetlab.app.engine.data.PhonePicture
 import com.widgetlab.app.engine.AppSettings
 import com.widgetlab.app.engine.WidgetLook
 import com.widgetlab.app.engine.data.DataRegistry
+import com.widgetlab.app.engine.data.MemoryData
+import com.widgetlab.app.engine.data.MonthData
 import com.widgetlab.app.engine.data.MusicProvider
+import com.widgetlab.app.engine.data.StepsData
+import com.widgetlab.app.engine.data.StorageData
 import com.widgetlab.app.engine.model.Presets
 import com.widgetlab.app.widget.MusicFeed
 import com.widgetlab.app.widget.ToggleViews
@@ -63,6 +69,14 @@ class HomeStandInActivity : Activity() {
         intent.getStringExtra("look")?.let { AppSettings.setLook(this, WidgetLook.valueOf(it)) }
         val design = Presets.find(intent.getStringExtra("design")) ?: Presets.all.last()
         com.widgetlab.app.engine.data.CityWeather.wanted = { design.id == Presets.WEATHER_CLOCK_TWO_ID }
+        // `--es model CPH2825`: the Phone widget as on that phone, its picture fetched as there.
+        com.widgetlab.app.engine.data.StorageProvider.wanted = { Presets.stylesOf(design.id) == Presets.storageStyles }
+        com.widgetlab.app.engine.data.PhonePicture.wanted = { design.id == Presets.PHONE_ID }
+        intent.getStringExtra("model")?.let { com.widgetlab.app.engine.data.PhonePicture.model = it }
+        // `--es colour https://…`: as if that one had been picked in WidgetLab.
+        intent.getStringExtra("colour")?.let { BoardOptions.setPhoneColour(this, PhonePicture.model, it) }
+        // `--es check OPPO`: every phone of that maker in the list, looked up on its site.
+        intent.getStringExtra("check")?.let { PhoneListReceiver.check(applicationContext, it) }
         // Every size it can be dragged to, the usual two first.
         // `--ez drag true`: each goes through all the sizes, one after the other, as under a finger.
         val drag = intent.getBooleanExtra("drag", false)
@@ -91,7 +105,17 @@ class HomeStandInActivity : Activity() {
                 val sizes = all.indices.map { all[(it + turned) % all.size] }
                 val t0 = SystemClock.elapsedRealtimeNanos()
                 // As the helper does it: the Music widget reads the player alone.
-                val values = if (design.id == Presets.MUSIC_ID) HashMap<String, String>().also { MusicProvider.collect(this, it) } else DataRegistry.collect(this)
+                val values = if (design.id == Presets.MUSIC_ID) HashMap<String, String>().also { MusicProvider.collect(this, it) } else DataRegistry.collect(this).let { v ->
+                    // With `--es model`, the rest of that phone too: `--es name "OPPO Reno15 5G"`.
+                    val name = intent.getStringExtra("name")?.trim('\'') ?: return@let v
+                    val like = v + PinPictureReceiver.READINGS + mapOf(
+                        "device.name" to name, "device.short_name" to name.substringAfter(' '), "device.os" to "ColorOS 17.0", "storage.total" to "512 GB",
+                        "device.chip" to "Qualcomm SM7750",
+                    )
+                    v + (com.widgetlab.app.engine.data.PhoneProvider.KEY to com.widgetlab.app.engine.data.PhoneProvider.of(like, com.widgetlab.app.engine.data.PhonePicture.stamp(this)))
+                }
+                    // `--ez sample true`: the made-up readings, for what a simulator has no sensor or access for.
+                    .let { v -> if (intent.getBooleanExtra("sample", false)) v + PinPictureReceiver.READINGS + StorageData.sampleValues + StepsData.sampleValues + MemoryData.sampleValues + MonthData.sampleValues + com.widgetlab.app.engine.data.ClocksData.sampleValues else v }
                 val t1 = SystemClock.elapsedRealtimeNanos()
                 val views = sizes.mapIndexed { i, s ->
                     s to WidgetUpdater.build(this, -100 - i, design, values, reported = home.reported(s.columns, s.rows), mayTick = made && WidgetUpdater.mayTick(-100 - i) && !(drag && step <= all.size && turned != 0), mayRest = made && !drag)

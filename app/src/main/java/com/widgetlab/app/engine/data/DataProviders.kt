@@ -1,6 +1,5 @@
 package com.widgetlab.app.engine.data
 
-import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -34,6 +33,7 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.ln
+import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
@@ -47,8 +47,8 @@ interface DataProvider {
 }
 
 object DataRegistry {
-    val providers: List<DataProvider> = listOf(TimeProvider, ProgressProvider, BatteryProvider, DeviceProvider, SystemProvider, CpuProvider, MoonProvider, WeatherProvider,
-        CountdownProvider, CalendarProvider, UsageProvider, SpeedProvider, StepsProvider, WorldClockProvider, ClocksProvider, TogglesProvider, MusicProvider)
+    val providers: List<DataProvider> = listOf(TimeProvider, ProgressProvider, BatteryProvider, DeviceProvider, MemoryProvider, PhoneProvider, StorageProvider, SystemProvider, CpuProvider, MoonProvider, WeatherProvider,
+        CountdownProvider, CalendarProvider, MonthProvider, UsageProvider, SpeedProvider, StepsProvider, WorldClockProvider, ClocksProvider, TogglesProvider, MusicProvider)
 
     /** All available keys with descriptions. */
     val catalog: Map<String, String> get() = providers.fold(emptyMap()) { acc, p -> acc + p.keys }
@@ -322,11 +322,6 @@ object DeviceProvider : DataProvider {
         "storage.free_unit" to "Free storage, the unit alone (GB)",
         "storage.total" to "Total storage",
         "storage.used_pct" to "Storage used %",
-        "ram.free" to "Available memory",
-        "ram.used" to "Memory in use",
-        "ram.total" to "Total memory",
-        "ram.used_pct" to "Memory used %",
-        "ram.state" to "One word for how busy memory is (relaxed / busy / full)",
         "net.type" to "Wi-Fi / Mobile data / Offline",
         "net.operator" to "Mobile network name, or the connection type",
         "net.icon" to "Icon name for the connection (wifi / signal)",
@@ -386,20 +381,6 @@ object DeviceProvider : DataProvider {
         out["storage.total"] = storageSize(total)
         out["storage.used_pct"] = if (total > 0) ((total - free) * 100 / total).toString() else "0"
 
-        val mi = ActivityManager.MemoryInfo()
-        context.getSystemService(ActivityManager::class.java).getMemoryInfo(mi)
-        out["ram.free"] = Formatter.formatShortFileSize(context, mi.availMem)
-        out["ram.used"] = Formatter.formatShortFileSize(context, mi.totalMem - mi.availMem)
-        out["ram.total"] = ramSize(mi)
-        val ramPct = if (mi.totalMem > 0) ((mi.totalMem - mi.availMem) * 100 / mi.totalMem).toInt() else 0
-        out["ram.used_pct"] = ramPct.toString()
-        out["ram.state"] = when {
-            mi.lowMemory || ramPct >= 90 -> trAbout("memory", "full")
-            ramPct >= 70 -> trAbout("memory", "busy")
-            ramPct >= 45 -> trAbout("memory", "steady")
-            else -> trAbout("memory", "relaxed")
-        }
-
         val cm = context.getSystemService(ConnectivityManager::class.java)
         val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
         out["net.type"] = when {
@@ -439,33 +420,16 @@ object DeviceProvider : DataProvider {
      * round up to the next power of two (238 GB usable -> 256 GB, 0.95 TB -> 1 TB).
      */
     private fun storageSize(bytes: Long): String {
-        val gb = bytes / 1_000_000_000.0
-        if (gb < 1) return "${(bytes / 1_000_000)} MB"
-        val boxed = 2.0.pow(ceil(ln(gb) / ln(2.0))).toLong()
-        return if (boxed >= 1024) "${boxed / 1024} TB" else "$boxed GB"
+        if (bytes < 1_000_000_000L) return "${(bytes / 1_000_000)} MB"
+        val boxed = storageGb(bytes)
+        return if (boxed >= 1000 && boxed % 1000 == 0) "${boxed / 1000} TB" else "$boxed GB"
     }
 
-    /**
-     * RAM as printed on the box: what's usable (the kernel keeps some, 11.8 GB on a 12 GB
-     * phone) rounded up to the nearest size phones are sold with; RAM isn't always a power of
-     * two (6, 12, 24 GB). Android 14+ also offers advertisedMem, but makers fill it in loosely
-     * (ColorOS says 16 GB on a 12 GB Reno 15, counting part of its "RAM expansion" swap), so
-     * it's only used when it is close to the real memory.
-     */
-    private fun ramSize(mi: ActivityManager.MemoryInfo): String {
-        val sizes = listOf(0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0, 8.0, 10.0, 12.0, 16.0, 18.0, 20.0, 24.0, 32.0, 48.0, 64.0)
-        val usable = mi.totalMem / 1_073_741_824.0
-        val physical = sizes.firstOrNull { it >= usable } ?: ceil(usable)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && mi.advertisedMem > 0) {
-            // In GiB or GB, depending on the maker; either way next to one of the usual sizes.
-            val said = sizes.minBy { kotlin.math.abs(it - mi.advertisedMem / 1_073_741_824.0) }
-            if (said >= usable && said <= physical) return gbLabel(said)
-        }
-        return gbLabel(physical)
+    /** The same in GB, where a TB is a thousand of them. */
+    internal fun storageGb(bytes: Long): Int {
+        val boxed = 2.0.pow(ceil(ln(max(1.0, bytes / 1_000_000_000.0)) / ln(2.0))).toInt()
+        return if (boxed >= 1024) boxed / 1024 * 1000 else boxed
     }
-
-    private fun gbLabel(gb: Double): String =
-        if (gb == Math.floor(gb)) "${gb.toLong()} GB" else String.format(Lang.locale, "%.1f GB", gb)
 }
 
 /**
@@ -772,7 +736,7 @@ object SystemProvider : DataProvider {
 
 /** A system property, read through Android's hidden accessor; null if unavailable. */
 @android.annotation.SuppressLint("PrivateApi")
-private fun systemProperty(name: String): String? = runCatching {
+internal fun systemProperty(name: String): String? = runCatching {
     Class.forName("android.os.SystemProperties")
         .getMethod("get", String::class.java)
         .invoke(null, name) as? String

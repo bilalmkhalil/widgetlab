@@ -69,6 +69,11 @@ import com.widgetlab.app.engine.data.ClockData
 import com.widgetlab.app.engine.data.ClocksData
 import com.widgetlab.app.engine.data.ClocksProvider
 import com.widgetlab.app.engine.data.MusicData
+import com.widgetlab.app.engine.data.PhoneProvider
+import com.widgetlab.app.engine.data.StepsData
+import com.widgetlab.app.engine.data.MemoryData
+import com.widgetlab.app.engine.data.MonthData
+import com.widgetlab.app.engine.data.StorageData
 import com.widgetlab.app.engine.data.TogglesData
 import com.widgetlab.app.engine.model.Presets
 import com.widgetlab.app.engine.model.WidgetDesign
@@ -79,6 +84,10 @@ import com.widgetlab.app.engine.render.ToggleLayout
 import com.widgetlab.app.engine.render.WidgetRenderer
 import com.widgetlab.app.widget.WidgetSizes
 import com.widgetlab.app.update.WhatsNew
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 import com.itos.coui.text.Text as CouiText
@@ -93,6 +102,17 @@ import com.widgetlab.app.engine.trAbout
  */
 internal fun pictureOf(change: String): (@Composable (CouiPageColors) -> Unit)? = when (change) {
     "WidgetLab in Polish" -> { c -> LanguagePicture(c) }
+
+    "Your own phone" -> { c -> PhonePicture(c) }
+    "The colour you have" -> { c -> PhoneColoursPicture(c) }
+    "Storage in three styles" -> { c -> ThreeStylesPicture(Presets.storageStyles, StorageData.sampleValues, c) }
+    "What fills your storage" -> { c -> StorageKindsPicture(c) }
+    "Memory in three styles" -> { c -> ThreeStylesPicture(Presets.memoryStyles, MemoryData.sampleValues, c) }
+    "Your month and its events" -> { c -> MonthPicture(c) }
+    "Month on a flip calendar" -> { c -> FlipPicture(c) }
+    "Tap for the weather or the calendar" -> { c -> TapsPicture(c) }
+    "Steps in three styles" -> { c -> ThreeStylesPicture(Presets.stepsStyles, StepsData.sampleValues, c) }
+    "Days in a row" -> { c -> StreakPicture(c) }
 
     "City clock" -> { c -> CitiesPicture(c) }
     "Clock in five styles" -> { c -> ClocksPicture(c) }
@@ -146,6 +166,119 @@ private fun LanguagePicture(colors: CouiPageColors) = Stage {
         }
     }
 }
+
+/** The Phone widget with the picture of this very phone, or the drawing while there is none. */
+@Composable
+private fun PhonePicture(colors: CouiPageColors) = Stage {
+    val ctx = LocalContext.current
+    val values by produceState(phoneSample("")) {
+        // Right after an update it is still on its way.
+        repeat(20) {
+            val photo = withContext(Dispatchers.IO) { com.widgetlab.app.engine.data.PhonePicture.stamp(ctx.applicationContext) }
+            if (photo.isNotEmpty()) {
+                value = phoneSample(photo)
+                return@produceState
+            }
+            delay(1_000L)
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Tile(Presets.phone, 4, 2, values, colors, Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Tile(Presets.phone, 2, 2, values, colors, Modifier.weight(1f))
+            Tile(Presets.phone, 2, 1, values, colors, Modifier.weight(1f))
+        }
+    }
+}
+
+/** The first style wide, the other two under it. */
+@Composable
+private fun ThreeStylesPicture(styles: List<Pair<String, WidgetDesign>>, values: Map<String, String>, colors: CouiPageColors) = Stage {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Tile(styles[0].second, 4, 2, values, colors, Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            for ((_, design) in styles.drop(1)) Tile(design, 2, 2, values, colors, Modifier.weight(1f))
+        }
+    }
+}
+
+/** The same widget without Usage access and with it. */
+@Composable
+private fun StorageKindsPicture(colors: CouiPageColors) = Stage {
+    val before = remember { StorageData.values(StorageData.SAMPLE.copy(parts = emptyList())) }
+    val design = Presets.storageStyles[1].second
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Tile(design, 4, 1, before, colors, Modifier.fillMaxWidth())
+        Tile(design, 4, 2, StorageData.sampleValues, colors, Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun MonthPicture(colors: CouiPageColors) = Stage {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Tile(Presets.month, 4, 2, MonthData.sampleValues, colors, Modifier.fillMaxWidth())
+        Tile(Presets.month, 4, 1, MonthData.sampleValues, colors, Modifier.fillMaxWidth())
+    }
+}
+
+/** Month in its second style. */
+@Composable
+private fun FlipPicture(colors: CouiPageColors) = Stage {
+    val flip = Presets.monthStyles[1].second
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Tile(flip, 4, 2, MonthData.sampleValues, colors, Modifier.fillMaxWidth())
+        Tile(flip, 4, 1, MonthData.sampleValues, colors, Modifier.fillMaxWidth())
+    }
+}
+
+/** Widgets that open an app: the weather's and the calendar's. */
+@Composable
+private fun TapsPicture(colors: CouiPageColors) = Stage {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Tile(Presets.weatherClockStyles[0].second, 2, 2, ClocksData.sampleValues, colors, Modifier.weight(1f))
+        Tile(Presets.month, 2, 2, MonthData.sampleValues, colors, Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun StreakPicture(colors: CouiPageColors) = Stage {
+    val met = remember { StepsData.values(StepsData.SAMPLE.copy(steps = 8_240, streak = 25, minutes = 79)) }
+    Tile(Presets.stepsStyles[0].second, 4, 1, met, colors, Modifier.fillMaxWidth())
+}
+
+/** Phones in a few colours, the second of them picked. */
+@Composable
+private fun PhoneColoursPicture(colors: CouiPageColors) = Stage {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        for ((i, c) in listOf(0xFF2F3338, 0xFF5B8DEF, 0xFF6FAE93, 0xFFB79BD8).map { Color(it) }.withIndex()) {
+            Box(
+                Modifier.border(2.dp, if (i == 1) Color.White else Color.Transparent, RoundedCornerShape(16.dp)).padding(9.dp),
+            ) {
+                Canvas(Modifier.size(40.dp, 84.dp)) {
+                    drawRoundRect(c, cornerRadius = androidx.compose.ui.geometry.CornerRadius(9.dp.toPx()))
+                    val s = 18.dp.toPx()
+                    drawRoundRect(
+                        Color.White.copy(alpha = 0.22f), androidx.compose.ui.geometry.Offset(4.dp.toPx(), 4.dp.toPx()),
+                        androidx.compose.ui.geometry.Size(s, s), androidx.compose.ui.geometry.CornerRadius(5.5.dp.toPx()),
+                    )
+                    for ((x, y) in listOf(0.3f to 0.3f, 0.7f to 0.3f, 0.3f to 0.7f)) {
+                        drawCircle(Color.White.copy(alpha = 0.85f), 2.6.dp.toPx(), androidx.compose.ui.geometry.Offset(4.dp.toPx() + s * x, 4.dp.toPx() + s * y))
+                    }
+                }
+            }
+        }
+    }
+}
+
+internal fun phoneSample(photo: String) = mapOf(
+    PhoneProvider.KEY to PhoneProvider.of(
+        mapOf(
+            "device.short_name" to tr("Your phone"), "device.chip" to "Snapdragon", "device.os" to "ColorOS 17",
+            "ram.total" to "12 GB", "storage.total" to "256 GB", "device.refresh" to "120 Hz",
+        ),
+        photo,
+    ),
+)
 
 @Composable
 private fun CitiesPicture(colors: CouiPageColors) = Stage {
@@ -591,7 +724,6 @@ internal val ALONE by PerLanguage {
 
 internal val ONE_ROW by PerLanguage {
     mapOf(
-        "ram.total" to "12 GB", "ram.used" to "6.8 GB", "ram.free" to "5.2 GB", "ram.used_pct" to "57", "ram.state" to trAbout("memory", "relaxed"),
         "sky.phase" to "Midday", "sky.body" to "sun", "sky.pos" to "0.6200", "sky.tone" to "midday|midday|0",
         "weather.state" to "ok", "weather.temp" to "18", "weather.unit" to "C", "weather.sky" to trAbout("sky", "Sunny"),
         "weather.humidity" to "52%", "weather.aqi" to "45", "weather.aqi_label" to trAbout("air", "Good"),
@@ -607,5 +739,5 @@ internal val ONE_ROW by PerLanguage {
                 ),
             ),
         ),
-    )
+    ) + MemoryData.sampleValues
 }

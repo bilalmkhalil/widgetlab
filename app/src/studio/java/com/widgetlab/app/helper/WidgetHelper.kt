@@ -12,6 +12,7 @@ import com.widgetlab.app.BuildConfig
 import com.widgetlab.app.bridge.Bridge
 import com.widgetlab.app.engine.Lang
 import com.widgetlab.app.engine.data.DataRegistry
+import com.widgetlab.app.engine.data.PhoneProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -112,7 +113,11 @@ object WidgetHelper {
      */
     fun values(ctx: Context, cities: Boolean = false): Map<String, String> {
         val b = call(ctx, Bridge.VALUES, Bundle().apply { putBoolean(Bridge.CITIES, cities) }) ?: return DataRegistry.collect(ctx)
-        return b.keySet().associateWith { b.getString(it).orEmpty() }
+        // The phone's picture is a file, which each app has its own of: this names WidgetLab's.
+        return HashMap<String, String>().apply {
+            for (k in b.keySet()) put(k, b.getString(k).orEmpty())
+            runCatching { PhoneProvider.collect(ctx.applicationContext, this) }
+        }
     }
 
     fun holds(ctx: Context, permission: String) =

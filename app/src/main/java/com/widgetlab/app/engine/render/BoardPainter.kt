@@ -1,5 +1,6 @@
 package com.widgetlab.app.engine.render
 
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
@@ -23,10 +24,14 @@ import com.widgetlab.app.engine.data.ClockData
 import com.widgetlab.app.engine.data.ClocksData
 import com.widgetlab.app.engine.data.CountdownData
 import com.widgetlab.app.engine.data.HoursData
+import com.widgetlab.app.engine.data.MemoryData
+import com.widgetlab.app.engine.data.MonthData
 import com.widgetlab.app.engine.data.MusicData
 import com.widgetlab.app.engine.data.NextUpData
+import com.widgetlab.app.engine.data.PhoneData
 import com.widgetlab.app.engine.data.SpeedData
 import com.widgetlab.app.engine.data.StepsData
+import com.widgetlab.app.engine.data.StorageData
 import com.widgetlab.app.engine.data.TogglesData
 import com.widgetlab.app.engine.data.UsageData
 import com.widgetlab.app.engine.data.hourLabel
@@ -96,8 +101,8 @@ object ToggleLayout {
 }
 
 /**
- * The eight boards drawn as one piece: Hours, Countdown, Next up, Data usage, Network speed,
- * Steps, World clock and Toggles. Each is drawn in the units of its design: a tile 288 tall for
+ * The boards drawn as one piece: Hours, Countdown, Next up, Data usage, Network speed,
+ * World clock and Toggles, and those with a painter of their own. Each is drawn in the units of its design: a tile 288 tall for
  * two rows of cells, 110 for one, and as wide as the widget makes it, all scaled to the real
  * size at once. Text is placed by its ink (cap tops and baselines), so every gap is the
  * padding and nothing else.
@@ -132,7 +137,7 @@ internal class BoardPainter(
     internal val light = !pal.dark
     internal val fg = pal.fg
     internal val fg2 = pal.fg2
-    private val acc = if (clear) Color.WHITE else pal.accent
+    internal val acc = if (clear) Color.WHITE else pal.accent
     private val onAcc = if (clear) 0xFF17345C.toInt() else Color.WHITE
     private val track = when { clear -> 0x33FFFFFF; light -> 0x14141413; else -> 0x1FFFFFFF }
     private val slate = when { clear -> 0xFFC9D8EA.toInt(); light -> 0xFF64748B.toInt(); else -> 0xFF8CA6C4.toInt() }
@@ -147,12 +152,19 @@ internal class BoardPainter(
                 GraphicKind.NEXT_UP -> nextUp(BoardJson.decodeFromString(NextUpData.serializer(), json))
                 GraphicKind.DATA_USAGE -> usage(BoardJson.decodeFromString(UsageData.serializer(), json))
                 GraphicKind.NET_SPEED -> speed(BoardJson.decodeFromString(SpeedData.serializer(), json))
-                GraphicKind.STEPS -> steps(BoardJson.decodeFromString(StepsData.serializer(), json))
+                GraphicKind.STEPS_WALK, GraphicKind.STEPS_COLUMNS, GraphicKind.STEPS_STAIRS ->
+                    BoardJson.decodeFromString(StepsData.serializer(), json).let { d -> d.ask?.let { ask(it) } ?: StepsPainter(this, d, kind).draw() }
+                GraphicKind.STORAGE_MARKER, GraphicKind.STORAGE_HANGING, GraphicKind.STORAGE_SCALE ->
+                    StoragePainter(this, BoardJson.decodeFromString(StorageData.serializer(), json), kind).draw()
+                GraphicKind.MEMORY_MAP, GraphicKind.MEMORY_CIRCUIT, GraphicKind.MEMORY_SLOTS ->
+                    MemoryPainter(this, BoardJson.decodeFromString(MemoryData.serializer(), json), kind).draw()
                 GraphicKind.WORLD_CLOCK -> clock(BoardJson.decodeFromString(ClockData.serializer(), json))
                 GraphicKind.TOGGLES -> toggles(BoardJson.decodeFromString(TogglesData.serializer(), json))
                 GraphicKind.MUSIC -> BoardJson.decodeFromString(MusicData.serializer(), json).let { d ->
                     d.ask?.let { ask(it) } ?: MusicPainter(this, d, still).draw()
                 }
+                GraphicKind.MONTH, GraphicKind.MONTH_FLIP -> MonthPainter(this, BoardJson.decodeFromString(MonthData.serializer(), json), kind).draw()
+                GraphicKind.PHONE -> PhonePainter(this, BoardJson.decodeFromString(PhoneData.serializer(), json)).draw()
                 GraphicKind.BATTERY_RIBBON, GraphicKind.BATTERY_SKYLINE, GraphicKind.BATTERY_RING, GraphicKind.BATTERY_BANDS,
                 GraphicKind.BATTERY_UNTIL, GraphicKind.BATTERY_FIGURES ->
                     BatteryPainter(this, BoardJson.decodeFromString(BatteryData.serializer(), json), kind).draw()
@@ -255,6 +267,27 @@ internal class BoardPainter(
         shader = LinearGradient(0f, y0, 0f, y1, fade(color, from), fade(color, to), Shader.TileMode.CLAMP)
     }
 
+    /** [block] drawn on a grid [grid] units wide that is [size] wide here: how the small symbols are written. */
+    internal inline fun on(x: Float, y: Float, size: Float, grid: Float = 24f, block: () -> Unit) {
+        c.save()
+        c.translate(x, y)
+        c.scale(size / grid, size / grid)
+        block()
+        c.restore()
+    }
+
+    /**
+     * The soft light a coloured shape throws on a dark tile: [block] draws the shape with the paints
+     * it is handed, blurred by [reach]. Nothing on a light tile or on glass, which light up nothing.
+     */
+    internal inline fun glow(reach: Float, strength: Float, block: ((Int) -> Paint) -> Unit) {
+        if (clear || light) return
+        val soft = BlurMaskFilter(reach / 0.577f, BlurMaskFilter.Blur.NORMAL)
+        c.saveLayerAlpha(null, (255 * strength).roundToInt())
+        block { color -> Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; maskFilter = soft } }
+        c.restore()
+    }
+
     /** Draws [block] fading in from nothing over the first [over] units right of [x0]. */
     internal fun fadeIn(x0: Float, over: Float, block: () -> Unit) {
         val all = RectF(x0, 0f, w, h)
@@ -335,7 +368,7 @@ internal class BoardPainter(
         }
     }
 
-    private fun wrap(s: String, size: Float, room: Float, most: Int, weight: Int = 400): List<String> {
+    internal fun wrap(s: String, size: Float, room: Float, most: Int, weight: Int = 400): List<String> {
         val out = ArrayList<String>()
         var line = ""
         for (word in s.split(' ')) {
@@ -754,62 +787,6 @@ internal class BoardPainter(
             c.drawPath(curve(ups, within = true), stroke(slate, 2.2f))
         }
         if (strip) fadeIn(x0, (w - x0) * 0.2f, chart) else chart()
-    }
-
-    // ---------------------------------------------------------------- steps
-
-    private fun steps(d: StepsData) {
-        d.ask?.let { return ask(it) }
-        var x0 = p
-        val x1 = w - p
-        val y0: Float
-        val y1: Float
-        val gap: Float
-        if (two) {
-            val avg = wide && d.average.isNotEmpty()
-            val base = if (w >= 400f) head(d.value, d.a, d.b, ra = if (avg) d.average else "", rb = if (avg) tr("this week") else "")
-            else stack(d.value, d.a, d.b)
-            y0 = base + if (w >= 400f) 24f else 18f
-            y1 = h - p - SMALL * CAP - 13f
-            gap = if (wide) 12f else 8f
-        } else if (strip) {
-            x0 = rowHead(d.value, d.a, d.b) + 24f
-            if (x1 - x0 < 85f) return
-            y0 = p
-            y1 = h - p
-            gap = if (wide) 8f else 5f
-        } else {
-            val base = p + MINI * CAP
-            val used = figure(d.value, "", p, base, MINI)
-            text(tr("of {0}", d.goalText), w - p, base, BODY, fg2, align = Paint.Align.RIGHT, room = w - 2 * p - used - 10f)
-            y0 = base + 13f
-            y1 = h - p
-            gap = 7f
-        }
-        val bw = (x1 - x0 - gap * 6) / 7f
-        val r = if (two) 13f else 9f
-        val tall = y1 - y0
-        d.days.forEachIndexed { i, v ->
-            val x = x0 + i * (bw + gap)
-            val f = (v / d.goal.toFloat()).coerceIn(0f, 1f)
-            val today = i == 6
-            box(x, y0, bw, tall, r, track)
-            if (f > 0f) {
-                // Filled inside the column's own outline, so a low day keeps its rounded foot.
-                val fill = max(min(bw, 2 * r), tall * f)
-                box(x, y1 - fill, bw, fill, r, if (today) acc else fade(acc, 0.45f))
-            }
-            if (f >= 1f && (two || strip) && bw >= 18f) {
-                val cx = x + bw / 2f
-                val cy = y0 + if (two) 20f else 16f
-                val z = if (two) 7f else 6f
-                val ink = when { clear -> 0xFF17345C.toInt(); light && !today -> 0xFF0E3F8F.toInt(); else -> Color.WHITE }
-                c.drawPath(Path().apply {
-                    moveTo(cx - z, cy); rLineTo(z * 0.7f, z * 0.7f); rLineTo(z * 1.2f, -z * 1.3f)
-                }, stroke(ink, 3f))
-            }
-            if (two) text(d.letters[i], x + bw / 2f, h - p, SMALL, if (today) fg else fg2, if (today) 600 else 400, Paint.Align.CENTER)
-        }
     }
 
     // ---------------------------------------------------------------- world clock

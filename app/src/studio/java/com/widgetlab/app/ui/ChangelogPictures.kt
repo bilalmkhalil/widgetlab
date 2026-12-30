@@ -47,14 +47,15 @@ import com.widgetlab.app.engine.data.NextEvent
 import com.widgetlab.app.engine.data.NextUpData
 import com.widgetlab.app.engine.data.SpeedData
 import com.widgetlab.app.engine.data.StepsData
+import com.widgetlab.app.engine.data.MemoryData
+import com.widgetlab.app.engine.data.MonthData
+import com.widgetlab.app.engine.data.StorageData
 import com.widgetlab.app.engine.data.ToggleItem
 import com.widgetlab.app.engine.data.TogglesData
 import com.widgetlab.app.engine.data.UsageData
 import com.widgetlab.app.engine.model.Presets
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.time.format.TextStyle
 import kotlin.math.sin
 import com.itos.coui.text.Text as CouiText
 import com.widgetlab.app.engine.Lang
@@ -429,14 +430,13 @@ private val READINGS: Map<String, String> by PerLanguage {
         ),
         board("usage.data", UsageData.serializer(), UsageData(value = "6.2", a = tr("of {0}", "10 GB"), b = tr("{0} today", "412 MB"), ra = tr("Heading for {0}", "7.7 GB"), rb = trCount(7, "Resets in {0} day", "Resets in {0} days"), series = used, at = 24.6f, days = 31, limit = 10f, end = 7.7f)),
         board("speed.data", SpeedData.serializer(), SpeedData(true, "24.6", "3.1", downs = wave, ups = wave.reversed().map { it / 8 }, via = tr("{0} · last minute", "Wi-Fi"), total = "1.8 GB " + tr("since midnight"))),
-        board("steps.data", StepsData.serializer(), StepsData(value = "6,482", a = tr("{0} to go", "1,518"), b = tr("Goal {0}", "8,000"), days = listOf(7210, 9350, 5120, 8040, 6900, 8610, 6482), letters = listOf(6, 7, 1, 2, 3, 4, 5).map { DayOfWeek.of(it).getDisplayName(TextStyle.NARROW_STANDALONE, Lang.locale).uppercase(Lang.locale) }, average = tr("{0} a day", "7,387"))),
         toggles(1, 1, 0),
         "storage.total" to "256 GB", "storage.used" to "118 GB", "storage.used_pct" to "46", "storage.free_value" to "138", "storage.free_unit" to "GB",
         "device.short_name" to tr("Your phone"), "device.name" to tr("Your phone"), "device.brand" to "OPPO", "device.chip" to "Snapdragon",
         "device.os" to "ColorOS 17", "device.android" to "Android 17", "device.patch" to said("LLL yyyy", 11, 1), "device.refresh" to "120 Hz",
         "device.screen" to "1256 × 2760", "device.uptime" to tr("{0}d {1}h", 3, 4),
         "weather.morning" to "11°", "weather.midday" to "18°", "weather.night" to "9°", "battery.temp_short" to "31°C",
-        "progress.month_days_left" to "16", "progress.month_days_word" to trCount(16, "day left", "days left"), "date.day" to "15", "date.days_in_month" to "31", "date.month" to said("LLLL", 12, 15).capital(), "date.month_short" to said("LLL", 12, 15), "date.weekday" to said("cccc", 12, 15).capital(),
+        "date.day" to "15", "date.days_in_month" to "31", "date.month" to said("LLLL", 12, 15).capital(), "date.month_short" to said("LLL", 12, 15), "date.weekday" to said("cccc", 12, 15).capital(),
         "date.weekday_short" to said("ccc", 12, 15), "date.year" to "2026", "date.day_of_year" to "349", "date.days_in_year" to "365", "date.week" to "51",
         "moon.phase" to "180", "moon.phase_prev" to "944", "moon.phase_next" to "417", "moon.name" to tr("Waxing Crescent"), "moon.name_short" to tr("Crescent"),
         "moon.lit" to "29%", "moon.age" to trCount(5.3, "{0} days", "{0} days", String.format(Lang.locale, "%.1f", 5.3)), "moon.next" to tr("Full Moon"), "moon.next_date" to tr("{0} at {1}", date(12, 24), "1:28"), "moon.next_short" to said("d MMM", 12, 24),
@@ -447,5 +447,5 @@ private val READINGS: Map<String, String> by PerLanguage {
         "system.load" to "24", "system.load_name" to "CPU", "system.load_icon" to "cpu", "thermal.status" to trAbout("phone", "Warm"), "thermal.pct" to "38",
     ) + (0 until 8).flatMap { i ->
         listOf("cpu.core$i" to load(i).substringAfterLast(','), "cpu.cap$i" to (if (i < 4) "1.80" else if (i < 7) "2.40" else "2.80"), "cpu.hist$i" to load(i))
-    }
+    } + phoneSample("") + StorageData.sampleValues + StepsData.sampleValues + MemoryData.sampleValues + MonthData.sampleValues
 }

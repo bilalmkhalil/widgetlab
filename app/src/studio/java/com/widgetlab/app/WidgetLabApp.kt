@@ -18,6 +18,8 @@ class WidgetLabApp : Application() {
         // Once per process, before any Compose UI.
         Coui.initialize(defaultStyle = CouiMaterial3Style())
         Lang.load(this)
+        // Shown on its first page already, so it is there by the time its widget is looked at.
+        com.widgetlab.app.engine.data.PhonePicture.wanted = { true }
         AppUpdate.load(this)
         UpdateCheckWorker.schedule(this)
     }

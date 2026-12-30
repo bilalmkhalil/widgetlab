@@ -4,6 +4,26 @@ import android.Manifest
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import com.widgetlab.app.engine.data.PhoneColour
+import com.widgetlab.app.engine.data.PhonePicture
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -91,12 +111,12 @@ internal fun BoardOptionsCard(designId: String, resumeTick: Int, colors: CouiPag
             }
         }
         "countdown" -> Group(colors = colors) { CountdownOptions(ctx, colors, changed) }
-        "next_up" -> {
+        "next_up", in Presets.monthStyles.map { it.second.id } -> {
             var allowed by remember(resumeTick) { mutableStateOf(WidgetHelper.holds(ctx, Manifest.permission.READ_CALENDAR)) }
             if (!allowed) Group(colors = colors) {
                 Permission(
                     Manifest.permission.READ_CALENDAR, tr("Allow calendar access"), colors,
-                    tr("Show your next event"), tr("Your calendar is read on this phone and never sent anywhere."),
+                    if (designId == "next_up") tr("Show your next event") else tr("Show your events"), tr("Your calendar is read on this phone and never sent anywhere."),
                 ) { allowed = it; if (it) scope.launch { WidgetHelper.granted(ctx) } }
             }
         }
@@ -124,7 +144,14 @@ internal fun BoardOptionsCard(designId: String, resumeTick: Int, colors: CouiPag
                 BoardOptions.setDataResetDay(ctx, day); changed()
             })
         }
-        "steps" -> Group(colors = colors) {
+        in Presets.storageStyles.map { it.second.id } -> {
+            val allowed = remember(resumeTick) { WidgetHelper.hasUsageAccess(ctx) }
+            if (!allowed) Group(colors = colors) {
+                Note(tr("Show what fills your storage"), tr("Switch on Usage access in Android's Settings. The widget reads how much apps, photos, videos, music and files take, never what they are."), colors)
+                GroupButton(tr("Open Usage access")) { openUsageAccess(ctx) }
+            }
+        }
+        in Presets.stepsStyles.map { it.second.id } -> Group(colors = colors) {
             var allowed by remember(resumeTick) { mutableStateOf(WidgetHelper.holds(ctx, Manifest.permission.ACTIVITY_RECOGNITION)) }
             if (!allowed) Permission(
                 Manifest.permission.ACTIVITY_RECOGNITION, tr("Allow physical activity"), colors,
@@ -135,6 +162,10 @@ internal fun BoardOptionsCard(designId: String, resumeTick: Int, colors: CouiPag
                 goal += by * 500
                 BoardOptions.setStepGoal(ctx, goal); changed()
             })
+            if (designId == Presets.stepsStyles[0].second.id) {
+                Divider()
+                Note(tr("Distance, time and calories"), tr("Worked out from your steps, for a stride of 75 cm. Take them as a rough guide."), colors)
+            }
         }
         "world_clock" -> Group(colors = colors) {
             CityOptions(ctx, colors, tr("Smaller sizes show the first two cities."), changed)
@@ -173,6 +204,7 @@ internal fun BoardOptionsCard(designId: String, resumeTick: Int, colors: CouiPag
                 if (tried) GroupButton(tr("App settings")) { openHelperInfo(ctx) }
             }
         }
+        Presets.PHONE_ID -> Group(colors = colors) { PhoneOptions(ctx, colors, changed) }
         Presets.TOGGLES_ID -> Group(colors = colors) { ToggleOptions(ctx, resumeTick, colors, changed) }
     }
 }
@@ -393,6 +425,65 @@ private fun CityOptions(ctx: Context, colors: CouiPageColors, note: String, chan
         },
         material = null,
     )
+}
+
+// ---------------------------------------------------------------- the phone's colour
+
+/** The phone in every colour it is made in, from its maker's site. No phone says which one it is. */
+@Composable
+private fun PhoneOptions(ctx: Context, colors: CouiPageColors, changed: () -> Unit) {
+    var all by remember { mutableStateOf<List<Pair<PhoneColour, ImageBitmap>>?>(null) }
+    var reached by remember { mutableStateOf(true) }
+    var chosen by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        val got = withContext(Dispatchers.IO) { PhonePicture.all(ctx)?.map { (c, b) -> c to b.asImageBitmap() } }
+        reached = got != null
+        chosen = PhonePicture.chosen(ctx)
+        all = got.orEmpty()
+    }
+    val list = all
+    Note(
+        tr("Colour of your phone"),
+        when {
+            list == null -> tr("Looking up your phone on its maker's site.")
+            !reached -> tr("Your phone could not be looked up. Check the internet connection and open this page again.")
+            list.isEmpty() -> tr("There is no picture of this phone on its maker's site, so the widget shows a drawing.")
+            list.size == 1 -> tr("The maker's site shows this phone in one colour only.")
+            else -> tr("A phone does not say which colour it is. Pick yours.")
+        },
+        colors,
+    )
+    if (list.isNullOrEmpty()) return
+    val blue = brandBlue()
+    Row(
+        Modifier.fillMaxWidth().selectableGroup().horizontalScroll(rememberScrollState())
+            .padding(start = CouiPageDefaults.rowPadding - 6.dp, end = CouiPageDefaults.rowPadding - 6.dp, bottom = 12.dp),
+    ) {
+        for ((c, picture) in list) {
+            val on = c.url == chosen
+            Column(
+                Modifier
+                    .clip(RoundedCornerShape(18.dp))
+                    .selectable(selected = on, role = Role.RadioButton) {
+                        chosen = c.url
+                        BoardOptions.setPhoneColour(ctx, PhonePicture.model, c.url)
+                        changed()
+                    }
+                    .padding(6.dp).width(92.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    Modifier.fillMaxWidth().height(108.dp)
+                        .border(2.dp, if (on) blue else Color.Transparent, RoundedCornerShape(16.dp)).padding(10.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Image(picture, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
+                Spacer(Modifier.height(6.dp))
+                CouiText(
+                    text = c.shown, kind = CouiTextKind.GroupTitle, color = if (on) blue else colors.summary, maxLines = 2, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
 }
 
 // ---------------------------------------------------------------- toggles

@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -236,9 +237,16 @@ private fun HomeScreen(resumeTick: Int, onLanguage: (String) -> Unit) {
     val settingsScroll = rememberScrollState()
     val aboutScroll = rememberScrollState()
     val changelogScroll = rememberLazyListState()
-    // 17.0.0 only ships the canScroll overload; the one that binds a ScrollableState is newer.
-    // The bar follows the page through the nested-scroll connection below either way.
-    val galleryBar = CouiTopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    // The bar follows the page through the nested-scroll connection below. The widgets page also
+    // tells it whether the list has left its top, so closing a search never opens the big title
+    // over a scrolled list. Canvas and Slider don't use the list, so there it always may fold.
+    val galleryPlace = remember(galleryScroll) {
+        object : ScrollableState by galleryScroll {
+            override val canScrollForward get() = viewMode != ViewMode.LIST || galleryScroll.canScrollForward
+            override val canScrollBackward get() = viewMode == ViewMode.LIST && galleryScroll.canScrollBackward
+        }
+    }
+    val galleryBar = CouiTopAppBarDefaults.exitUntilCollapsedScrollBehavior(galleryPlace)
     val detailBar = CouiTopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val settingsBar = CouiTopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val aboutBar = CouiTopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -270,13 +278,30 @@ private fun HomeScreen(resumeTick: Int, onLanguage: (String) -> Unit) {
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     val search = rememberCouiSearchBarState(searchOpen)
     var query by rememberSaveable { mutableStateOf("") }
+    // Where the list stood when the search was opened. Left alone, the grid holds on to the first
+    // result when the filter goes, and lands on that widget's row under the opening title.
+    var placeIndex by rememberSaveable { mutableIntStateOf(0) }
+    var placeOffset by rememberSaveable { mutableIntStateOf(0) }
+    fun search(text: String) {
+        if (text == query) return
+        query = text
+        // Results start at their top; with no filter the list goes back to where it was.
+        if (text.isBlank()) galleryScroll.requestScrollToItem(placeIndex, placeOffset)
+        else galleryScroll.requestScrollToItem(0)
+    }
+    fun openSearch(open: Boolean) {
+        if (open && !searchOpen) {
+            placeIndex = galleryScroll.firstVisibleItemIndex
+            placeOffset = galleryScroll.firstVisibleItemScrollOffset
+        }
+        searchOpen = open
+        // Closing the bar drops the filter, so the grid is whole again.
+        if (!open) search("")
+    }
 
     BackHandler(enabled = searchOpen || openDesign != null || page != Page.WIDGETS) {
         when {
-            searchOpen -> {
-                searchOpen = false
-                query = ""
-            }
+            searchOpen -> openSearch(false)
             openDesign != null -> openDesign = null
             changelogOpen -> changelogOpen = false
             aboutOpen -> aboutOpen = false
@@ -312,12 +337,8 @@ private fun HomeScreen(resumeTick: Int, onLanguage: (String) -> Unit) {
                     SearchBar(
                         state = search,
                         query = query,
-                        onQueryChange = { query = it },
-                        // Closing the bar drops the filter, so the grid is whole again.
-                        onExpandedChange = {
-                            searchOpen = it
-                            if (!it) query = ""
-                        },
+                        onQueryChange = { search(it) },
+                        onExpandedChange = { openSearch(it) },
                         placeholder = tr("Search widgets"),
                         cancelText = tr("Cancel"),
                         clearDescription = tr("Clear the search"),

@@ -31,10 +31,10 @@ class BoardSvgReceiver : BroadcastReceiver() {
             try {
                 val kinds = mapOf(
                     "hours" to GraphicKind.HOURS, "countdown" to GraphicKind.COUNTDOWN, "next_up" to GraphicKind.NEXT_UP,
-                    "data_usage" to GraphicKind.DATA_USAGE, "net_speed" to GraphicKind.NET_SPEED, "steps" to GraphicKind.STEPS,
-                    "world_clock" to GraphicKind.WORLD_CLOCK, "toggles" to GraphicKind.TOGGLES,
+                    "data_usage" to GraphicKind.DATA_USAGE, "net_speed" to GraphicKind.NET_SPEED,
+                    "world_clock" to GraphicKind.WORLD_CLOCK, "toggles" to GraphicKind.TOGGLES, "month_dots" to GraphicKind.MONTH, "month_flip" to GraphicKind.MONTH_FLIP,
                 )
-                for ((id, samples) in BoardSheetReceiver.samples()) (if (id == "toggles") switches(samples) else samples.map { it.second }).forEachIndexed { i, json ->
+                for ((id, samples) in BoardSheetReceiver.samples()) if (id in kinds) (if (id == "toggles") switches(samples) else samples.map { it.second }).forEachIndexed { i, json ->
                     for (mode in listOf("dark", "light", "blur")) for ((size, px) in listOf("4x2" to 1050f, "2x2" to 478f)) {
                         val name = "${id}_${i}_${mode}_$size"
                         val w = px / 506f * BoardPainter.TWO
@@ -43,6 +43,15 @@ class BoardSvgReceiver : BroadcastReceiver() {
                         BoardPainter(c, w, BoardPainter.TWO, pal, mode == "blur", oneRow = false).draw(kinds.getValue(id), json)
                         File(dir, "$name.svg").writeText(c.svg(w, BoardPainter.TWO))
                     }
+                }
+                // Month at the sizes in between too: its events come and go with the width.
+                val month = BoardSheetReceiver.samples().getValue("month_dots").first().second
+                for ((id, kind) in listOf("month_dots" to GraphicKind.MONTH, "month_flip" to GraphicKind.MONTH_FLIP)) for (mode in listOf("dark", "light", "blur")) for ((size, w, row) in listOf(Triple("3x2", 434.84f, false), Triple("4x1", 597.63f, true), Triple("3x1", 434.84f, true), Triple("2x1", 272.06f, true))) {
+                    val name = "${id}_0_${mode}_$size"
+                    val h = if (row) BoardPainter.ONE else BoardPainter.TWO
+                    val c = SvgCanvas(name)
+                    BoardPainter(c, w, h, WidgetRenderer.boardPalette(context, id, mode), mode == "blur", oneRow = row).draw(kind, month)
+                    File(dir, "$name.svg").writeText(c.svg(w, h))
                 }
                 val clocks = (Presets.clockStyles + Presets.weatherClockStyles).map { it.second } + Presets.find("city_clock")!!
                 for (design in clocks) for (mode in listOf("dark", "light", "blur")) for ((size, px) in listOf("4x2" to 1050f, "2x2" to 478f)) {

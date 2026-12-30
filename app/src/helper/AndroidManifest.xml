@@ -12,7 +12,7 @@
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <!-- Steps: the phone's own step counter. -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
-    <!-- Data usage: mobile data totals. Switched on by hand in Settings, under Usage access. -->
+    <!-- Data usage: mobile data totals. Storage: how much apps and each kind of file take. Switched on by hand in Settings, under Usage access. -->
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
@@ -132,10 +132,16 @@
             <meta-data android:name="pin.day_arc.4" android:resource="@xml/pin_day_arc_4" />
             <meta-data android:name="pin.hours.2" android:resource="@xml/pin_hours_2" />
             <meta-data android:name="pin.hours.4" android:resource="@xml/pin_hours_4" />
+            <meta-data android:name="pin.memory_circuit.2" android:resource="@xml/pin_memory_circuit_2" />
+            <meta-data android:name="pin.memory_circuit.4" android:resource="@xml/pin_memory_circuit_4" />
+            <meta-data android:name="pin.memory_slots.2" android:resource="@xml/pin_memory_slots_2" />
+            <meta-data android:name="pin.memory_slots.4" android:resource="@xml/pin_memory_slots_4" />
             <meta-data android:name="pin.memory_ticks.2" android:resource="@xml/pin_memory_ticks_2" />
             <meta-data android:name="pin.memory_ticks.4" android:resource="@xml/pin_memory_ticks_4" />
             <meta-data android:name="pin.month_dots.2" android:resource="@xml/pin_month_dots_2" />
             <meta-data android:name="pin.month_dots.4" android:resource="@xml/pin_month_dots_4" />
+            <meta-data android:name="pin.month_flip.2" android:resource="@xml/pin_month_flip_2" />
+            <meta-data android:name="pin.month_flip.4" android:resource="@xml/pin_month_flip_4" />
             <meta-data android:name="pin.moon_phase.2" android:resource="@xml/pin_moon_phase_2" />
             <meta-data android:name="pin.moon_phase.4" android:resource="@xml/pin_moon_phase_4" />
             <meta-data android:name="pin.music.2" android:resource="@xml/pin_music_2" />
@@ -148,8 +154,16 @@
             <meta-data android:name="pin.phone_info.4" android:resource="@xml/pin_phone_info_4" />
             <meta-data android:name="pin.steps.2" android:resource="@xml/pin_steps_2" />
             <meta-data android:name="pin.steps.4" android:resource="@xml/pin_steps_4" />
+            <meta-data android:name="pin.steps_columns.2" android:resource="@xml/pin_steps_columns_2" />
+            <meta-data android:name="pin.steps_columns.4" android:resource="@xml/pin_steps_columns_4" />
+            <meta-data android:name="pin.steps_stairs.2" android:resource="@xml/pin_steps_stairs_2" />
+            <meta-data android:name="pin.steps_stairs.4" android:resource="@xml/pin_steps_stairs_4" />
+            <meta-data android:name="pin.storage_hanging.2" android:resource="@xml/pin_storage_hanging_2" />
+            <meta-data android:name="pin.storage_hanging.4" android:resource="@xml/pin_storage_hanging_4" />
             <meta-data android:name="pin.storage_ruler.2" android:resource="@xml/pin_storage_ruler_2" />
             <meta-data android:name="pin.storage_ruler.4" android:resource="@xml/pin_storage_ruler_4" />
+            <meta-data android:name="pin.storage_scale.2" android:resource="@xml/pin_storage_scale_2" />
+            <meta-data android:name="pin.storage_scale.4" android:resource="@xml/pin_storage_scale_4" />
             <meta-data android:name="pin.system_stats.2" android:resource="@xml/pin_system_stats_2" />
             <meta-data android:name="pin.system_stats.4" android:resource="@xml/pin_system_stats_4" />
             <meta-data android:name="pin.toggles.2" android:resource="@xml/pin_toggles_2" />

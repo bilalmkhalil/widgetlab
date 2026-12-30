@@ -62,5 +62,9 @@ object BoardOptions {
     fun setTogglePair(ctx: Context, pair: List<String>) =
         prefs(ctx).edit().putString("toggle_pair", pair.joinToString("|")).apply()
 
+    /** The colour picked for the phone in the Phone widget: "model|the picture's address", or empty. */
+    fun phoneColour(ctx: Context): String = prefs(ctx).getString("phone_colour", null).orEmpty()
+    fun setPhoneColour(ctx: Context, model: String, url: String) = prefs(ctx).edit().putString("phone_colour", "$model|$url").apply()
+
     private val DEFAULT_CITIES = listOf("home", "New York", "London", "Tokyo")
 }

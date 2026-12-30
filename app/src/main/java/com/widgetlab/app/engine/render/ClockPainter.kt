@@ -7,6 +7,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.Shader
 import androidx.core.graphics.ColorUtils
 import com.widgetlab.app.engine.data.ClocksData
@@ -81,6 +82,10 @@ internal class ClockPainter(private val b: BoardPainter, private val d: ClocksDa
         two -> d.cities.take(if (wide) 4 else if (small) 1 else 3)
         else -> d.cities.take(if (small) 1 else 2)
     }
+
+    /** Where the weather was drawn, for the Home screen to take taps on it. Filled by [draw]. */
+    val skies = ArrayList<RectF>()
+    private fun saw(x: Float, base: Float, width: Float, cap: Float) { skies += RectF(x, base - cap, x + width, base) }
 
     fun draw(hands: Boolean) {
         when (kind) {
@@ -230,6 +235,7 @@ internal class ClockPainter(private val b: BoardPainter, private val d: ClocksDa
         if (draw) {
             if (pic > 0f) icons.draw(s.code, s.day, x, base - cap / 2f, tall)
             b.text(says, x + pic + gap, base, fit, color, weight)
+            saw(x, base, pic + gap + b.width(says, fit, weight), cap)
         }
         return pic + gap + b.width(says, fit, weight)
     }
@@ -246,7 +252,8 @@ internal class ClockPainter(private val b: BoardPainter, private val d: ClocksDa
             val cap = size * CAP
             val pic = SkyIcon.width(s.code, cap * 1.4f)
             icons.draw(s.code, s.day, cx - 3f - pic, base - cap / 2f, cap * 1.4f)
-            b.text(degrees(s), cx + 6.3f, base, size, color, 600)
+            val n = b.text(degrees(s), cx + 6.3f, base, size, color, 600)
+            saw(cx - 3f - pic, base, pic + 9.3f + n, cap)
         }
     }
 
@@ -281,6 +288,7 @@ internal class ClockPainter(private val b: BoardPainter, private val d: ClocksDa
             val tall = 21f * Tall.CARD
             icons.draw(s.code, s.day, cx - SkyIcon.width(s.code, tall) / 2f, h / 2f - 15f, tall)
             b.text(degrees(s), cx + 2f, h / 2f + 14f + 15f * 0.72f, TINY, fg2, 500, Paint.Align.CENTER, room = room - 8f)
+            saw(from, h / 2f + 25f, room, 50f)
         } else {
             val cx = from + room / 2f
             val s = d.sky
@@ -359,7 +367,7 @@ internal class ClockPainter(private val b: BoardPainter, private val d: ClocksDa
                 val base = y + ph - 17f
                 val pic = k.sky?.let { SkyIcon.width(it.code, 14f) } ?: 0f
                 b.text(k.name, x + 14.5f, base, TINY, fg2, 500, room = pw - 26f - if (pic > 0) pic + 6f else 0f)
-                k.sky?.let { icons.draw(it.code, it.day, x + pw - 11.5f - pic, base - 6.5f, 14f) }
+                k.sky?.let { icons.draw(it.code, it.day, x + pw - 11.5f - pic, base - 6.5f, 14f); saw(x + pw - 11.5f - pic, base, pic, 14f) }
             }
         }
     }

@@ -51,6 +51,7 @@ import com.widgetlab.app.engine.render.WidgetRenderer
 import com.widgetlab.app.engine.render.systemCornerRadiusDp
 import com.widgetlab.app.engine.store.DesignRepository
 import com.widgetlab.app.engine.store.WidgetStore
+import com.widgetlab.app.engine.tr
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
@@ -335,7 +336,8 @@ object WidgetUpdater {
         val glass = AppSettings.glassSpec(ctx, look)
         // It grows with the icons, as everything of the launcher's does.
         val blurCorner = LAUNCHER_BLUR_CORNER_DP * box.corner
-        val inert = inertIntent(ctx, id)
+        // Most widgets are for reading; a few open the app that what they show belongs to.
+        val tapped = OpenTaps.whole(ctx, design) ?: inertIntent(ctx, id)
         // Placing views needs Android 12; before that the moon stays in the bitmap, still.
         val spot = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) WidgetRenderer.mainMoon(ctx, design, w, h, values) else null
         // The Music widget's picture holds what stands still; the rest goes over it as views that
@@ -387,7 +389,10 @@ object WidgetUpdater {
             else -> null // Dynamic Color: set from resources below, resolved by the launcher
         }
 
-        val buttons = buttons(ctx, id, design, values, w, h, oneRow)
+        val buttons = buttons(ctx, id, design, values, w, h, oneRow).ifEmpty {
+            val at = OpenTaps.skies(design, values, w, h, oneRow, WidgetRenderer.palette(ctx, design, true, liveBlur, glass), liveBlur)
+            if (at.isEmpty()) emptyList() else OpenTaps.weather(ctx)?.let { open -> at.map { Button(it, tr("Weather"), open) } }.orEmpty()
+        }
 
         val debug = ctx.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         fun views(boxW: Float?, boxH: Float?) = RemoteViews(ctx.packageName, layout).apply {
@@ -403,7 +408,7 @@ object WidgetUpdater {
                 setImageViewBitmap(view, bitmap)
                 // Debug builds name the size the launcher picked, for measuring (uiautomator).
                 setContentDescription(view, if (debug && boxW != null) "${design.title} @${boxW}x$boxH" else design.title)
-                setOnClickPendingIntent(view, inert)
+                setOnClickPendingIntent(view, tapped)
             }
             for ((i, view) in TAP_VIEWS.withIndex()) {
                 val b = buttons.getOrNull(i)
@@ -462,7 +467,7 @@ object WidgetUpdater {
                 // the clock) stacked another shadow on top until the moon was all black.
                 removeAllViews(R.id.widget_moon_shade)
                 addStableView(R.id.widget_moon_shade, RemoteViews(ctx.packageName, shade), 1)
-                setOnClickPendingIntent(R.id.widget_moon_shade, inert)
+                setOnClickPendingIntent(R.id.widget_moon_shade, tapped)
             } else {
                 setViewVisibility(R.id.widget_moon_spin, View.GONE)
                 setViewVisibility(R.id.widget_moon_shade, View.GONE)
@@ -538,7 +543,7 @@ object WidgetUpdater {
 
     /**
      * A tap on a widget does nothing, on purpose (the buttons of Toggles and Music are the
-     * exception, and they lie on top of this): a widget is for reading, and a stray tap on
+     * exception, and they lie on top of this, as is what [OpenTaps] opens): a widget is for reading, and a stray tap on
      * the home screen should not throw an activity up. Leaving the handler off is not enough --
      * with no PendingIntent on the view the host opens the app that owns the widget instead,
      * which is the very thing being removed. So the tap is given somewhere to go that goes

@@ -80,7 +80,6 @@ class BoardSheetReceiver : BroadcastReceiver() {
         val nu = NextUpData.serializer()
         val us = UsageData.serializer()
         val sp = SpeedData.serializer()
-        val st = StepsData.serializer()
         val tg = TogglesData.serializer()
         val date = java.time.LocalDate.of(2027, 1, 17).format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", Lang.locale))
         val trip = CountdownData("23", trCount(23, "day", "days"), tr("Family trip"), date, 23, rows = listOf(listOf(tr("Mum’s birthday"), trCount(41, "{0} day", "{0} days")), listOf(tr("Passport renewal"), trCount(96, "{0} day", "{0} days"))), under = trCount(23, "day left", "days left"))
@@ -90,14 +89,60 @@ class BoardSheetReceiver : BroadcastReceiver() {
         val series = listOf(0f) + (0..24).map { sum += 0.15f + (it * 37 % 11) / 55f; sum }
         val use = UsageData(value = "6.2", a = tr("of {0}", "10 GB"), b = tr("{0} today", "412 MB"), ra = tr("Heading for {0}", "7.7 GB"), rb = trCount(7, "Resets in {0} day", "Resets in {0} days"), series = series.map { it * 6.2f / sum }, at = 24.6f, days = 31, limit = 10f, end = 7.7f)
         val wave = (0 until 60).map { (12 + 11 * Math.sin(it / 3.1) + 5 * Math.sin(it / 1.3)).toFloat().coerceAtLeast(0f) }
-        val week = StepsData(value = "6,482", a = tr("{0} to go", "1,518"), b = tr("Goal {0}", "8,000"), days = listOf(7210, 9350, 5120, 8040, 6900, 8610, 6482), letters = (if (Lang.code == "pl") "SNPWŚCP" else "SSMTWTF").map { "$it" }, average = tr("{0} a day", "7,387"))
         val home = ZonedDateTime.of(2026, 12, 25, 14, 5, 0, 0, ZoneId.of("Europe/London"))
         fun cities(at: ZonedDateTime, four: Boolean) = ClockData(listOf("London", "Tokyo", "New York", "Dubai").map { WorldClockProvider.city(Cities.find(it)!!, at, false) }, four)
         fun switches(w: Int, b: Int, s: Int, t: Int, names: Boolean) = TogglesData(
             listOf(ToggleItem("wifi", "Wi-Fi", if (w == 1) tr("On") else tr("Off"), w), ToggleItem("bt", "Bluetooth", if (b == 1) tr("On") else tr("Off"), b), ToggleItem("sound", tr("Sound"), listOf(tr("Ring"), tr("Vibrate"), tr("Silent"))[s], s), ToggleItem("torch", tr("Flashlight"), if (t == 1) tr("On") else tr("Off"), t)),
             names = names, pair = if (names) listOf("sound", "torch") else listOf("wifi", "torch"),
         )
-        return mapOf(
+        val week = StepsData.SAMPLE
+        val walked = listOf(
+            week,
+            // The goal met, and the best day of the week.
+            week.copy(steps = 12_214, streak = 1, minutes = 124, hours = listOf(0, 0, 4_310, 2_200, 90, 0, 0), days = week.days.dropLast(1) + 12_214),
+            // The first day, hardly begun.
+            week.copy(steps = 160, streak = 0, minutes = 2, hours = List(6) { 0 } + 160, days = List(6) { -1 } + 160),
+            week.copy(steps = 0, streak = 0, minutes = 0, hours = List(7) { 0 }, days = List(7) { 0 }),
+            week.copy(steps = 48_920, goal = 50_000, streak = 1_204, minutes = 511, hours = listOf(3_000, 0, 9_000, 9_100, 8_000, 0, 7_420), days = listOf(-1, -1, 38_000, 210, 0, 4_100, 48_920)),
+            StepsData(ask = Ask(tr("Steps"), tr("Allow access in WidgetLab"))),
+        ).map { StepsData.values(it).entries.first().toPair() }
+        val disk = StorageData.SAMPLE
+        fun parts(vararg gb: Float) = listOf(StorageKind.APPS, StorageKind.SYSTEM, StorageKind.PHOTOS, StorageKind.VIDEOS, StorageKind.FILES, StorageKind.MUSIC).zip(gb.toList()).map { (k, n) -> StoragePart(k, n) }
+        val filled = listOf(
+            disk,
+            // No Usage access yet, and with it but not read yet.
+            disk.copy(parts = emptyList(), ask = true),
+            disk.copy(parts = emptyList()),
+            // Nearly full, one kind far ahead of the rest.
+            StorageData("840", "MB", "128 GB", 128, 127.2f, parts(96f, 21f, 6.4f, 2.1f, 1.7f, 0f)),
+            // A new phone of 1 TB.
+            StorageData("951", "GB", "1 TB", 1000, 49f, parts(12.4f, 33.6f, 1.6f, 0.9f, 0.5f, 0f)),
+        ).map { StorageData.values(it).entries.first().toPair() }
+        val memory = listOf(
+            MemoryData.SAMPLE,
+            // The kernel's table not to be read: only used and free.
+            MemoryProvider.of(12.0, 5.2, null, false),
+            MemoryProvider.of(12.0, 0.7, 8.4, false),
+            MemoryProvider.of(16.0, 10.4, 3.1, false),
+            MemoryProvider.of(8.0, 3.4, 2.7, false),
+            MemoryProvider.of(4.0, 1.3, 1.6, false),
+            MemoryProvider.of(24.0, 12.6, 6.4, false),
+            MemoryProvider.of(1.5, 0.4, 0.6, false),
+        ).map { MemoryData.values(it).entries.first().toPair() }
+        val page = MonthData.SAMPLE
+        fun month(y: Int, m: Int, d: Int, start: java.time.DayOfWeek, events: List<MonthProvider.Event> = emptyList()) =
+            MonthProvider.of(java.time.LocalDate.of(y, m, d).atTime(12, 0), events, start) { "%02d:%02d".format(it.hour, it.minute) }
+        val busy = (1..31).map { n -> MonthProvider.Event(n % 6L, listOf("A long birthday name", "A rather long name for a meeting", "Gym", "Call", "Standup", "Übung")[n % 6], java.time.LocalDate.of(2026, 8, n).atTime(8 + n % 9, 0), java.time.LocalDate.of(2026, 8, n).atTime(9 + n % 9, 0), n % 6 == 0, listOf(0xFFF6BF26, 0xFFD50000, 0xFF0B8043, 0xFF3F51B5, 0xFF616161, 0xFF8E24AA)[n % 6].toInt()) }
+        val months = listOf(
+            page,
+            // No access yet, and a month with nothing in it, four weeks long.
+            page.copy(marks = emptyMap(), events = emptyList(), allowed = false),
+            month(2027, 2, 9, java.time.DayOfWeek.MONDAY),
+            // Six weeks, all of it busy, on its last days: what is over fills the list.
+            month(2026, 8, 30, java.time.DayOfWeek.MONDAY, busy),
+            month(2026, 9, 30, java.time.DayOfWeek.SATURDAY, busy.take(0) + MonthProvider.Event(1, "Trip to the mountains", java.time.LocalDate.of(2026, 9, 28).atStartOfDay(), java.time.LocalDate.of(2026, 10, 4).atStartOfDay(), true, 0)),
+        ).map { MonthData.values(it).entries.first().toPair() }
+        return Presets.monthStyles.associate { it.second.id to months } + Presets.memoryStyles.associate { it.second.id to memory } + Presets.stepsStyles.associate { it.second.id to walked } + Presets.storageStyles.associate { it.second.id to filled } + mapOf(
             "hours" to listOf(
                 one("hours.data", h, HoursData(null, listOf(18, 18, 17, 16, 15, 15, 14, 13, 13, 12, 12, 11), listOf(5, 15, 55, 80, 90, 75, 45, 15, 5, 5, 0, 0), labels, tr("Rain from {0}", "4pm"), tr("Dry by {0}", "9pm"))),
                 one("hours.data", h, HoursData(null, listOf(8, 8, 9, 10, 11, 12, 13, 13, 14, 15, 15, 16), List(12) { 0 }, labels, tr("No rain"), tr("until {0}", "2am"))),
@@ -129,11 +174,6 @@ class BoardSheetReceiver : BroadcastReceiver() {
                 one("speed.data", sp, SpeedData(true, "0", "0", downUnit = "Kbps", upUnit = "Kbps", via = tr("{0} · last minute", "Wi-Fi"), total = "0 MB " + tr("since {0}", "7:02am"))),
                 one("speed.data", sp, SpeedData(true, "8.4", "1.2", downs = listOf(0f, 3f, 8.4f), ups = listOf(0f, 0.6f, 1.2f), via = tr("{0} · last minute", "Wi-Fi"), total = "4 MB " + tr("since {0}", "7:02am"))),
                 one("speed.data", sp, SpeedData(false, "0.0", "0.0", last = tr("Last online {0}", "1:52pm"))),
-            ),
-            "steps" to listOf(
-                one("steps.data", st, week),
-                one("steps.data", st, week.copy(value = "12,214", a = tr("Goal met"), b = tr("at {0}", "4:10pm"), days = week.days.dropLast(1) + 12214)),
-                one("steps.data", st, week.copy(value = "160", a = tr("First day"), days = List(6) { 0 } + 160, average = "")),
             ),
             "world_clock" to listOf(
                 one("clock.data", ClockData.serializer(), cities(home, false)),

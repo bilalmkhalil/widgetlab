@@ -147,12 +147,6 @@ enum class GraphicKind {
     BATTERY,
     /** A dotted arc with a sun along it at the value, over a horizon and a darker band. */
     SUN_ARC,
-    /** One dot per item ([Element.Graphic.total]) in rows of 7: done, current, still to come. */
-    DOT_GRID,
-    /** A capacity bar in small blocks, filled up to the value. */
-    SEGMENTS,
-    /** A row of thin upright ticks, lit up to the value. */
-    TICKS,
     /** The moon at the phase given in thousandths of its cycle (0 new, 500 full), centred. */
     MOON,
     /** The moon at the phase, with the phases a week before and after dimmed on either side. */
@@ -231,10 +225,25 @@ enum class GraphicKind {
      * The boards drawn whole by BoardPainter, each from its one JSON value (see Boards.kt) in
      * [Element.Graphic.value]. [Element.Graphic.flag] is "row" at the one-row sizes.
      */
-    HOURS, COUNTDOWN, NEXT_UP, DATA_USAGE, NET_SPEED, STEPS, WORLD_CLOCK, TOGGLES,
+    HOURS, COUNTDOWN, NEXT_UP, DATA_USAGE, NET_SPEED, WORLD_CLOCK, TOGGLES,
 
     /** The song that is playing, drawn the same way by MusicPainter from `music.data`. */
     MUSIC,
+
+    /** The Storage widget's styles, drawn the same way by StoragePainter from `storage.data`. */
+    STORAGE_MARKER, STORAGE_HANGING, STORAGE_SCALE,
+
+    /** The Memory widget's styles, drawn the same way by MemoryPainter from `memory.data`. */
+    MEMORY_MAP, MEMORY_CIRCUIT, MEMORY_SLOTS,
+
+    /** The Steps widget's styles, drawn the same way by StepsPainter from `steps.data`. */
+    STEPS_WALK, STEPS_COLUMNS, STEPS_STAIRS,
+
+    /** The month and its events, drawn the same way by MonthPainter from `month.data`. */
+    MONTH, MONTH_FLIP,
+
+    /** The phone itself, drawn the same way by PhonePainter from `phone.data`. */
+    PHONE,
 
     /** The Battery widget's styles, drawn the same way by BatteryPainter from `battery.board`. */
     BATTERY_RIBBON, BATTERY_SKYLINE, BATTERY_RING, BATTERY_BANDS, BATTERY_UNTIL, BATTERY_FIGURES,
@@ -321,8 +330,6 @@ sealed interface Element {
         val total: String = "100",
         val width: Float? = null,
         val height: Float = 40f,
-        /** [GraphicKind.DOT_GRID] only: dots per row; 0 = all in one row. */
-        val columns: Int = 7,
         /** [GraphicKind.BATTERY]: "1" while charging. [GraphicKind.MOON_STAGE]: "prev,next" phases. */
         val flag: String = "",
         /** [GraphicKind.LINE_CHART] only: the line's colour. */

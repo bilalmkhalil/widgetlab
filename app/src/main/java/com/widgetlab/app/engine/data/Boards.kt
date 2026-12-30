@@ -1,22 +1,15 @@
 package com.widgetlab.app.engine.data
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.app.AppOpsManager
 import android.app.usage.NetworkStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
-import android.hardware.SensorManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.TrafficStats
-import android.os.Handler
-import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import android.provider.CalendarContract
@@ -35,7 +28,6 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.abs
@@ -138,19 +130,6 @@ data class SpeedData(
 )
 
 @Serializable
-data class StepsData(
-    val ask: Ask? = null,
-    val value: String = "0",
-    val a: String = "",
-    val b: String = "",
-    val goal: Int = 8_000,
-    val goalText: String = "8,000",
-    val days: List<Int> = emptyList(),
-    val letters: List<String> = emptyList(),
-    val average: String = "",
-)
-
-@Serializable
 data class ClockCity(
     val name: String,
     val time: String,
@@ -197,7 +176,7 @@ internal fun hourLabel(is24: Boolean, hour: Int): String {
     return if (is24) "%02d:00".format(Locale.US, h) else "${(h + 11) % 12 + 1}" + if (h < 12) "am" else "pm"
 }
 
-private fun grouped(n: Int) = String.format(Lang.locale, "%,d", n)
+internal fun grouped(n: Int) = String.format(Lang.locale, "%,d", n)
 
 private fun shortDate(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("EEE d MMM", Lang.locale))
 
@@ -574,103 +553,6 @@ object SpeedProvider : DataProvider {
                     val t = LocalDateTime.ofInstant(Instant.ofEpochMilli(it * 60_000L), ZoneId.systemDefault())
                     tr("Last online {0}", if (t.toLocalDate() == LocalDate.now()) clockLabel(context, t.toLocalTime()) else shortDate(t.toLocalDate()))
                 } ?: tr("No connection"),
-            ),
-        )
-    }
-}
-
-// ---------------------------------------------------------------- steps
-
-/**
- * Steps from the phone's own counter. The counter only gives one running total since the phone
- * was switched on, so the days are this app's doing: each reading adds what is new to the day it
- * was taken on. That is also why the week starts empty.
- */
-@SuppressLint("StaticFieldLeak") // the application context, which lives as long as the process
-object StepsProvider : DataProvider, SensorEventListener {
-    override val keys = mapOf("steps.data" to "Today's steps, the goal and the week")
-
-    fun hasPermission(ctx: Context) =
-        ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED
-
-    private fun sensor(ctx: Context): Sensor? =
-        ctx.getSystemService(SensorManager::class.java)?.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
-
-    private fun prefs(ctx: Context) = ctx.getSharedPreferences("steps", Context.MODE_PRIVATE)
-
-    private var app: Context? = null
-
-    /** Starts counting, once access is given. Cheap to ask again. */
-    @Synchronized
-    private fun listen(ctx: Context) {
-        if (app != null) return
-        val s = sensor(ctx) ?: return
-        val sm = ctx.getSystemService(SensorManager::class.java) ?: return
-        if (sm.registerListener(this, s, SensorManager.SENSOR_DELAY_NORMAL, 10_000_000, Handler(Looper.getMainLooper()))) {
-            app = ctx.applicationContext
-        }
-    }
-
-    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
-
-    override fun onSensorChanged(event: SensorEvent) {
-        val ctx = app ?: return
-        val total = event.values[0].toLong()
-        val ageMs = (SystemClock.elapsedRealtimeNanos() - event.timestamp) / 1_000_000L
-        val at = LocalDateTime.ofInstant(
-            Instant.ofEpochMilli(System.currentTimeMillis() - ageMs.coerceIn(0L, 86_400_000L)), ZoneId.systemDefault(),
-        )
-        add(ctx, total, at)
-    }
-
-    @Synchronized
-    internal fun add(ctx: Context, total: Long, at: LocalDateTime) {
-        val sp = prefs(ctx)
-        val last = sp.getLong("total", -1L)
-        val fresh = if (last < 0) 0L else if (total >= last) total - last else total
-        val key = at.toLocalDate().toString()
-        val before = sp.getInt("d_$key", 0)
-        val after = (before + fresh).toInt()
-        val goal = BoardOptions.stepGoal(ctx)
-        sp.edit().apply {
-            putLong("total", total)
-            putInt("d_$key", after)
-            if (before < goal && after >= goal) putString("met", "$key ${clockLabel(ctx, at.toLocalTime())}")
-            // A month is more than any size shows.
-            val old = at.toLocalDate().minusDays(31).toString()
-            sp.all.keys.filter { it.startsWith("d_") && it.removePrefix("d_") < old }.forEach { remove(it) }
-        }.apply()
-    }
-
-    override fun collect(context: Context, out: MutableMap<String, String>) {
-        if (sensor(context) == null) {
-            out.board("steps.data", StepsData(ask = Ask(tr("Steps"), tr("No step counter on this phone"))))
-            return
-        }
-        if (!hasPermission(context)) {
-            out.board("steps.data", StepsData(ask = Ask(tr("Steps"), tr("Allow access in WidgetLab"))))
-            return
-        }
-        listen(context)
-        val sp = prefs(context)
-        val today = LocalDate.now()
-        val week = (6 downTo 0).map { today.minusDays(it.toLong()) }
-        val days = week.map { if (sp.contains("d_$it")) sp.getInt("d_$it", 0) else -1 }
-        val steps = max(0, days.last())
-        val goal = BoardOptions.stepGoal(context)
-        val recorded = days.filter { it >= 0 }
-        val first = recorded.size <= 1
-        val met = sp.getString("met", null)?.split(' ', limit = 2)?.takeIf { it[0] == today.toString() }?.getOrNull(1)
-        out.board(
-            "steps.data",
-            StepsData(
-                value = grouped(steps),
-                a = when { steps >= goal -> tr("Goal met"); first -> tr("First day"); else -> tr("{0} to go", grouped(goal - steps)) },
-                b = if (steps >= goal && met != null) tr("at {0}", met) else tr("Goal {0}", grouped(goal)),
-                goal = goal, goalText = grouped(goal),
-                days = days.map { max(0, it) },
-                letters = week.map { it.dayOfWeek.getDisplayName(TextStyle.NARROW_STANDALONE, Lang.locale).uppercase(Lang.locale) },
-                average = if (first) "" else tr("{0} a day", grouped(recorded.average().roundToInt())),
             ),
         )
     }

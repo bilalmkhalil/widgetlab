@@ -12,6 +12,7 @@ import com.widgetlab.app.engine.data.BoardJson
 import com.widgetlab.app.engine.data.ClocksData
 import com.widgetlab.app.engine.data.DataRegistry
 import com.widgetlab.app.engine.data.MusicData
+import com.widgetlab.app.engine.data.PhoneProvider
 import com.widgetlab.app.engine.model.Presets
 import com.widgetlab.app.engine.render.WidgetRenderer
 import java.io.File
@@ -29,6 +30,8 @@ class PinPictureReceiver : BroadcastReceiver() {
             try {
                 val alone = BatteryData.SAMPLE.copy(devices = emptyList())
                 val values = DataRegistry.collect(context) + READINGS +
+                    // The drawn phone: the makers' pictures are theirs, and never packed.
+                    (PhoneProvider.KEY to PhoneProvider.of(READINGS, "")) +
                     ("battery.board" to BoardJson.encodeToString(BatteryData.serializer(), alone)) +
                     MusicData.values(MusicData.SAMPLE_2) + ClocksData.sampleValues +
                     BoardSheetReceiver.samples().values.associate { it.first() }

@@ -28,6 +28,10 @@ import com.itos.coui.text.CouiTextKind
 import com.itos.coui.theme.CouiTheme
 import com.widgetlab.app.engine.data.BatteryData
 import com.widgetlab.app.engine.data.ClocksData
+import com.widgetlab.app.engine.data.MemoryData
+import com.widgetlab.app.engine.data.MonthData
+import com.widgetlab.app.engine.data.StepsData
+import com.widgetlab.app.engine.data.StorageData
 import com.widgetlab.app.engine.model.Presets
 import com.widgetlab.app.engine.model.WidgetDesign
 import com.widgetlab.app.engine.render.LAUNCHER_BLUR_CORNER_DP
@@ -41,11 +45,15 @@ private val RING_GAP = 3.dp
 
 /**
  * What the pictures of a widget's styles are drawn from, so that what sets them apart is in view:
- * Battery with earbuds and a watch connected, the clocks with their weather, cities and an alarm.
+ * Battery with earbuds and a watch connected, Month with events, Storage with every kind, Memory with apps and system, Steps with a week, the clocks with their weather, cities and an alarm.
  */
 internal fun styleSample(id: String): Map<String, String>? = when (Presets.stylesOf(id)) {
     null -> null
     Presets.batteryStyles -> BatteryData.sampleValues
+    Presets.monthStyles -> MonthData.sampleValues
+    Presets.storageStyles -> StorageData.sampleValues
+    Presets.memoryStyles -> MemoryData.sampleValues
+    Presets.stepsStyles -> StepsData.sampleValues
     else -> ClocksData.sampleValues
 }
 

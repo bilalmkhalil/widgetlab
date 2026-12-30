@@ -670,12 +670,6 @@ internal class LayoutEngine(
                 drawBattery(c, x, y + (h - bh) / 2f, w, bh, frac, resolve(g.flag) == "1")
             }
             GraphicKind.SUN_ARC -> drawSunArc(c, x, y, w, h, frac)
-            GraphicKind.DOT_GRID -> drawDotGrid(c, x, y, w, h, value.roundToInt(), total.roundToInt(), g.columns)
-            GraphicKind.SEGMENTS -> {
-                val sh = min(h, g.height * d)
-                drawSegments(c, x, y + (h - sh) / 2f, w, sh, frac)
-            }
-            GraphicKind.TICKS -> drawTicks(c, x, y, w, h, frac)
             GraphicKind.MOON -> {
                 val s = min(w, h)
                 drawMoon(c, x + (w - s) / 2f, y + (h - s) / 2f, s, value / total, glow = true, main = g.value == MAIN_PHASE)
@@ -693,9 +687,12 @@ internal class LayoutEngine(
             }
             GraphicKind.SKY_DIAL -> drawSkyDial(g, c, x, y, w, h)
             GraphicKind.HOURS, GraphicKind.COUNTDOWN, GraphicKind.NEXT_UP, GraphicKind.DATA_USAGE,
-            GraphicKind.NET_SPEED, GraphicKind.STEPS, GraphicKind.WORLD_CLOCK, GraphicKind.TOGGLES, GraphicKind.MUSIC,
+            GraphicKind.NET_SPEED, GraphicKind.WORLD_CLOCK, GraphicKind.TOGGLES, GraphicKind.MUSIC, GraphicKind.PHONE, GraphicKind.MONTH, GraphicKind.MONTH_FLIP,
             GraphicKind.BATTERY_RIBBON, GraphicKind.BATTERY_SKYLINE, GraphicKind.BATTERY_RING, GraphicKind.BATTERY_BANDS,
             GraphicKind.BATTERY_UNTIL, GraphicKind.BATTERY_FIGURES,
+            GraphicKind.STEPS_WALK, GraphicKind.STEPS_COLUMNS, GraphicKind.STEPS_STAIRS,
+            GraphicKind.STORAGE_MARKER, GraphicKind.STORAGE_HANGING, GraphicKind.STORAGE_SCALE,
+            GraphicKind.MEMORY_MAP, GraphicKind.MEMORY_CIRCUIT, GraphicKind.MEMORY_SLOTS,
             GraphicKind.CITY_CLOCK, GraphicKind.CLOCK_MARKS, GraphicKind.CLOCK_ROMAN, GraphicKind.CLOCK_DIGITS,
             GraphicKind.CLOCK_ALARM, GraphicKind.WEATHER_CLOCK, GraphicKind.WEATHER_CLOCK_TWO, GraphicKind.WEATHER_CLOCK_SKY -> {
                 c.save()
@@ -1037,57 +1034,6 @@ internal class LayoutEngine(
             )
         })
         c.drawCircle(sx, sy, 5.5f * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.accent })
-    }
-
-    /** One dot per item, [columns] to a row: past ones lit, the current one white, the rest faint. */
-    private fun drawDotGrid(c: Canvas, x: Float, y: Float, w: Float, h: Float, current: Int, total: Int, columns: Int) {
-        val cols = if (columns <= 0) max(1, total) else columns
-        val rows = max(1, ceil(total / cols.toFloat()).toInt())
-        val cell = min(w / cols, h / rows)
-        val r = cell * 0.36f
-        val gx = x + (w - cell * cols) / 2f
-        val gy = y + (h - cell * rows) / 2f
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        for (i in 0 until total) {
-            val day = i + 1
-            p.color = when {
-                day < current -> palette.accent
-                day == current -> palette.fg
-                else -> palette.track
-            }
-            c.drawCircle(gx + (i % cols + 0.5f) * cell, gy + (i / cols + 0.5f) * cell, r, p)
-        }
-    }
-
-    /** A capacity bar in small blocks, lit up to [frac]. */
-    private fun drawSegments(c: Canvas, x: Float, y: Float, w: Float, h: Float, frac: Float) {
-        val gap = 2.5f * d
-        val target = max(6f * d, h * 0.7f)
-        val n = max(4, ((w + gap) / (target + gap)).toInt())
-        val sw = (w - gap * (n - 1)) / n
-        val r = min(sw, h) * 0.32f
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        // Whole blocks only (a cut block looks chipped); anything above zero lights one.
-        val filled = if (frac <= 0f) 0 else (frac * n).roundToInt().coerceIn(1, n)
-        for (i in 0 until n) {
-            val left = x + i * (sw + gap)
-            paint.color = if (i < filled) palette.accent else palette.track
-            c.drawRoundRect(RectF(left, y, left + sw, y + h), r, r, paint)
-        }
-    }
-
-    /** A row of thin upright ticks, lit up to [frac]. */
-    private fun drawTicks(c: Canvas, x: Float, y: Float, w: Float, h: Float, frac: Float) {
-        val tw = 2.6f * d
-        val n = max(4, (w / (tw * 2.2f)).toInt())
-        val step = (w - tw) / (n - 1)
-        val lit = (frac * n).roundToInt()
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        for (i in 0 until n) {
-            p.color = if (i < lit) palette.accent else palette.track
-            val left = x + i * step
-            c.drawRoundRect(RectF(left, y, left + tw, y + h), tw / 2f, tw / 2f, p)
-        }
     }
 
     private fun drawRing(r: Element.Ring, c: Canvas, x: Float, y: Float, w: Float, h: Float) {

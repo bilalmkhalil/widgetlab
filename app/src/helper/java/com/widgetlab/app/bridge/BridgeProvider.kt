@@ -10,10 +10,12 @@ import android.os.Bundle
 import android.os.Process
 import com.widgetlab.app.engine.Lang
 import com.widgetlab.app.engine.data.CalendarProvider
+import com.widgetlab.app.engine.data.MonthProvider
 import com.widgetlab.app.engine.data.CityWeather
 import com.widgetlab.app.engine.data.Companions
 import com.widgetlab.app.engine.data.DataRegistry
 import com.widgetlab.app.engine.data.MusicProvider
+import com.widgetlab.app.engine.data.StorageProvider
 import com.widgetlab.app.engine.data.TogglesProvider
 import com.widgetlab.app.engine.data.UsageProvider
 import com.widgetlab.app.engine.data.WeatherProvider
@@ -55,6 +57,8 @@ class BridgeProvider : ContentProvider() {
                 }
                 Bridge.VALUES -> Bundle().apply {
                     if (extras?.getBoolean(Bridge.CITIES) == true) CityWeather.looking()
+                    // Its preview is on the first page.
+                    StorageProvider.looking()
                     for ((k, v) in DataRegistry.collect(ctx)) putString(k, v)
                 }
                 Bridge.ACCESS -> Bundle().apply {
@@ -64,6 +68,7 @@ class BridgeProvider : ContentProvider() {
                 }
                 Bridge.GRANTED -> {
                     CalendarProvider.forget()
+                    MonthProvider.forget()
                     Companions.forget()
                     WeatherProvider.refreshIfEmpty(ctx)
                     scope.launch { WidgetUpdater.updateAll(ctx) }

@@ -129,8 +129,8 @@ move like ColorOS 17.
 | **Cores** | How hard every CPU core is working, as a live line of the last few minutes, updated every second |
 | **Moon phase** | Tonight's moon at its real phase, the next full or new moon, and a day ruler |
 | **Battery** | The phone's battery and its last day, in six styles: Ribbon, Skyline, Day ring, Bands, Until and Figures. Earbuds and a watch join it while they are connected, each with its own level |
-| **Memory** | How busy memory is, in a word and a row of ticks |
-| **Storage** | Free space, and how full the phone is, on a capacity bar |
+| **Memory** | How busy memory is, and how much is free, in three styles: Memory map with what apps and the system take, Circuit and Slots |
+| **Storage** | Free space, and what fills the rest: apps, photos, videos, music, files and the system. In three styles: Marker, Hanging icons and Scale |
 | **Today** | The day as a dial, the sun crossing by day and the moon by night, with the weather, humidity and air quality |
 | **Music** | The song that is playing, its cover and how far in it is, in the colour of the cover, with buttons to pause, skip and choose where it plays, and a bar to slide |
 | **Rain and hours** | The next twelve hours: temperature as a line, chance of rain as bars, and when it starts or stops |
@@ -142,10 +142,10 @@ move like ColorOS 17.
 | **City clock** | A dial for each of your cities, dark where it is night, with its day and how far away its time is |
 | **Clock** | A clock with moving hands in five styles: Weather, Marks, Roman, Digits and Alarm, which shows your next alarm |
 | **Weather clock** | Tall digits behind the hands, with the date and the weather: Plain, Two cities, or on a Sky that follows the weather |
-| **Steps** | Today's steps and the week, each day filling up to your goal |
+| **Steps** | Today's steps on the way to your goal, in three styles: Walk with the last hours, distance, time and calories, or the week as Columns or Stairs |
 | **Toggles** | Wi-Fi, Bluetooth, sound and flashlight buttons; one tap switches. The 4×2 also slides the media and ringtone volume. Lit in the phone's accent colour, or each button in its control center colour |
-| **Month** | Every day of the month as a dot: gone, today, still to come |
-| **Phone** | Your phone at a glance: name, system, chip, memory, screen and uptime |
+| **Month** | The month as a calendar page, or the date on a flip calendar, with your events beside it; a tap opens the calendar |
+| **Phone** | Your own phone, with its real picture from its maker's site in the colour you pick, and its memory, storage, screen and system |
 
 Each one is a single design with its own layout for every size, not one layout scaled up and down.
 You add it at 2×2 or 4×2, and can then drag it to anything from 2×1 to 4×2 on the Home screen.
@@ -247,7 +247,7 @@ For a signed release build, put a `keystore.properties` in the repo root pointin
 keystore (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`); without one the release build
 still assembles, just unsigned. Both that file and `*.jks` are gitignored.
 
-AGP 9.4.1, Kotlin 2.4.20, Compose 1.13, COUI-Kit 17.0.3-alpha2, `compileSdk` 37.2, `minSdk` 31,
+AGP 9.4.1, Kotlin 2.4.20, Compose 1.13, COUI-Kit 17.0.3, `compileSdk` 37.2, `minSdk` 31,
 `targetSdk` 36 for WidgetLab and 28 for the helper. The low target is deliberate: Android lets only
 apps built for Android 9 or older switch Wi-Fi without asking, and Android 12 or older for Bluetooth,
 which is what the Toggles widget does. Raising it breaks both buttons.
@@ -255,24 +255,38 @@ which is what the Toggles widget does. Raising it breaks both buttons.
 WidgetLab itself asks to install the helper and its own updates, and to send a notification when an
 update is out. The helper's permissions: network and Wi-Fi state, foreground service (for live updates) and
 boot-completed. These are asked for on the first run, and on the page of the widget that needs them: approximate
-location (Today, Rain and hours, Clock and Weather clock), calendar (Next up), physical activity (Steps), usage access (Data
-usage), Bluetooth and Do Not Disturb access (Toggles), and notification access (Music). Android tells only
+location (Today, Rain and hours, Clock and Weather clock), calendar (Next up and Month), physical activity (Steps), usage access (Data
+usage, and what fills Storage), Bluetooth and Do Not Disturb access (Toggles), and notification access (Music). Android tells only
 an app with notification access what is playing. The helper disconnects from the notifications as soon as
 Android connects it, and reads none of them. The approximate location goes to
-Open-Meteo for the weather, as do the two cities of the Weather clock that shows them, while it is on the Home screen or its page is open in WidgetLab. WidgetLab and the helper ask GitHub whether there is a newer release. Nothing else
+Open-Meteo for the weather, as do the two cities of the Weather clock that shows them, while it is on the Home screen or its page is open in WidgetLab. For the Phone widget, the phone asks the site of OPPO, OnePlus or realme for the page and the picture of its own model. WidgetLab and the helper ask GitHub whether there is a newer release. Nothing else
 leaves the phone.
 
 ## Changelog
 
 <!-- changelog:start (filled in from CHANGELOG.md by tools/bump_version.py; edit it there) -->
 
-### Latest: 0.7.8.2 (2026-12-30)
+### Latest: 0.7.9 (2026-12-30)
 
-- Fixed: widgets were cut at the left and right on some phones, such as the OnePlus 12. They now fit OnePlus, OPPO and realme phones of any screen size
-- Fixed: in dark mode, widgets with Dynamic Color or Solid sat lower than the folders beside them
+- **Your own phone.** The Phone widget is new. It shows the real picture of the phone it is on, fetched from the site of OPPO, OnePlus or realme. Beside it are its memory, storage, screen and system.
+- **The colour you have.** Pick the colour of your phone on the Phone page, from those its maker shows it in.
+- **Storage in three styles.** The Storage widget is redrawn. Pick Marker, Hanging icons or Scale on its page.
+- **What fills your storage.** Storage shows how much your apps, photos, videos, music, files and the system take, in the colours of ColorOS. It needs Usage access, which you switch on from its page.
+- **Memory in three styles.** The Memory widget is redrawn, and turns orange when memory is full. Memory map shows what your apps and the system take, block by block. Circuit is a chip with its lines lighting up, and Slots four memory sticks.
+- **Your month and its events.** The Month widget is redrawn as a calendar page with today in a blue circle. Beside it are this month's events from your phone's calendar, each in its calendar's colour. It needs calendar access, which its page asks for.
+- **Month on a flip calendar.** Month has a second style: today's date on two flip cards, like the ones on a wall, with your next events beside it. Pick it on the Month page.
+- **Tap for the weather or the calendar.** Tap the weather in any widget to open your phone's weather app: Today, Rain and hours, and the clocks. Tap Month to open the calendar.
+- **Steps in three styles.** The Steps widget is redrawn. Walk shows your last hours with distance, time and calories, Columns the week in tall bars, and Stairs the week as a climb.
+- **Days in a row.** Walk counts the days you have met your goal, one after the other.
+- Fixed: after a search was closed, the big title could lie on top of the widgets
 
 <details>
 <summary>Earlier releases</summary>
+
+### 0.7.8.2 (2026-12-30)
+
+- Fixed: widgets were cut at the left and right on some phones, such as the OnePlus 12. They now fit OnePlus, OPPO and realme phones of any screen size
+- Fixed: in dark mode, widgets with Dynamic Color or Solid sat lower than the folders beside them
 
 ### 0.7.8.1 (2026-12-29)
 
@@ -294,17 +308,6 @@ leaves the phone.
 - **Icons from the control center.** Wi-Fi, Bluetooth, sound and flashlight have the shapes of the phone's own buttons, silent and vibrate too. The media slider now shows a speaker.
 - **Accent or multicolour.** Toggles lights up in your phone's own accent colour. Or switch on Multicolour buttons on its page for the colours of the control center: Wi-Fi and Bluetooth blue, sound red, the flashlight violet.
 - Fixed: a volume slider could stay where it was when the volume went back to an earlier level somewhere else
-
-### 0.7.7 (2026-12-27)
-
-- **Music widget.** ColorOS's music alert as a widget: the song, its cover, and light flowing along the bar. Pause and skip answer at once, the cover turns over for the next song, and tapping the player's icon opens the player.
-- **A bar you can slide.** Slide or tap to go anywhere in the song. The bar gets thicker under your finger, leans along with it and springs back, as it does in the alert.
-- **Music at every size.** From 2×1 to 4×2. The 2×2 looks like the music tile of the control panel. With no player open you see the empty player, its buttons switched off.
-- **Shows where it plays.** The sound icon turns into earbuds or headphones when you connect them. Tap it to choose where the music plays.
-- **Colours from the cover.** The bar, its light and the edge of the widget take a soft shade of the album cover's main colour, and change with every song.
-- **Volume sliders in Toggles.** The 4×2 now has two sliders in place of the words: media above, ringtone below. Slide or tap to set the volume. They stretch a little when you pull past the end, as ColorOS's own do. With the ringtone all the way down the phone vibrates instead, and the Sound button shows it.
-- **Toggles with lit edges.** Every button and slider has the soft light along its edge that ColorOS's folders have, at every size.
-- **Notification access.** Android gives what is playing together with it. Switch it on from the Music page or in Permissions; WidgetLab never reads a notification.
 
 </details>
 
@@ -337,6 +340,9 @@ than descriptions.
 
 The app's controls and icons are [COUI-Kit](https://github.com/ItosEO/COUI-Kit)'s (MPL-2.0). Weather
 comes from [Open-Meteo](https://open-meteo.com). Moon surface imagery is NASA's.
+Which phone a model number is comes from Google Play's list of supported devices and from
+[MobileModels](https://github.com/KHwang9883/MobileModels) (CC BY-NC-SA 4.0), in `app/src/main/assets/phones.json`.
+Pictures of phones belong to OPPO, OnePlus and realme; none is in this repository or in the app, each phone fetches its own.
 
 The glass numbers are the ColorOS
 launcher's own values, read off the device, and are used to make a widget sit next to a folder as

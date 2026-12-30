@@ -120,15 +120,18 @@ internal fun AboutPage(
         Group(
             title = tr("Credits"),
             footer = tr("Widgets are drawn on your phone, from its own data.\n\n" +
-                "Only Today, Rain and hours and the clocks that show the weather reach out. They send your approximate " +
+                "Today, Rain and hours and the clocks that show the weather reach out. They send your approximate " +
                 "location to Open-Meteo. The Weather clock with two cities sends those cities too, while it is on your Home " +
                 "screen or its page is open here.\n\n" +
+                "For the picture in the Phone widget, the site of OPPO, OnePlus or realme is asked for your phone's model.\n\n" +
                 "WidgetLab asks GitHub every hour for a newer version, and sends nothing about you."),
             colors = colors,
         ) {
             LinkRow(tr("Weather"), "Open-Meteo", colors) { open("https://open-meteo.com") }
             Divider()
             LinkRow(tr("Moon imagery"), tr("NASA SVS · public domain"), colors) { open("https://svs.gsfc.nasa.gov") }
+            Divider()
+            LinkRow(tr("Phone names"), "MobileModels · CC BY-NC-SA 4.0", colors) { open("https://github.com/KHwang9883/MobileModels") }
             Divider()
             LinkRow(tr("Interface"), "COUI-Kit · MPL-2.0", colors) { open("https://github.com/ItosEO/COUI-Kit") }
         }

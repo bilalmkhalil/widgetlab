@@ -35,6 +35,13 @@ class HelperApp : Application() {
         com.widgetlab.app.engine.data.CityWeather.wanted = { ctx ->
             WidgetUpdater.ids(ctx).any { com.widgetlab.app.engine.store.WidgetStore.get(ctx, it)?.designId == Presets.WEATHER_CLOCK_TWO_ID }
         }
+        com.widgetlab.app.engine.data.PhonePicture.wanted = { ctx ->
+            WidgetUpdater.ids(ctx).any { com.widgetlab.app.engine.store.WidgetStore.get(ctx, it)?.designId == Presets.PHONE_ID }
+        }
+        com.widgetlab.app.engine.data.StorageProvider.wanted = { ctx ->
+            val styles = Presets.storageStyles.map { it.second.id }
+            WidgetUpdater.ids(ctx).any { com.widgetlab.app.engine.store.WidgetStore.get(ctx, it)?.designId in styles }
+        }
         // Several changes at once make one redraw, of the newest: this holds one at the most.
         val moves = Channel<Unit>(Channel.CONFLATED)
         MusicProvider.onMove = { moves.trySend(Unit) }
