@@ -66,6 +66,12 @@ class BridgeProvider : ContentProvider() {
                     putBoolean(Bridge.SILENCE, TogglesProvider.canSilence(ctx))
                     putBoolean(Bridge.MEDIA, MusicProvider.hasAccess(ctx))
                 }
+                Bridge.PLACED -> Bundle().apply {
+                    val ids = WidgetUpdater.placed(ctx)
+                    putIntArray(Bridge.IDS, ids.map { it.id }.toIntArray())
+                    putStringArray(Bridge.DESIGNS, ids.map { it.design }.toTypedArray())
+                    putIntArray(Bridge.COLUMNS, ids.map { it.columns }.toIntArray())
+                }
                 Bridge.GRANTED -> {
                     CalendarProvider.forget()
                     MonthProvider.forget()

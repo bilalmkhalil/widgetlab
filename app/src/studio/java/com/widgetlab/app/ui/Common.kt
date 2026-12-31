@@ -14,17 +14,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.itos.coui.theme.LocalCouiDarkTheme
-import com.widgetlab.app.engine.AppSettings
-import com.widgetlab.app.engine.Lang
-import com.widgetlab.app.engine.model.WidgetDesign
-import com.widgetlab.app.engine.render.WallpaperAccent
-import com.widgetlab.app.engine.render.WidgetRenderer
 
 /**
  * The app wears ColorOS's own look, through COUI-Kit.
@@ -52,27 +45,6 @@ fun WidgetLabTheme(content: @Composable () -> Unit) {
             LocalContentColor provides scheme.onBackground,
             content = content,
         )
-    }
-}
-
-/** Renders a design with the real engine, as the home screen shows it on a tile (light or dark,
- * following the phone) in the chosen look. */
-@Composable
-fun rememberWidgetBitmap(
-    design: WidgetDesign,
-    widthDp: Float,
-    heightDp: Float,
-    values: Map<String, String>,
-    scale: Float = 1f,
-): ImageBitmap {
-    val ctx = LocalContext.current
-    val density = LocalDensity.current.density
-    val dark = isSystemInDarkTheme()
-    val accent = WallpaperAccent.accent(ctx, dark)
-    // The chosen look's tile (Solid, Dynamic Color); the design's own for Live Blur.
-    val tile = AppSettings.tileColor(ctx, AppSettings.look(ctx), dark)
-    return remember(design, widthDp, heightDp, values, scale, accent, dark, tile, Lang.current) {
-        WidgetRenderer.render(ctx, design, widthDp, heightDp, density * scale, values, dark = dark, tileColor = tile).asImageBitmap()
     }
 }
 

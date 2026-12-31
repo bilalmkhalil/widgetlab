@@ -129,6 +129,22 @@ object WidgetHelper {
     /** Whether the helper may see what is playing. */
     fun hasMedia(ctx: Context) = call(ctx, Bridge.ACCESS)?.getBoolean(Bridge.MEDIA) == true
 
+    /** A widget on the Home screen. */
+    data class Placed(val id: Int, val design: String, val columns: Int)
+
+    /** A debug build's stand-in for a Home screen, where there is none. */
+    @Volatile internal var pretendPlaced: List<Placed>? = null
+
+    /** The widgets on the Home screen, oldest first; null when the helper cannot say. */
+    fun placed(ctx: Context): List<Placed>? {
+        pretendPlaced?.let { return it }
+        val b = call(ctx, Bridge.PLACED) ?: return null
+        val ids = b.getIntArray(Bridge.IDS) ?: return null
+        val designs = b.getStringArray(Bridge.DESIGNS) ?: return null
+        val columns = b.getIntArray(Bridge.COLUMNS) ?: return null
+        return ids.indices.map { Placed(ids[it], designs[it], columns[it]) }
+    }
+
     /** A permission was answered with yes: have the helper read what it opens. */
     suspend fun granted(ctx: Context) = withContext(Dispatchers.IO) { call(ctx, Bridge.GRANTED) }
 
@@ -138,6 +154,8 @@ object WidgetHelper {
             HelperInstaller.nudge()
             return true
         }
+        // The stand-in takes every widget at once, as nobody is there to be asked.
+        pretendPlaced?.let { pretendPlaced = it + Placed((it.maxOfOrNull { p -> p.id } ?: 0) + 1, design, columns); return true }
         val act = ctx as? Activity ?: return false
         // For a result, which is not used: it is what tells the helper who is asking.
         return runCatching {

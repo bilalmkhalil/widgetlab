@@ -1,29 +1,14 @@
 package com.widgetlab.app.ui
 
 import android.graphics.RectF
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -43,12 +28,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
@@ -59,50 +42,16 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.asImageBitmap
-import com.itos.coui.layout.Item
-import com.itos.coui.icons.CouiIcons
-import com.itos.coui.icon.Icon
-import com.itos.coui.layout.CouiPageColors
-import com.itos.coui.layout.CouiPageDefaults
-import com.itos.coui.layout.Divider
-import com.itos.coui.text.CouiTextKind
-import com.itos.coui.theme.CouiTheme
-import com.widgetlab.app.helper.WidgetHelper
 import com.widgetlab.app.R
 import com.widgetlab.app.engine.GlassVariation
 import com.widgetlab.app.engine.render.GlassMaterial
-import com.widgetlab.app.engine.render.LAUNCHER_BLUR_CORNER_DP
-import com.widgetlab.app.engine.render.WidgetRenderer
-import com.widgetlab.app.engine.store.DesignRepository
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import com.itos.coui.text.Text as CouiText
-import com.widgetlab.app.engine.Lang
-import com.widgetlab.app.engine.tr
-
-/*
- * Live Blur's materials, as drawn on the WidgetLab canvas ("Settings · Live Blur preview"):
- * a small home screen with the Today 2 × 2 in the chosen glass, lenses that show each material
- * over the same patch of wallpaper, one readout line and a one-sentence note.
- *
- * The wallpaper is a bundled picture, not the phone's: reading the real one needs a storage
- * permission the app does not ask for, and the app never touches the wallpaper itself.
- */
 
 /** Height over width of the bundled wallpaper (909 × 2000). */
 internal const val WALL_ASPECT = 2000f / 909f
-
-/** How far down the wallpaper the preview starts, as a share of its width: the peak and clouds. */
-private const val STAGE_DROP = 0.70f
-
-/** The preview's widget: the Today 2 × 2. */
-private const val TILE_DP = 150f
-private val STAGE_H = 190.dp
 
 /** The live blur the launcher puts behind a widget, approximated for the preview. */
 private val PREVIEW_BLUR = 22.dp
@@ -111,139 +60,30 @@ private val PREVIEW_BLUR = 22.dp
 private val LENS_WALL_W = 356.dp
 private val LENS_DX = (-200).dp
 private val LENS_DY = (-296).dp
-private val LENS = 56.dp
-private val LENS_INSET = 10.dp
-private val LENS_GAP = 6.dp
 
+/** A material: the same patch of wallpaper, with that glass, [across] wide and round by [corner], over its middle. */
 @Composable
-internal fun LiveBlurPanel(selected: GlassVariation, colors: CouiPageColors, onPick: (GlassVariation) -> Unit) {
-    val dark = CouiTheme.isDark
-    Divider()
-    Column(
-        Modifier.padding(start = CouiPageDefaults.rowPadding, end = CouiPageDefaults.rowPadding, top = 14.dp, bottom = 4.dp),
-    ) {
-        Stage(selected)
-        Spacer(Modifier.height(16.dp))
-        // Five lenses share the row: each gets an equal slot, and the lens fills it up to its
-        // full size, so a narrow phone shrinks them rather than cutting the last one off.
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val n = GlassVariation.entries.size
-            val slot = (maxWidth - LENS_GAP * (n - 1)) / n
-            val outer = minOf(LENS + 8.dp, slot)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                for (v in GlassVariation.entries) Lens(v, v == selected, colors, outer, slot) { onPick(v) }
-            }
-        }
-    }
-    Item(title = { TitleText(selected.title, colors) }, summary = { SummaryText(selected.summary, colors) })
-    Item(
-        icon = { Icon(imageVector = CouiIcons.Outlined.Info, contentDescription = null, tint = colors.summary) },
-        title = {
-            SummaryText(
-                tr("Your launcher blurs the wallpaper and draws the edge. The material sets the tint and glow."),
-                colors,
-            )
-        },
-    )
-}
-
-/** The wallpaper with the Today 2 × 2 on it, the wallpaper blurred under the tile. */
-@Composable
-private fun Stage(variation: GlassVariation) {
+internal fun LensPicture(v: GlassVariation, corner: Dp, modifier: Modifier, across: Dp) {
     val ctx = LocalContext.current
-    val density = LocalDensity.current.density
-    val design = remember { DesignRepository.find(ctx, "day_arc") }
-    val values by produceState(emptyMap<String, String>()) {
-        value = withContext(Dispatchers.Default) { WidgetHelper.values(ctx) }
-    }
-    val bmp = remember(variation, values, Lang.current) {
-        WidgetRenderer.render(
-            ctx, design, TILE_DP, TILE_DP, density, values,
-            tile = false, blur = true, glass = variation.specFor(ctx),
-        ).asImageBitmap()
-    }
-    BoxWithConstraints(
-        Modifier
-            .fillMaxWidth()
-            .height(STAGE_H)
-            .clip(RoundedCornerShape(16.dp)),
-    ) {
-        val wallW = maxWidth
-        val dy = -(wallW * STAGE_DROP)
-        val tileX = (maxWidth - TILE_DP.dp) / 2
-        val tileY = (STAGE_H - TILE_DP.dp) / 2
-        Wallpaper(wallW, 0.dp, dy, Modifier.matchParentSize())
-        // The blur under the tile, cut with the tile's own outline (see [glassMask]).
-        val tilePx = (TILE_DP * density).roundToInt()
-        val mask = remember(tilePx) { glassMask(tilePx, tilePx, LAUNCHER_BLUR_CORNER_DP * density) }
-        Box(
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Wallpaper(LENS_WALL_W, LENS_DX, LENS_DY, Modifier.matchParentSize())
+        Wallpaper(
+            LENS_WALL_W, LENS_DX, LENS_DY,
             Modifier
-                .offset(tileX, tileY)
-                .size(TILE_DP.dp)
-                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                .matchParentSize()
                 .drawWithContent {
-                    drawContent()
-                    drawImage(mask, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), blendMode = BlendMode.DstIn)
+                    val x = (size.width - across.toPx()) / 2
+                    val y = (size.height - across.toPx()) / 2
+                    val shape = Path().apply { addRoundRect(RoundRect(x, y, size.width - x, size.height - y, CornerRadius(corner.toPx()))) }
+                    clipPath(shape) { this@drawWithContent.drawContent() }
                 }
-                .blur(PREVIEW_BLUR, BlurredEdgeTreatment.Rectangle),
-        ) {
-            Wallpaper(wallW, -tileX, dy - tileY, Modifier.matchParentSize())
-        }
-        Box(Modifier.offset(tileX, tileY)) { WidgetImage(bmp, TILE_DP, TILE_DP) }
-    }
-}
-
-/** One material: the same patch of wallpaper, with that glass over its middle. */
-@Composable
-private fun Lens(v: GlassVariation, selected: Boolean, colors: CouiPageColors, outer: Dp, slot: Dp, onPick: () -> Unit) {
-    val ctx = LocalContext.current
-    val ring by animateColorAsState(if (selected) colors.accent else Color.Transparent, tween(180), label = "ring")
-    val label by animateColorAsState(if (selected) colors.accent else colors.summary, tween(180), label = "label")
-    Column(
-        Modifier.width(slot).selectable(selected = selected, role = Role.RadioButton, onClick = onPick),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        // Accent ring, a gap in the card's colour, then the lens: the ring never touches the glass.
-        Box(
-            Modifier
-                .size(outer)
-                .clip(RoundedCornerShape(22.dp))
-                .background(ring)
-                .padding(2.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(colors.card)
-                .padding(2.dp)
-                .clip(RoundedCornerShape(18.dp)),
-        ) {
-            Wallpaper(LENS_WALL_W, LENS_DX, LENS_DY, Modifier.matchParentSize())
-            Wallpaper(
-                LENS_WALL_W, LENS_DX, LENS_DY,
-                Modifier
-                    .matchParentSize()
-                    .drawWithContent {
-                        val i = LENS_INSET.toPx()
-                        val shape = Path().apply {
-                            addRoundRect(RoundRect(i, i, size.width - i, size.height - i, CornerRadius(8.dp.toPx())))
-                        }
-                        clipPath(shape) { this@drawWithContent.drawContent() }
-                    }
-                    .blur(8.dp, BlurredEdgeTreatment.Rectangle),
-            )
-            Canvas(Modifier.matchParentSize().padding(LENS_INSET)) {
-                drawIntoCanvas { c ->
-                    GlassMaterial.draw(
-                        c.nativeCanvas, RectF(0f, 0f, size.width, size.height),
-                        8.dp.toPx(), v.specFor(ctx), density,
-                    )
-                }
+                .blur(8.dp, BlurredEdgeTreatment.Rectangle),
+        )
+        Canvas(Modifier.size(across)) {
+            drawIntoCanvas { c ->
+                GlassMaterial.draw(c.nativeCanvas, RectF(0f, 0f, size.width, size.height), corner.toPx(), v.specFor(ctx), density)
             }
         }
-        Spacer(Modifier.height(6.dp))
-        // A long name may use the gap beside its slot rather than lose its last letters.
-        CouiText(
-            modifier = Modifier.wrapContentWidth(unbounded = true),
-            text = v.title, kind = CouiTextKind.ItemValue, color = label, maxLines = 1,
-        )
     }
 }
 
@@ -293,6 +133,7 @@ internal fun glassMask(w: Int, h: Int, cornerPx: Float): ImageBitmap {
 internal fun WallpaperUnderGlass(mask: ImageBitmap, modifier: Modifier = Modifier) {
     val wall = ImageBitmap.imageResource(R.drawable.live_preview_wallpaper)
     val view = androidx.compose.ui.platform.LocalView.current
+    val drop = with(LocalDensity.current) { LocalWallDrop.current.toPx() }
     var origin by remember { mutableStateOf(Offset.Zero) }
     Box(
         modifier
@@ -308,6 +149,7 @@ internal fun WallpaperUnderGlass(mask: ImageBitmap, modifier: Modifier = Modifie
             }
             .blur(PREVIEW_BLUR, BlurredEdgeTreatment.Rectangle)
             .drawBehind {
+                val origin = Offset(origin.x, origin.y + drop)
                 val w = view.rootView.width.toFloat().coerceAtLeast(size.width)
                 val h = w * WALL_ASPECT
                 // The picture fills the window, and a tile that runs past the window's edge (on

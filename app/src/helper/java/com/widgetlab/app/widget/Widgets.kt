@@ -120,6 +120,16 @@ object WidgetUpdater {
 
     fun ids(ctx: Context): IntArray = AppWidgetManager.getInstance(ctx).getAppWidgetIds(provider(ctx))
 
+    /** A widget on the Home screen: which design it shows, and whether it is about two or four columns wide. */
+    class Placed(val id: Int, val design: String, val columns: Int)
+
+    fun placed(ctx: Context): List<Placed> {
+        val two = WidgetSizes.folderBox(ctx, 2, 2).first
+        return ids(ctx).sorted().map { id ->
+            Placed(id, WidgetStore.resolve(ctx, id).designId, if (WidgetSizes.sizeDp(ctx, id).first > two * 1.3f) 4 else 2)
+        }
+    }
+
     private var fastKey: String? = null
     private var fastWanted = false
     private var musicPlaced = false

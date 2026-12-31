@@ -6,14 +6,17 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,22 +26,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import com.itos.coui.button.CouiButtonDefaults
-import com.itos.coui.button.CouiButtonStyle
-import com.itos.coui.layout.CouiPageColors
-import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.layout.Divider
 import com.itos.coui.layout.Group
-import com.itos.coui.layout.Item
-import com.itos.coui.sheet.BottomSheet
-import com.itos.coui.sheet.CouiSheetButton
-import com.itos.coui.sheet.CouiSheetDefaults
-import com.itos.coui.text.CouiTextKind
-import com.itos.coui.theme.CouiTheme
+import com.itos.coui.scroll.couiVerticalScroll
 import com.widgetlab.app.bridge.Bridge
+import com.widgetlab.app.engine.phrase
+import com.widgetlab.app.engine.tr
 import com.widgetlab.app.helper.HelperInstaller
 import com.widgetlab.app.helper.WidgetHelper
 import com.widgetlab.app.update.AppUpdate
@@ -48,30 +47,25 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import com.itos.coui.button.Button as CouiButton
-import com.itos.coui.text.Text as CouiText
-import com.widgetlab.app.engine.phrase
-import com.widgetlab.app.engine.tr
 
-/** Everything the app and its widgets ask for, in the order it is asked. */
-internal enum class Access(private val english: String, private val reason: String, val permission: String?) {
-    NOTIFICATIONS(phrase("Notifications"), phrase("Tells you when a new version is out"), "android.permission.POST_NOTIFICATIONS"),
-    LOCATION(
-        phrase("Approximate location"), phrase("Weather in Today, Rain\u00A0and\u00A0hours and the clocks. Sent only to the weather service."),
-        Manifest.permission.ACCESS_COARSE_LOCATION,
-    ),
-    CALENDAR(phrase("Calendar"), phrase("Your events in Month and Next\u00A0up. Stays on this phone."), Manifest.permission.READ_CALENDAR),
-    STEPS(phrase("Physical activity"), phrase("The step count in Steps. Stays on this phone."), Manifest.permission.ACTIVITY_RECOGNITION),
+/**
+ * Everything the app and its widgets ask for, in the order it is asked: what for, what Android
+ * calls it, and the widget that shows it. Without a permission Android has no question for it,
+ * only a switch in its Settings.
+ */
+internal enum class Access(private val what: String, private val says: String, val widget: String?, val permission: String?) {
+    LOCATION(phrase("Weather where you are"), phrase("Approximate location, sent only to the weather service"), "day_arc", Manifest.permission.ACCESS_COARSE_LOCATION),
+    CALENDAR(phrase("Events in Month and Next\u00A0up"), phrase("Calendar, stays on this phone"), "month_dots", Manifest.permission.READ_CALENDAR),
+    STEPS(phrase("Today's steps"), phrase("Physical activity, stays on this phone"), "steps", Manifest.permission.ACTIVITY_RECOGNITION),
+    NEARBY(phrase("Earbuds and watch in Battery"), phrase("Nearby devices"), "battery_zones", Manifest.permission.BLUETOOTH_CONNECT),
+    NOTIFICATIONS(phrase("New versions"), phrase("Notifications"), null, "android.permission.POST_NOTIFICATIONS"),
 
-    NEARBY(phrase("Nearby devices"), phrase("Your earbuds and watch in Battery"), Manifest.permission.BLUETOOTH_CONNECT),
+    MEDIA(phrase("What is playing, in Music"), phrase("Notification access, no notification is read"), "music", null),
+    USAGE(phrase("Storage and mobile data"), phrase("Usage access, only the totals"), "storage_ruler", null),
+    SILENCE(phrase("Silent mode in Toggles"), phrase("Do Not Disturb"), "toggles", null);
 
-    // Android has no question for these three, only a switch in its Settings.
-    MEDIA(phrase("Notification access"), phrase("What is playing, in Music. No notification is read. Opens Android's Settings."), null),
-    USAGE(phrase("Usage access"), phrase("Your mobile data in Data\u00A0usage, and what fills the phone in Storage. Opens Android's Settings."), null),
-    SILENCE(phrase("Do Not Disturb"), phrase("Lets Toggles silence the phone. Opens Android's Settings."), null);
-
-    val title get() = tr(english)
-    val why get() = tr(reason)
+    val title get() = tr(what)
+    val why get() = tr(says)
 
     /** Notifications come from WidgetLab; the rest is for the widgets, which the helper draws. */
     val own get() = this == NOTIFICATIONS
@@ -117,10 +111,9 @@ internal object Permissions {
  * up or about to be.
  */
 @Composable
-internal fun permissionsSheet(resumeTick: Int, hold: Boolean): Boolean {
+internal fun permissionsPage(resumeTick: Int, hold: Boolean): Boolean {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val colors = pageColors()
     val ready = remember(resumeTick, HelperInstaller.reports) { WidgetHelper.state(ctx) == WidgetHelper.State.READY }
     val visible = rememberSaveable { mutableStateOf(false) }
     var due by rememberSaveable { mutableStateOf(Permissions.due(ctx)) }
@@ -180,68 +173,67 @@ internal fun permissionsSheet(resumeTick: Int, hold: Boolean): Boolean {
 
     val missing = held.filterValues { !it }.keys
     val askable = missing.filter { it.permission != null && it.name !in refused }
-    BottomSheet(
-        visible = visible,
-        sheetHeight = FULL_SHEET,
-        nestedScrollEnabled = true,
-        showDragHandle = true,
-        colors = CouiSheetDefaults.colors(CouiTheme.isDark).copy(surface = colors.background, title = colors.title),
-        material = null,
-        titleContent = { CouiText(text = tr("Permissions"), kind = CouiTextKind.SheetTitle) },
-        trailingButton = CouiSheetButton(label = if (askable.isEmpty()) tr("Done") else tr("Not now"), onClick = { visible.value = false }),
-    ) {
-        SummaryText(
-            tr("Every one of these is optional. Say no, and only the widget it names goes without. You can change " +
-                "your mind in Settings."),
-            colors,
-            modifier = Modifier.padding(horizontal = CouiPageDefaults.horizontalMargin + CouiPageDefaults.rowPadding, vertical = 8.dp),
-        )
-        Group(colors = colors) {
-            held.entries.forEachIndexed { i, (access, yes) ->
-                if (i > 0) Divider()
-                AccessRow(access, yes, access.name in refused, colors) {
-                    when {
-                        access == Access.MEDIA -> openMediaAccess(ctx)
-                        access == Access.USAGE -> openUsageAccess(ctx)
-                        access == Access.SILENCE -> openSilenceAccess(ctx)
-                        // Android stops asking after a second no; its page for the app still can.
-                        access.name in refused -> openAppInfo(ctx, if (access.own) ctx.packageName else Bridge.HELPER)
-                        else -> ask(listOf(access))
-                    }
+    if (visible.value) {
+        BackHandler { visible.value = false }
+        var foot by remember { mutableIntStateOf(0) }
+        val act: (Access) -> Unit = { access ->
+            when {
+                access == Access.MEDIA -> openMediaAccess(ctx)
+                access == Access.USAGE -> openUsageAccess(ctx)
+                access == Access.SILENCE -> openSilenceAccess(ctx)
+                // Android stops asking after a second no; its page for the app still can.
+                access.name in refused -> openAppInfo(ctx, if (access.own) ctx.packageName else Bridge.HELPER)
+                else -> ask(listOf(access))
+            }
+        }
+        Box(Modifier.fillMaxSize().background(pageColors().background).swallow()) {
+            Column(Modifier.fillMaxSize().couiVerticalScroll(rememberScrollState()).padding(top = topInset() + 8.dp)) {
+                Column(Modifier.padding(horizontal = TEXT_PAD), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    PageName(tr("What your widgets need"))
+                    Reading(tr("Say no to any of these and only that widget goes without."))
+                }
+                Part(tr("Android will ask"), held.filterKeys { it.permission != null }, refused, act)
+                Part(tr("Switched on in Android's Settings"), held.filterKeys { it.permission == null }, refused, act)
+                Gap(with(LocalDensity.current) { foot.toDp() })
+            }
+            FootBar(Modifier.align(Alignment.BottomCenter).onSizeChanged { foot = it.height }, gap = 0.dp) {
+                if (askable.isEmpty()) MainButton(tr("Done")) { visible.value = false }
+                else {
+                    MainButton(tr("Continue")) { ask(askable) }
+                    QuietButton(tr("Not now")) { visible.value = false }
                 }
             }
         }
-        if (askable.isNotEmpty()) CouiButton(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = CouiPageDefaults.horizontalMargin, vertical = 16.dp),
-            onClick = { ask(askable) },
-            style = CouiButtonStyle.Primary,
-            colors = CouiButtonDefaults.primaryColors(accent = brandBlue()),
-        ) { CouiText(text = tr("Continue"), kind = CouiTextKind.Button) }
-        Spacer(Modifier.height(BOTTOM_CLEARANCE))
     }
     return visible.value || (due && ready)
 }
 
 @Composable
-private fun AccessRow(access: Access, held: Boolean, refused: Boolean, colors: CouiPageColors, onClick: () -> Unit) = Item(
-    onClick = if (held) null else onClick,
-    title = { TitleText(access.title, colors) },
-    summary = { SummaryText(access.why, colors) },
-    trailing = {
-        Row {
-            Spacer(Modifier.width(TRAILING_GAP))
-            CouiText(
-                text = when {
-                    held -> tr("Allowed")
-                    access.permission == null || refused -> tr("Open")
-                    else -> tr("Allow")
-                },
-                kind = CouiTextKind.ItemValue,
-                color = if (held) colors.summary else brandBlue(),
-            )
+private fun Part(title: String, held: Map<Access, Boolean>, refused: List<String>, onAct: (Access) -> Unit) {
+    if (held.isEmpty()) return
+    Over(title, Modifier.padding(start = 32.dp, top = 16.dp))
+    Group(colors = pageColors()) {
+        held.entries.forEachIndexed { i, (access, yes) ->
+            if (i > 0) Divider()
+            AccessRow(access, yes, access.name in refused) { onAct(access) }
         }
-    },
-)
+    }
+}
+
+@Composable
+private fun AccessRow(access: Access, held: Boolean, refused: Boolean, onClick: () -> Unit) {
+    val t = tones()
+    Line(
+        access.title, access.why, onClick = if (held) null else onClick,
+        lead = { access.widget?.let { Thumb(it, 40.dp) } ?: Disc(Glyphs.Bell) },
+        tail = {
+            if (held) {
+                Glyph(Glyphs.Check, null, Modifier.size(18.dp), tint = t.green)
+                Words(tr("Allowed"), 14, Modifier.padding(start = 4.dp), t.green, bold = true, maxLines = 1)
+            } else Words(if (access.permission == null || refused) tr("Open") else tr("Allow"), 14, color = t.blue, bold = true, maxLines = 1)
+        },
+    )
+}
 
 private fun openAppInfo(ctx: Context, pkg: String) {
     runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg"))) }

@@ -44,8 +44,10 @@ class ConfigureActivity : Activity() {
         setResult(RESULT_CANCELED, result())
         LiveUpdateService.start(this)
         if (savedInstanceState != null) return
+        val new = WidgetStore.get(this, id) == null
         val current = WidgetStore.resolve(this, id).designId
         val picker = Intent().setClassName(Bridge.APP, Bridge.PICKER_ACTIVITY).putExtra(Bridge.EXTRA_DESIGN, current)
+            .putExtra(Bridge.EXTRA_NEW, new)
         // Without WidgetLab there is nothing to pick with, so the widget goes up as it is.
         if (!Bridge.sameKey(this, Bridge.APP) || runCatching { startActivityForResult(picker, 0) }.isFailure) save(current)
     }

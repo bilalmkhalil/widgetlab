@@ -140,7 +140,7 @@ internal fun pictureOf(change: String): (@Composable (CouiPageColors) -> Unit)? 
     "Clearer one-row widgets" -> { c -> OneRowPicture(c) }
     "Changelog in About" -> { c -> ChangelogPicture(c) }
     "Text that is easier to read" -> { c -> TextPicture(c) }
-    else -> olderPictureOf(change)
+    else -> layoutPictureOf(change)?.let { p -> { _ -> p() } } ?: olderPictureOf(change)
 }
 
 private val EDGE = 16.dp

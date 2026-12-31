@@ -406,7 +406,7 @@ internal fun toggles(
 }
 
 /** Made-up readings for every widget. Nobody's real ones. */
-private val READINGS: Map<String, String> by PerLanguage {
+internal val READINGS: Map<String, String> by PerLanguage {
     // The dates are of a December, and the January after it.
     fun said(pattern: String, month: Int, day: Int) =
         LocalDate.of(if (month == 1) 2027 else 2026, month, day).format(DateTimeFormatter.ofPattern(pattern, Lang.locale))

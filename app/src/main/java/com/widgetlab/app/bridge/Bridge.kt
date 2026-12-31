@@ -28,6 +28,12 @@ object Bridge {
     /** A permission was just answered: read what it opens now rather than when next due. */
     const val GRANTED = "granted"
 
+    /** The widgets on the Home screen, oldest first: [IDS], and for each its design and how many columns wide it is. */
+    const val PLACED = "placed"
+    const val IDS = "ids"
+    const val DESIGNS = "designs"
+    const val COLUMNS = "wide"
+
     /** The other way round, to WidgetLab: a newer release is out, its number as the argument. The
      *  answer, under the same key, is whether the person has been told. */
     const val NEWS = "news"
@@ -47,6 +53,8 @@ object Bridge {
     const val EXTRA_DESIGN = "design"
     /** How many columns wide the widget is to be added: 2 or 4. */
     const val EXTRA_COLUMNS = "columns"
+    /** The widget being set up is new on the Home screen, not one that was there with a design already. */
+    const val EXTRA_NEW = "new"
     const val EXTRA_PERMISSION = "permission"
 
     /** The choices WidgetLab makes and the helper draws by, as the names of their files. */

@@ -157,6 +157,10 @@ object AppUpdate {
         showing = true
     }
 
+    /** The download itself broke off, rather than what came after it. */
+    var offline by mutableStateOf(false)
+        private set
+
     /** There is a release the last check did not know of, so the next opening looks for itself. */
     internal fun heard() { checkedAt = 0L }
 
@@ -292,6 +296,7 @@ object AppUpdate {
                 fail(e.message)
             } catch (e: Exception) {
                 Log.w(TAG, "update failed", e)
+                offline = stage == Stage.DOWNLOADING && app.cacheDir.usableSpace >= r.size
                 fail(
                     when {
                         app.cacheDir.usableSpace < r.size -> tr("There is not enough free space for the update.")

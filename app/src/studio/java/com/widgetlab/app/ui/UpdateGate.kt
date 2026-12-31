@@ -24,8 +24,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.itos.coui.dialog.CouiDialogAction
 import com.itos.coui.dialog.Dialog
-import com.itos.coui.layout.CouiPageColors
-import com.itos.coui.layout.CouiPageDefaults
+import com.itos.coui.layout.Divider
+import com.itos.coui.sheet.BottomSheet
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import com.itos.coui.progressbar.ProgressBar
 import com.itos.coui.theme.CouiTheme
 import com.widgetlab.app.BuildConfig
@@ -48,7 +54,7 @@ internal const val RELEASES = "https://github.com/bilalmkhalil/widgetlab/release
 @Composable
 internal fun UpdateGate(resumeTick: Int, hold: Boolean) {
     val ctx = LocalContext.current
-    val colors = CouiPageDefaults.themeColors()
+    val colors = pageColors()
     val release = AppUpdate.release
     val ready = remember(resumeTick, HelperInstaller.reports) { WidgetHelper.state(ctx) == WidgetHelper.State.READY }
 
@@ -103,95 +109,141 @@ internal fun UpdateGate(resumeTick: Int, hold: Boolean) {
     val problem = AppUpdate.problem
     val allowed = remember(resumeTick) { HelperInstaller.allowed(ctx) }
     val later = { if (stage == Stage.IDLE) AppUpdate.putOff(ctx) else AppUpdate.hide() }
-    Dialog(
-        visible = visible,
-        onDismissRequest = later,
-        title = if (problem == null) tr("Update WidgetLab") else tr("WidgetLab was not updated"),
-        confirmAction = CouiDialogAction(
-            when {
-                stage == Stage.DOWNLOADING -> tr("Downloading…")
-                stage == Stage.INSTALLING -> tr("Installing…")
-                AppUpdate.unusable -> tr("Open GitHub")
-                problem != null -> tr("Try again")
-                else -> tr("Update")
-            },
-            {
-                when {
-                    AppUpdate.unusable -> {
-                        AppUpdate.putOff(ctx)
-                        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES))) }
+    val sheet = remember { mutableStateOf(false) }
+    LaunchedEffect(visible) { sheet.value = visible }
+    // The release stays on the sheet while that slides away, though it has been put off by then.
+    var said by remember { mutableStateOf(release) }
+    if (release != null && said != release) said = release
+    BottomSheet(
+        visible = sheet, onDismissRequest = { later(); sheet.value = false }, showDragHandle = true, colors = sheetColors(cardColor()), material = null,
+    ) {
+        val r = said ?: return@BottomSheet
+        val t = tones()
+        val size = if (r.size > 0) "${r.size / 1_000_000} MB" else ""
+        Column(Modifier.padding(top = 16.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            if (problem != null) {
+                SheetHead(if (AppUpdate.offline) Glyphs.NoSignal else Glyphs.Down, tr("WidgetLab was not updated"), problem, t.amberBg, t.amber)
+                Column {
+                    Line(tr("Nothing has changed"), tr("You still have {0}, with all your widgets", BuildConfig.VERSION_NAME), sides = TEXT_PAD, lead = { Disc(Glyphs.Check) })
+                    Divider()
+                    if (size.isNotEmpty() && !AppUpdate.unusable) {
+                        Line(tr("{0} to download", size), tr("It starts from the beginning"), sides = TEXT_PAD, lead = { Disc(Glyphs.Down) })
+                        Divider()
                     }
-                    HelperInstaller.allowed(ctx) -> AppUpdate.install(ctx)
-                    else -> {
-                        wait(ctx, true)
-                        if (runCatching { ctx.startActivity(HelperInstaller.allowIntent()) }.isFailure) {
-                            wait(ctx, false)
-                            // No such page on this phone; Android's own question covers it then.
-                            AppUpdate.install(ctx)
+                    Line(
+                        tr("Download it from GitHub"), tr("Opens {0} in your browser", r.version), sides = TEXT_PAD, lead = { Disc(Glyphs.Out) }, tail = { Arrow() },
+                        onClick = { openReleases(ctx) },
+                    )
+                }
+            } else {
+                Row(Modifier.padding(horizontal = TEXT_PAD), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    AppIcon(56.dp)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        PartName(tr("WidgetLab {0} is ready", r.version))
+                        Reading((if (size.isEmpty()) "" else "$size. ") + tr("You have {0}.", BuildConfig.VERSION_NAME))
+                    }
+                }
+                Column(Modifier.padding(horizontal = TEXT_PAD), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (stage == Stage.IDLE) {
+                        for (line in points(r.notes)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Glyph(Glyphs.Check, null, Modifier.size(20.dp), tint = t.blue)
+                                Words(line, 14, Modifier.weight(1f), maxLines = 3)
+                            }
+                        }
+                        Words(
+                            tr("Your widgets and settings stay as they are.") +
+                                if (allowed) "" else " " + tr("Android first asks you to let WidgetLab install apps. Switch that on, then come back."),
+                            12, color = t.sub,
+                        )
+                    } else ProgressBar(
+                        modifier = Modifier.fillMaxWidth(),
+                        progress = if (stage == Stage.INSTALLING) 1f else AppUpdate.progress,
+                        playing = false,
+                        showConicLight = false,
+                        color = t.button,
+                    )
+                }
+            }
+            Column(Modifier.padding(horizontal = EDGE_PAD), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                MainButton(
+                    when {
+                        stage == Stage.DOWNLOADING -> tr("Downloading…") + " ${(AppUpdate.progress * 100).toInt()}%"
+                        stage == Stage.INSTALLING -> tr("Installing…")
+                        AppUpdate.unusable -> tr("Open GitHub")
+                        problem != null -> tr("Try again")
+                        else -> tr("Update now")
+                    }, enabled = stage == Stage.IDLE,
+                ) {
+                    when {
+                        AppUpdate.unusable -> {
+                            AppUpdate.putOff(ctx)
+                            openReleases(ctx)
+                        }
+                        HelperInstaller.allowed(ctx) -> AppUpdate.install(ctx)
+                        else -> {
+                            wait(ctx, true)
+                            if (runCatching { ctx.startActivity(HelperInstaller.allowIntent()) }.isFailure) {
+                                wait(ctx, false)
+                                // No such page on this phone; Android's own question covers it then.
+                                AppUpdate.install(ctx)
+                            }
                         }
                     }
                 }
-            },
-            enabled = stage == Stage.IDLE,
-        ),
-        dismissAction = CouiDialogAction(if (stage == Stage.IDLE) tr("Not now") else tr("Hide"), later),
-    ) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (problem != null) {
-                SummaryText(problem, colors)
-            } else if (release != null) {
-                val size = if (release.size > 0) " · ${release.size / 1_000_000} MB" else ""
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TitleText(tr("Version {0}", release.version) + size, colors)
-                    SummaryText(tr("You have {0}", BuildConfig.VERSION_NAME), colors)
-                }
-                if (stage == Stage.IDLE) {
-                    if (release.notes.isNotBlank()) {
-                        Lines(release.notes, colors)
-                    }
-                    if (!allowed) SummaryText(tr("Android first asks you to let WidgetLab install apps. Switch that on, then come back."), colors)
-                } else ProgressBar(
-                    modifier = Modifier.fillMaxWidth(),
-                    progress = if (stage == Stage.INSTALLING) 1f else AppUpdate.progress,
-                    playing = false,
-                    showConicLight = false,
-                    color = brandBlue(),
-                )
+                QuietButton(if (stage == Stage.IDLE) tr("Not now") else tr("Hide")) { later() }
             }
         }
     }
+}
+
+/** How many of a release's notes the sheet has room for; the rest are in What's new. */
+private const val NOTES = 5
+
+/** The points of a release's notes, without the headings over them; every line where there are none. */
+private fun points(notes: String): List<String> {
+    val lines = notes.lines().map { it.trim() }.filter { it.isNotEmpty() }
+    return lines.filter { it.startsWith("•") }.ifEmpty { lines }.take(NOTES).map { it.removePrefix("•").trim() }
+}
+
+private fun openReleases(ctx: Context) {
+    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES))) }
 }
 
 /** The brand blue that reads on the page in front: the deeper one on light, the brighter on dark. */
 @Composable
 internal fun brandBlue() = Color(android.graphics.Color.parseColor(if (CouiTheme.isDark) Brand.BLUE else Brand.BLUE_LIGHT))
 
-/** tr("Check for updates") on the About page: how things stand, and a tap to look again. */
+/** Whether this is the newest WidgetLab, on the About page, and a button to look again or get the newer one. */
 @Composable
-internal fun UpdateRow(colors: CouiPageColors) {
+internal fun UpdateRow() {
     val ctx = LocalContext.current
+    val t = tones()
     val release = AppUpdate.release
-    val value = when {
-        AppUpdate.checking -> tr("Checking…")
-        AppUpdate.stage == Stage.DOWNLOADING -> "${(AppUpdate.progress * 100).toInt()}%"
-        release != null -> tr("{0} available", release.version)
-        AppUpdate.checkFailed -> tr("Couldn't check")
-        AppUpdate.pending != null -> tr("{0} coming soon", AppUpdate.pending!!)
-        AppUpdate.checkedAt > 0 -> tr("Up to date")
-        else -> ""
-    }
-    val now = System.currentTimeMillis()
-    val summary = when {
-        AppUpdate.checkedAt == 0L -> null
-        now - AppUpdate.checkedAt < DateUtils.MINUTE_IN_MILLIS -> tr("Last checked just now")
-        else -> tr("Last checked {0}", ago(now - AppUpdate.checkedAt))
-    }
-    LinkRow(tr("Check for updates"), value, colors, summary) {
-        if (AppUpdate.stage != Stage.IDLE) AppUpdate.show() else if (!AppUpdate.checking) AppUpdate.checkNow(ctx)
-    }
+    val fine = release == null && !AppUpdate.checkFailed
+    val since = System.currentTimeMillis() - AppUpdate.checkedAt
+    Line(
+        when {
+            AppUpdate.checking -> tr("Checking…")
+            AppUpdate.stage == Stage.DOWNLOADING -> tr("Downloading…") + " ${(AppUpdate.progress * 100).toInt()}%"
+            release != null -> tr("{0} available", release.version)
+            AppUpdate.checkFailed -> tr("Couldn't check")
+            AppUpdate.pending != null -> tr("{0} coming soon", AppUpdate.pending!!)
+            AppUpdate.checkedAt > 0 -> tr("Up to date")
+            else -> tr("Check for updates")
+        },
+        when {
+            AppUpdate.checkedAt == 0L -> tr("It looks by itself every hour.")
+            since < DateUtils.MINUTE_IN_MILLIS -> tr("Checked just now. It looks again every hour.")
+            else -> tr("Checked {0}. It looks again every hour.", ago(since))
+        },
+        lead = { if (fine) Disc(Glyphs.Check, t.greenBg, t.green) else Disc(Glyphs.Down, t.amberBg, t.amber) },
+        tail = {
+            PillButton(if (release != null) tr("Update") else tr("Check"), calm = release == null, enabled = !AppUpdate.checking) {
+                if (release != null || AppUpdate.stage != Stage.IDLE) AppUpdate.show() else AppUpdate.checkNow(ctx)
+            }
+        },
+    )
 }
 
 /** 5 minutes ago, in the app's language, which need not be the phone's. */

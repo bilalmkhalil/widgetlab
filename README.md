@@ -108,9 +108,12 @@ move like ColorOS 17.
 <sub>Taken in a simulator, which has no location or battery history to show.</sub>
 
 - **Three ways to browse.** The blue button beside the navigation bar switches between them, and the
-  app remembers your choice. Search works in all three.
-- **A page for each widget.** Swipe through its sizes, preview it in each look, set its options, and
-  add it to the Home screen at the size you picked. If a widget needs access to something, its page
+  app remembers your choice. Weather, Time, Phone and Everyday show one topic at a time, and search
+  works in all three.
+- **What is on your Home screen** comes first in the list. Tap a widget there to open its page; with
+  none placed yet, WidgetLab offers three to begin with.
+- **A page for each widget.** Pick a style and a size, preview it in each look, set its options, and
+  add it to the Home screen. WidgetLab shows it once it is there. If a widget needs access to something, its page
   asks for it and says why.
 - **Permissions on the first run.** One page lists what the widgets need access to and why, and
   Android asks about each in turn. It stays in Settings for later.
@@ -221,7 +224,7 @@ From 0.7.4 on, WidgetLab updates itself from the releases here:
   screen. When there is a new release and its file is ready, WidgetLab sends a notification; tap it to
   open the update.
 - **When you open it**, it looks again, and shows a pop-up only if there is something new.
-- **Any time**, under Settings → About WidgetLab → Check for updates.
+- **Any time**, under Settings → About WidgetLab → Check.
 
 The pop-up shows what is new, downloads the file, checks it, and hands it to Android to install. If
 the helper has changed too, WidgetLab asks to update it next. A copy older than 0.7.4 has to be
@@ -266,7 +269,20 @@ leaves the phone.
 
 <!-- changelog:start (filled in from CHANGELOG.md by tools/bump_version.py; edit it there) -->
 
-### Latest: 0.7.9 (2026-12-30)
+### Latest: 0.7.10 (2026-12-31)
+
+- **A new layout for every page.** Home, each widget's page, Settings, About and the first page are laid out anew, calmer and easier to read.
+- **What is on your Home screen.** WidgetLab opens with the widgets you have placed. Tap one to open its page. With none placed yet, it offers three to begin with.
+- **Widgets by topic.** Weather, time, your phone and every day. One tap shows just that topic, in the list and on the canvas.
+- **A search that suggests.** Before you type, search shows the topics and three widgets that need no permission. It keeps your last searches.
+- **Add it and see it there.** The plus beside a widget's name adds it in one tap. Once it is on your Home screen, WidgetLab shows it there.
+- **Swap a widget.** When you change a widget on the Home screen, you pick from all of them by topic, with their styles.
+- **One page for permissions.** See what each widget needs and what is allowed, all on one page, from Settings.
+
+<details>
+<summary>Earlier releases</summary>
+
+### 0.7.9 (2026-12-30)
 
 - **Your own phone.** The Phone widget is new. It shows the real picture of the phone it is on, fetched from the site of OPPO, OnePlus or realme. Beside it are its memory, storage, screen and system.
 - **The colour you have.** Pick the colour of your phone on the Phone page, from those its maker shows it in.
@@ -281,9 +297,6 @@ leaves the phone.
 - **Network speed in six styles.** Beside the waves come a Head-up display as in films, a Terminal with the last minute in dots, LCD bars that light up, your Phone and the world with data on its way between them, and Streaks of light that run by. Pick one on the widget's page.
 - Fixed: after a search was closed, the big title could lie on top of the widgets
 - Fixed: Steps could count thousands or millions of steps too many. Days with impossible counts are removed
-
-<details>
-<summary>Earlier releases</summary>
 
 ### 0.7.8.2 (2026-12-30)
 
@@ -303,13 +316,6 @@ leaves the phone.
 - **Weather clock.** Tall digits behind the hands, with the date and the weather. Plain, for two cities side by side, or on a sky that follows the weather.
 - **Hands that move.** The hands turn by themselves on the Home screen, the second hand too, in Live Blur, Dynamic Color and Solid.
 - Fixed: allowing location, calendar or steps without the widget helper closed WidgetLab. It now offers to install the helper
-
-### 0.7.7.1 (2026-12-28)
-
-- **Buttons that press.** The round buttons of Toggles answer as those of the control center do: they sink and light up under your finger, spring back, and change colour as you let go. At every size.
-- **Icons from the control center.** Wi-Fi, Bluetooth, sound and flashlight have the shapes of the phone's own buttons, silent and vibrate too. The media slider now shows a speaker.
-- **Accent or multicolour.** Toggles lights up in your phone's own accent colour. Or switch on Multicolour buttons on its page for the colours of the control center: Wi-Fi and Bluetooth blue, sound red, the flashlight violet.
-- Fixed: a volume slider could stay where it was when the volume went back to an earlier level somewhere else
 
 </details>
 

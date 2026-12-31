@@ -2,6 +2,16 @@
 
 Every release of WidgetLab, newest first. How the version number is chosen: [docs/VERSIONING.md](docs/VERSIONING.md).
 
+## 0.7.10 (2026-12-31)
+
+- **A new layout for every page.** Home, each widget's page, Settings, About and the first page are laid out anew, calmer and easier to read.
+- **What is on your Home screen.** WidgetLab opens with the widgets you have placed. Tap one to open its page. With none placed yet, it offers three to begin with.
+- **Widgets by topic.** Weather, time, your phone and every day. One tap shows just that topic, in the list and on the canvas.
+- **A search that suggests.** Before you type, search shows the topics and three widgets that need no permission. It keeps your last searches.
+- **Add it and see it there.** The plus beside a widget's name adds it in one tap. Once it is on your Home screen, WidgetLab shows it there.
+- **Swap a widget.** When you change a widget on the Home screen, you pick from all of them by topic, with their styles.
+- **One page for permissions.** See what each widget needs and what is allowed, all on one page, from Settings.
+
 ## 0.7.9 (2026-12-30)
 
 - **Your own phone.** The Phone widget is new. It shows the real picture of the phone it is on, fetched from the site of OPPO, OnePlus or realme. Beside it are its memory, storage, screen and system.
