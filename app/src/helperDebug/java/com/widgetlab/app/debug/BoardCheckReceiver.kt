@@ -145,6 +145,33 @@ class BoardCheckReceiver : BroadcastReceiver() {
             check("November 2026 begins on a Sunday", listOf(m.lead, m.days, m.today), listOf(0, 30, 20))
             check("this week", m.week, (15..21).toList())
             check("a week over the month's end", of(at(11, 30, 12), all, java.time.DayOfWeek.MONDAY) { "" }.week, listOf(30, 1, 2, 3, 4, 5, 6))
+            // Calendar 9 has a shift on every day of the month, all day; 1 and 2 have the rest.
+            fun kept(id: Long, name: String, a: java.time.LocalDateTime, b: java.time.LocalDateTime, calendar: Long, color: Int, whole: Boolean = false) =
+                com.widgetlab.app.engine.data.MonthProvider.Event(id, name, a, b, whole, color, calendar)
+            val shifts = (1..30).map { kept(100L + it, "shift", at(11, it), at(11, it).plusDays(1), 9, 90, true) }
+            val rest = listOf(
+                kept(1, "dentist", at(11, 21, 9), at(11, 21, 10), 1, 10), kept(2, "review", at(11, 23, 9), at(11, 23, 10), 2, 20),
+                // Kept in two calendars, the one that is off read first.
+                kept(3, "meeting", at(11, 25, 9), at(11, 25, 10), 9, 90), kept(4, "meeting", at(11, 25, 9), at(11, 25, 10), 2, 20),
+            )
+            fun shown(events: List<com.widgetlab.app.engine.data.MonthProvider.Event>, off: Set<Long>) = of(at(11, 20, 12), events, java.time.DayOfWeek.SUNDAY, off) { "" }
+            val before = shown(shifts + rest, emptySet())
+            check("with all on, the shifts fill the list", before.events.map { it.name }, listOf("shift", "shift", "dentist", "shift"))
+            check("and have every dot, as before", before.marks.values.toSet() to before.unlisted, setOf(90) to false)
+            val after = shown(shifts + rest, setOf(9L))
+            check("shifts off: the others take their place, in both calendars or one", after.events.map { it.name }, listOf("dentist", "review", "meeting"))
+            check("a day's dot goes to what is listed", listOf(21, 23, 25).map { after.marks[it] }, listOf(10, 20, 20))
+            check("and to the shift where there is nothing else", after.marks.filterKeys { it !in listOf(21, 23, 25) }.values.toSet() to after.marks.size, setOf(90) to 30)
+            val only = shown(shifts, setOf(9L))
+            check("only shifts, and they are off", Triple(only.events.size, only.marks.size, only.unlisted), Triple(0, 30, true))
+            check("nothing at all is still nothing", shown(emptyList(), setOf(9L)).unlisted, false)
+            check("a calendar never seen is on", shown(shifts + kept(5, "new", at(11, 22, 9), at(11, 22, 10), 77, 70), setOf(9L)).events.map { it.name }, listOf("new"))
+            check("calendars over the bridge", listOf(com.widgetlab.app.engine.data.PhoneCalendar(3, "Zmiany", "a|b", -5), com.widgetlab.app.engine.data.PhoneCalendar(4, "Zmiany")).let { heard(said(it)) == it }, true)
+            val had = com.widgetlab.app.engine.store.BoardOptions.calendarsOff(ctx)
+            com.widgetlab.app.engine.store.BoardOptions.setCalendarListed(ctx, 1234567, false)
+            check("the choice is kept", com.widgetlab.app.engine.store.BoardOptions.calendarsOff(ctx), had + 1234567L)
+            com.widgetlab.app.engine.store.BoardOptions.setCalendarListed(ctx, 1234567, true)
+            check("and taken back", com.widgetlab.app.engine.store.BoardOptions.calendarsOff(ctx), had)
             val out = HashMap<String, String>().also { collect(ctx, it) }
             Log.i("BoardCheck", "month here: ${out[KEY]}")
         }

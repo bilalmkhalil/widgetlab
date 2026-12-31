@@ -49,6 +49,8 @@ class BridgeCheckReceiver : BroadcastReceiver() {
                 }
                 say("and puts everything back", after)
                 say("placed widgets untouched: $placed", ctx.getSharedPreferences("widgets", 0).all.size == placed)
+                val calendars = call(Bridge.CALENDARS)!!.getString(Bridge.CALENDARS)!!
+                say("calendars: $calendars", runCatching { com.widgetlab.app.engine.data.MonthProvider.heard(calendars) }.isSuccess)
                 say("granted", call(Bridge.GRANTED) != null)
                 say("unknown call refused", call("nonsense") == null)
             }.onFailure { Log.e("BridgeCheck", "FAIL", it) }

@@ -62,6 +62,17 @@ object BoardOptions {
     fun setTogglePair(ctx: Context, pair: List<String>) =
         prefs(ctx).edit().putString("toggle_pair", pair.joinToString("|")).apply()
 
+    /**
+     * The phone's calendars whose events Month does not list, by their ids. Those that are off are
+     * kept and not those that are on, so a calendar added later is on.
+     */
+    fun calendarsOff(ctx: Context): Set<Long> =
+        prefs(ctx).getString("calendars_off", null)?.split('|')?.mapNotNull { it.toLongOrNull() }?.toSet().orEmpty()
+    fun setCalendarListed(ctx: Context, id: Long, on: Boolean) {
+        val off = if (on) calendarsOff(ctx) - id else calendarsOff(ctx) + id
+        prefs(ctx).edit().putString("calendars_off", off.joinToString("|")).apply()
+    }
+
     /** The colour picked for the phone in the Phone widget: "model|the picture's address", or empty. */
     fun phoneColour(ctx: Context): String = prefs(ctx).getString("phone_colour", null).orEmpty()
     fun setPhoneColour(ctx: Context, model: String, url: String) = prefs(ctx).edit().putString("phone_colour", "$model|$url").apply()

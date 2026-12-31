@@ -144,7 +144,7 @@ move like ColorOS 17.
 | **Weather clock** | Tall digits behind the hands, with the date and the weather: Plain, Two cities, or on a Sky that follows the weather |
 | **Steps** | Today's steps on the way to your goal, in three styles: Walk with the last hours, distance, time and calories, or the week as Columns or Stairs |
 | **Toggles** | Wi-Fi, Bluetooth, sound and flashlight buttons; one tap switches. The 4×2 also slides the media and ringtone volume. Lit in the phone's accent colour, or each button in its control center colour |
-| **Month** | The month as a calendar page, or the date on a flip calendar, with your events beside it; a tap opens the calendar |
+| **Month** | The month as a calendar page, or the date on a flip calendar, with your events beside it, from the calendars you choose; a tap opens the calendar |
 | **Phone** | Your own phone, with its real picture from its maker's site in the colour you pick, and its memory, storage, screen and system |
 
 Each one is a single design with its own layout for every size, not one layout scaled up and down.
@@ -266,7 +266,14 @@ leaves the phone.
 
 <!-- changelog:start (filled in from CHANGELOG.md by tools/bump_version.py; edit it there) -->
 
-### Latest: 0.7.9 (2026-12-30)
+### Latest: 0.7.9.1 (2026-12-31)
+
+- **Calendars in Month.** Choose which of your calendars Month lists. Events of a calendar that is off, such as work shifts, stay out of the list and keep their dot in the month. The switches are on the Month page.
+
+<details>
+<summary>Earlier releases</summary>
+
+### 0.7.9 (2026-12-30)
 
 - **Your own phone.** The Phone widget is new. It shows the real picture of the phone it is on, fetched from the site of OPPO, OnePlus or realme. Beside it are its memory, storage, screen and system.
 - **The colour you have.** Pick the colour of your phone on the Phone page, from those its maker shows it in.
@@ -281,9 +288,6 @@ leaves the phone.
 - **Network speed in six styles.** Beside the waves come a Head-up display as in films, a Terminal with the last minute in dots, LCD bars that light up, your Phone and the world with data on its way between them, and Streaks of light that run by. Pick one on the widget's page.
 - Fixed: after a search was closed, the big title could lie on top of the widgets
 - Fixed: Steps could count thousands or millions of steps too many. Days with impossible counts are removed
-
-<details>
-<summary>Earlier releases</summary>
 
 ### 0.7.8.2 (2026-12-30)
 
@@ -303,13 +307,6 @@ leaves the phone.
 - **Weather clock.** Tall digits behind the hands, with the date and the weather. Plain, for two cities side by side, or on a sky that follows the weather.
 - **Hands that move.** The hands turn by themselves on the Home screen, the second hand too, in Live Blur, Dynamic Color and Solid.
 - Fixed: allowing location, calendar or steps without the widget helper closed WidgetLab. It now offers to install the helper
-
-### 0.7.7.1 (2026-12-28)
-
-- **Buttons that press.** The round buttons of Toggles answer as those of the control center do: they sink and light up under your finger, spring back, and change colour as you let go. At every size.
-- **Icons from the control center.** Wi-Fi, Bluetooth, sound and flashlight have the shapes of the phone's own buttons, silent and vibrate too. The media slider now shows a speaker.
-- **Accent or multicolour.** Toggles lights up in your phone's own accent colour. Or switch on Multicolour buttons on its page for the colours of the control center: Wi-Fi and Bluetooth blue, sound red, the flashlight violet.
-- Fixed: a volume slider could stay where it was when the volume went back to an earlier level somewhere else
 
 </details>
 

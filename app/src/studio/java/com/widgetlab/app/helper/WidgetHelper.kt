@@ -12,6 +12,8 @@ import com.widgetlab.app.BuildConfig
 import com.widgetlab.app.bridge.Bridge
 import com.widgetlab.app.engine.Lang
 import com.widgetlab.app.engine.data.DataRegistry
+import com.widgetlab.app.engine.data.MonthProvider
+import com.widgetlab.app.engine.data.PhoneCalendar
 import com.widgetlab.app.engine.data.PhoneProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -128,6 +130,11 @@ object WidgetHelper {
 
     /** Whether the helper may see what is playing. */
     fun hasMedia(ctx: Context) = call(ctx, Bridge.ACCESS)?.getBoolean(Bridge.MEDIA) == true
+
+    /** The phone's calendars, which only the helper may read. None where it does not answer. */
+    suspend fun calendars(ctx: Context): List<PhoneCalendar> = withContext(Dispatchers.IO) {
+        call(ctx, Bridge.CALENDARS)?.getString(Bridge.CALENDARS)?.let { runCatching { MonthProvider.heard(it) }.getOrNull() }.orEmpty()
+    }
 
     /** A permission was answered with yes: have the helper read what it opens. */
     suspend fun granted(ctx: Context) = withContext(Dispatchers.IO) { call(ctx, Bridge.GRANTED) }

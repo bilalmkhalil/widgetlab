@@ -1,5 +1,7 @@
 package com.widgetlab.app.ui
 
+import androidx.compose.foundation.shape.CircleShape
+import com.itos.coui.switch.Switch
 import android.graphics.Bitmap
 import android.provider.Settings
 import androidx.compose.animation.Crossfade
@@ -102,6 +104,8 @@ import com.widgetlab.app.engine.trAbout
  * the app draws them everywhere, so they are in the chosen look and in the phone's light or dark.
  */
 internal fun pictureOf(change: String): (@Composable (CouiPageColors) -> Unit)? = when (change) {
+    "Calendars in Month" -> { c -> CalendarsPicture(c) }
+
     "WidgetLab in Polish" -> { c -> LanguagePicture(c) }
 
     "Your own phone" -> { c -> PhonePicture(c) }
@@ -232,6 +236,32 @@ private fun MonthPicture(colors: CouiPageColors) = Stage {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Tile(Presets.month, 4, 2, MonthData.sampleValues, colors, Modifier.fillMaxWidth())
         Tile(Presets.month, 4, 1, MonthData.sampleValues, colors, Modifier.fillMaxWidth())
+    }
+}
+
+/** Shifts on every day, switched off: their dots stay, and the list is the other events'. */
+@Composable
+private fun CalendarsPicture(colors: CouiPageColors) = Stage {
+    val values = remember {
+        val shift = 0xFF8E24AA.toInt()
+        val d = MonthData.SAMPLE
+        MonthData.values(d.copy(marks = (1..d.days).associateWith { d.marks[it] ?: shift }, unlisted = true))
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().background(colors.card, CouiShape(16.dp, 3f))) {
+            for ((name, color, on) in listOf(Triple(tr("Personal"), 0xFF3F8CFF, true), Triple(tr("Work shifts"), 0xFF8E24AA, false))) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = CouiPageDefaults.rowPadding, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(Modifier.size(12.dp).background(Color(color), CircleShape))
+                    Box(Modifier.weight(1f)) { TitleText(name, colors) }
+                    Switch(checked = on, onCheckedChange = null)
+                }
+                if (on) Divider()
+            }
+        }
+        Tile(Presets.month, 4, 2, values, colors, Modifier.fillMaxWidth())
     }
 }
 

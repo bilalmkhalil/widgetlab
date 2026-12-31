@@ -66,6 +66,7 @@ class BridgeProvider : ContentProvider() {
                     putBoolean(Bridge.SILENCE, TogglesProvider.canSilence(ctx))
                     putBoolean(Bridge.MEDIA, MusicProvider.hasAccess(ctx))
                 }
+                Bridge.CALENDARS -> Bundle().apply { putString(Bridge.CALENDARS, MonthProvider.said(MonthProvider.calendars(ctx))) }
                 Bridge.GRANTED -> {
                     CalendarProvider.forget()
                     MonthProvider.forget()

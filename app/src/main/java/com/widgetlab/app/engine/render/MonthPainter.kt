@@ -214,7 +214,7 @@ internal class MonthPainter(private val b: BoardPainter, private val d: MonthDat
     // ---------------------------------------------------------------- pieces
 
     /** What is said where the events would be. */
-    private fun none(brief: Boolean = false) = if (d.allowed) tr("No events this month") else if (wide && !brief) tr("Allow calendar access in WidgetLab to see your events") else tr("Allow access in WidgetLab")
+    private fun none(brief: Boolean = false) = if (d.allowed) (if (d.unlisted) tr("Nothing else this month") else tr("No events this month")) else if (wide && !brief) tr("Allow calendar access in WidgetLab to see your events") else tr("Allow access in WidgetLab")
 
     /** The middle of column [i], the outer numbers touching both ends of [grid]. */
     private fun column(x: Float, grid: Float, i: Int) = x + HALF + i * (grid - 2 * HALF) / 6f

@@ -138,6 +138,8 @@ class BoardSheetReceiver : BroadcastReceiver() {
             // No access yet, and a month with nothing in it, four weeks long.
             page.copy(marks = emptyMap(), events = emptyList(), allowed = false),
             month(2027, 2, 9, java.time.DayOfWeek.MONDAY),
+            // Every event there is, in a calendar that is switched off: only their dots are left.
+            page.copy(marks = (1..30).associateWith { 0xFFF4511E.toInt() }, events = emptyList(), unlisted = true),
             // Six weeks, all of it busy, on its last days: what is over fills the list.
             month(2026, 8, 30, java.time.DayOfWeek.MONDAY, busy),
             month(2026, 9, 30, java.time.DayOfWeek.SATURDAY, busy.take(0) + MonthProvider.Event(1, "Trip to the mountains", java.time.LocalDate.of(2026, 9, 28).atStartOfDay(), java.time.LocalDate.of(2026, 10, 4).atStartOfDay(), true, 0)),

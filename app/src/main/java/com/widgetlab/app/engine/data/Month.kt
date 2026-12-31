@@ -3,13 +3,16 @@ package com.widgetlab.app.engine.data
 import android.content.Context
 import android.os.SystemClock
 import android.provider.CalendarContract.Attendees
+import android.provider.CalendarContract.Calendars
 import android.provider.CalendarContract.Instances
 import androidx.core.text.util.LocalePreferences
 import com.widgetlab.app.engine.Lang
 import com.widgetlab.app.engine.PerLanguage
 import com.widgetlab.app.engine.capital
+import com.widgetlab.app.engine.store.BoardOptions
 import com.widgetlab.app.engine.tr
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -56,6 +59,8 @@ data class MonthData(
     val events: List<MonthEvent> = emptyList(),
     /** False until the calendar may be read. */
     val allowed: Boolean = true,
+    /** Some have a dot here but are not listed, as their calendar is switched off. */
+    val unlisted: Boolean = false,
 ) {
     companion object {
         val SAMPLE: MonthData by PerLanguage {
@@ -80,6 +85,10 @@ data class MonthData(
     }
 }
 
+/** One of the phone's calendars. Names repeat, and so may the [account] it is kept in; [id] does not. */
+@Serializable
+data class PhoneCalendar(val id: Long, val name: String, val account: String = "", val color: Int = 0)
+
 /**
  * The month as a calendar page, and what is on in it. The events are those of the phone's own
  * calendar store, where its calendar app and every account it shows keep them. Read on the phone
@@ -91,7 +100,11 @@ object MonthProvider : DataProvider {
     const val MOST = 4
     override val keys = mapOf(KEY to "This month as a calendar page, with its events")
 
-    class Event(val id: Long, val name: String, val start: LocalDateTime, val end: LocalDateTime, val whole: Boolean, val color: Int)
+    class Event(
+        val id: Long, val name: String, val start: LocalDateTime, val end: LocalDateTime, val whole: Boolean, val color: Int,
+        /** Which of the phone's calendars it is in. */
+        val calendar: Long = 0,
+    )
 
     private const val CACHE_MS = 20_000L
     private var cached: List<Event> = emptyList()
@@ -115,7 +128,7 @@ object MonthProvider : DataProvider {
             uri,
             arrayOf(
                 Instances.EVENT_ID, Instances.TITLE, Instances.BEGIN, Instances.END,
-                Instances.ALL_DAY, Instances.DISPLAY_COLOR, Instances.SELF_ATTENDEE_STATUS,
+                Instances.ALL_DAY, Instances.DISPLAY_COLOR, Instances.SELF_ATTENDEE_STATUS, Instances.CALENDAR_ID,
             ),
             "${Instances.VISIBLE} = 1", null, "${Instances.BEGIN} ASC",
         )?.use { c ->
@@ -123,7 +136,7 @@ object MonthProvider : DataProvider {
                 if (c.getInt(6) == Attendees.ATTENDEE_STATUS_DECLINED) continue
                 val whole = c.getInt(4) != 0
                 fun at(i: Int) = LocalDateTime.ofInstant(Instant.ofEpochMilli(c.getLong(i)), if (whole) ZoneOffset.UTC else zone)
-                list += Event(c.getLong(0), c.getString(1)?.trim().orEmpty().ifEmpty { tr("Busy") }, at(2), at(3), whole, c.getInt(5))
+                list += Event(c.getLong(0), c.getString(1)?.trim().orEmpty().ifEmpty { tr("Busy") }, at(2), at(3), whole, c.getInt(5), c.getLong(7))
             }
         }
         cached = list
@@ -132,11 +145,34 @@ object MonthProvider : DataProvider {
         return list
     }
 
+    /** The calendars the events above come from: those switched on in the phone's own calendar app. */
+    fun calendars(ctx: Context): List<PhoneCalendar> {
+        if (!CalendarProvider.hasPermission(ctx)) return emptyList()
+        val list = ArrayList<PhoneCalendar>()
+        runCatching {
+            ctx.contentResolver.query(
+                Calendars.CONTENT_URI,
+                arrayOf(Calendars._ID, Calendars.CALENDAR_DISPLAY_NAME, Calendars.ACCOUNT_NAME, Calendars.CALENDAR_COLOR),
+                "${Calendars.VISIBLE} = 1", null, null,
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val account = c.getString(2).orEmpty()
+                    list += PhoneCalendar(c.getLong(0), c.getString(1)?.trim().orEmpty().ifEmpty { account.ifEmpty { tr("Calendar") } }, account, c.getInt(3))
+                }
+            }
+        }
+        return list.sortedWith(compareBy({ it.name.lowercase() }, { it.account }, { it.id }))
+    }
+
+    /** The calendars as they go from the helper to WidgetLab, and back. */
+    fun said(list: List<PhoneCalendar>): String = BoardJson.encodeToString(ListSerializer(PhoneCalendar.serializer()), list)
+    fun heard(json: String): List<PhoneCalendar> = BoardJson.decodeFromString(ListSerializer(PhoneCalendar.serializer()), json)
+
     override fun collect(context: Context, out: MutableMap<String, String>) {
         val now = LocalDateTime.now()
         val allowed = CalendarProvider.hasPermission(context)
         val all = if (allowed) runCatching { events(context, now.toLocalDate().withDayOfMonth(1)) }.getOrDefault(emptyList()) else emptyList()
-        out.board(KEY, of(now, all, weekStart()) { clockLabel(context, it) }.copy(allowed = allowed))
+        out.board(KEY, of(now, all, weekStart(), BoardOptions.calendarsOff(context)) { clockLabel(context, it) }.copy(allowed = allowed))
     }
 
     /** The day a week begins on, as chosen in Android's settings or else usual in the phone's region. */
@@ -150,7 +186,8 @@ object MonthProvider : DataProvider {
         else -> DayOfWeek.SUNDAY
     }
 
-    fun of(now: LocalDateTime, all: List<Event>, weekStart: DayOfWeek, clock: (LocalTime) -> String): MonthData {
+    /** [off] are the calendars whose events are not listed. They still mark their days. */
+    fun of(now: LocalDateTime, all: List<Event>, weekStart: DayOfWeek, off: Set<Long> = emptySet(), clock: (LocalTime) -> String): MonthData {
         val today = now.toLocalDate()
         val first = today.withDayOfMonth(1)
         val next = first.plusMonths(1)
@@ -158,14 +195,16 @@ object MonthProvider : DataProvider {
         fun said(d: LocalDate, pattern: String) = d.format(DateTimeFormatter.ofPattern(pattern, Lang.locale))
         val columns = List(7) { weekStart.plus(it.toLong()) }
 
-        // The same event kept in two accounts is one here.
-        val here = all.filter { it.start < next.atStartOfDay() && (it.end > first.atStartOfDay() || it.start >= first.atStartOfDay()) }
-            .distinctBy { listOf(it.name, it.start, it.end) }.sortedBy { it.start }
+        val (quiet, listed) = all.filter { it.start < next.atStartOfDay() && (it.end > first.atStartOfDay() || it.start >= first.atStartOfDay()) }
+            .partition { it.calendar in off }
+        // The same event kept in two accounts is one here. Only now, so that one of the two being off does not lose it.
+        val here = listed.distinctBy { listOf(it.name, it.start, it.end) }.sortedBy { it.start }
         /** The last day it is on. One that ends at midnight is over with the day before. */
         fun last(e: Event) = if (e.end > e.start) e.end.minusNanos(1).toLocalDate() else e.start.toLocalDate()
 
         val marks = sortedMapOf<Int, Int>()
-        for (e in here) {
+        // A day has one dot. Those that are not listed only get it where there is nothing else.
+        for (e in here + quiet.sortedBy { it.start }) {
             var d = maxOf(e.start.toLocalDate(), first)
             val to = minOf(last(e), next.minusDays(1))
             while (d <= to) { marks.putIfAbsent(d.dayOfMonth, e.color); d = d.plusDays(1) }
@@ -204,7 +243,7 @@ object MonthProvider : DataProvider {
             weekend = columns.indices.filter { columns[it] >= DayOfWeek.SATURDAY },
             lead = column(first), days = today.lengthOfMonth(), today = today.dayOfMonth,
             week = List(7) { begins.plusDays(it.toLong()).dayOfMonth },
-            marks = marks,
+            marks = marks, unlisted = quiet.isNotEmpty(),
             events = ahead.map { event(it, false) } + behind.map { event(it, true) },
         )
     }

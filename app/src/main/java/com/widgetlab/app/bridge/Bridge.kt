@@ -25,6 +25,8 @@ object Bridge {
     const val VALUES = "values"
     /** Whether each access that is not an ordinary permission is held, as booleans. */
     const val ACCESS = "access"
+    /** The calendars the phone shows, as JSON under the same key; none without access to them. */
+    const val CALENDARS = "calendars"
     /** A permission was just answered: read what it opens now rather than when next due. */
     const val GRANTED = "granted"
 

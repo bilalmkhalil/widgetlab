@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
@@ -13,13 +14,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import com.widgetlab.app.engine.data.PhoneCalendar
 import com.widgetlab.app.engine.data.PhoneColour
 import com.widgetlab.app.engine.data.PhonePicture
 import kotlinx.coroutines.Dispatchers
@@ -118,7 +122,7 @@ internal fun BoardOptionsCard(designId: String, resumeTick: Int, colors: CouiPag
                     Manifest.permission.READ_CALENDAR, tr("Allow calendar access"), colors,
                     if (designId == "next_up") tr("Show your next event") else tr("Show your events"), tr("Your calendar is read on this phone and never sent anywhere."),
                 ) { allowed = it; if (it) scope.launch { WidgetHelper.granted(ctx) } }
-            }
+            } else if (designId != "next_up") CalendarOptions(ctx, resumeTick, colors, changed)
         }
         "data_usage" -> Group(colors = colors) {
             val allowed = remember(resumeTick) { WidgetHelper.hasUsageAccess(ctx) }
@@ -293,16 +297,24 @@ private fun Round(sign: String, says: String, enabled: Boolean, onClick: () -> U
     contentPadding = PaddingValues(0.dp),
 ) { CouiText(text = sign, kind = CouiTextKind.TopBar) }
 
-/** An option with COUI's switch; the whole row turns it. */
+/** An option with COUI's switch; the whole row turns it. [dot] is a colour to know it by. */
 @Composable
-private fun SwitchRow(label: String, note: String, colors: CouiPageColors, on: Boolean, onChange: (Boolean) -> Unit) {
+private fun SwitchRow(label: String, note: String?, colors: CouiPageColors, on: Boolean, dot: Color? = null, onChange: (Boolean) -> Unit) {
     val source = remember { MutableInteractionSource() }
     Item(
         modifier = Modifier
             .couiButtonFeedback(CouiTheme.isDark, source, true, list = true)
             .toggleable(on, source, null, true, Role.Switch, onChange),
-        title = { TitleText(label, colors) },
-        summary = { SummaryText(note, colors) },
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (dot != null) Box(Modifier.size(12.dp).background(dot, CircleShape))
+                Column {
+                    TitleText(label, colors)
+                    if (dot != null && note != null) SummaryText(note, colors, Modifier.padding(top = 2.dp))
+                }
+            }
+        },
+        summary = if (dot == null && note != null) ({ SummaryText(note, colors) }) else null,
         trailing = {
             Spacer(Modifier.width(TRAILING_GAP))
             Switch(checked = on, onCheckedChange = null, onDragCheckedChange = onChange, interactionSource = source)
@@ -425,6 +437,34 @@ private fun CityOptions(ctx: Context, colors: CouiPageColors, note: String, chan
         },
         material = null,
     )
+}
+
+// ---------------------------------------------------------------- the calendars of Month
+
+/** Which of the phone's calendars Month lists the events of. Not there while there is none to choose from. */
+@Composable
+private fun CalendarOptions(ctx: Context, resumeTick: Int, colors: CouiPageColors, changed: () -> Unit) {
+    var all by remember { mutableStateOf(emptyList<PhoneCalendar>()) }
+    var off by remember { mutableStateOf(BoardOptions.calendarsOff(ctx)) }
+    // Again on coming back: one may have been added or hidden in the calendar app.
+    LaunchedEffect(resumeTick) { all = WidgetHelper.calendars(ctx) }
+    if (all.isEmpty()) return
+    val twice = remember(all) { all.groupingBy { it.name }.eachCount().filterValues { it > 1 }.keys }
+    Group(colors = colors) {
+        Note(tr("Show in list"), tr("Events of a calendar that is off are not listed. They keep their dot in the month."), colors)
+        for (c in all) key(c.id) {
+            Divider()
+            SwitchRow(
+                // Two of one name are told apart by the account they are in.
+                c.name, c.account.takeIf { c.name in twice && it.isNotEmpty() && it != c.name }, colors, c.id !in off,
+                dot = if (c.color == 0) brandBlue() else Color(c.color or 0xFF000000.toInt()),
+            ) { on ->
+                BoardOptions.setCalendarListed(ctx, c.id, on)
+                off = BoardOptions.calendarsOff(ctx)
+                changed()
+            }
+        }
+    }
 }
 
 // ---------------------------------------------------------------- the phone's colour

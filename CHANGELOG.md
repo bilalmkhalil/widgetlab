@@ -2,6 +2,10 @@
 
 Every release of WidgetLab, newest first. How the version number is chosen: [docs/VERSIONING.md](docs/VERSIONING.md).
 
+## 0.7.9.1 (2026-12-31)
+
+- **Calendars in Month.** Choose which of your calendars Month lists. Events of a calendar that is off, such as work shifts, stay out of the list and keep their dot in the month. The switches are on the Month page.
+
 ## 0.7.9 (2026-12-30)
 
 - **Your own phone.** The Phone widget is new. It shows the real picture of the phone it is on, fetched from the site of OPPO, OnePlus or realme. Beside it are its memory, storage, screen and system.
