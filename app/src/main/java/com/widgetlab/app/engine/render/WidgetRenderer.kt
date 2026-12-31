@@ -20,7 +20,9 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
 import androidx.core.graphics.ColorUtils
+import com.widgetlab.app.engine.AppSettings
 import com.widgetlab.app.engine.GlassSpec
+import com.widgetlab.app.engine.WidgetLook
 import com.widgetlab.app.engine.model.Element
 import com.widgetlab.app.engine.model.FontStyle
 import com.widgetlab.app.engine.model.GraphicKind
@@ -99,6 +101,7 @@ object WidgetRenderer {
      * [glass]: the glass material to lay over the launcher's live blur, and the lit line on the
      * outline that comes with it (see [ContourGlow]). Null leaves the backdrop alone and draws no
      * line, which is what the opaque looks want — those sit on a tile with an edge of its own.
+     * [tones]: the palette the content wears, for Dynamic Color (see [AppSettings.tones]).
      */
     fun render(
         context: Context,
@@ -115,6 +118,7 @@ object WidgetRenderer {
         glass: GlassSpec? = null,
         onLight: Boolean = false,
         blurCorner: Float = LAUNCHER_BLUR_CORNER_DP,
+        tones: Tones? = null,
     ): Bitmap {
         val w = max(1, (widthDp * renderDensity).roundToInt())
         val h = max(1, (heightDp * renderDensity).roundToInt())
@@ -149,7 +153,7 @@ object WidgetRenderer {
         val scale = contentScale(layout.size, widthDp, heightDp)
         val cd = d * scale
         val palette = if (blur) blurPalette(context, design.palette, glass, onLight) else {
-            resolvePalette(context, if (night) design.palette else design.lightPalette, night)
+            resolvePalette(context, if (night) design.palette else design.lightPalette, night, tones)
         }
         val pad = (layout.padding ?: design.padding) * cd
         val engine = LayoutEngine(cd, values, palette, context, pass, w.toFloat(), h.toFloat(), onBlur = blur, cornerPx = radius)
@@ -244,8 +248,11 @@ object WidgetRenderer {
     }
 
     /** The colours [design]'s content is drawn in on the Home screen, see [render]. */
-    internal fun palette(ctx: Context, design: WidgetDesign, dark: Boolean, blur: Boolean, glass: GlassSpec?): ResolvedPalette =
-        if (blur) blurPalette(ctx, design.palette, glass) else resolvePalette(ctx, if (dark) design.palette else design.lightPalette, dark)
+    internal fun palette(
+        ctx: Context, design: WidgetDesign, dark: Boolean, blur: Boolean, glass: GlassSpec?, look: WidgetLook = AppSettings.look(ctx),
+    ): ResolvedPalette =
+        if (blur) blurPalette(ctx, design.palette, glass)
+        else resolvePalette(ctx, if (dark) design.palette else design.lightPalette, dark, AppSettings.tones(ctx, look, dark))
 
     /** The colours a board is drawn in, for the debug build's export to the design canvas. */
     internal fun boardPalette(ctx: Context, designId: String, mode: String): ResolvedPalette {
@@ -257,7 +264,10 @@ object WidgetRenderer {
         }
     }
 
-    private fun resolvePalette(ctx: Context, p: Palette, dark: Boolean): ResolvedPalette {
+    private fun resolvePalette(ctx: Context, p: Palette, dark: Boolean, tones: Tones? = null): ResolvedPalette {
+        if (tones != null) return ResolvedPalette(
+            fg = tones.fg, fg2 = tones.fg2, accent = tones.accent, track = tones.over(tones.accent, 0.22f), dark = dark, card = tones.quiet, tones = tones,
+        )
         val auto = WallpaperAccent.accent(ctx, dark)
         return ResolvedPalette(
             fg = parseColor(p.fg, if (dark) Color.WHITE else Color.BLACK),
@@ -358,7 +368,12 @@ internal class ResolvedPalette(
     val dark: Boolean = true,
     val card: Int = ColorUtils.setAlphaComponent(fg, if (dark) 0x1A else 0x0F),
     val halo: Int = 0,
+    /** The palette all of these are from; null but in Dynamic Color. */
+    val tones: Tones? = null,
 ) {
+    /** The dial's colour number [i]. A palette has no other hues to give, so there it steps in lightness. */
+    fun wedge(base: Int, i: Int) = tones?.ramp(4)?.reversed()?.get(i.coerceIn(0, 3)) ?: wedgeColor(base, i)
+
     fun resolve(s: String): Int = when (s) {
         "@fg" -> fg
         "@fg2" -> fg2
@@ -368,7 +383,7 @@ internal class ResolvedPalette(
         // "@wedge0".."@wedge3": the dial's own colours, so a legend printed beside it out of
         // ordinary text and icons carries the same four as the wedges. They follow the accent,
         // which is what a dial left on its default colour uses as its base.
-        else -> if (s.startsWith("@wedge")) wedgeColor(accent, s.removePrefix("@wedge").toIntOrNull() ?: 0)
+        else -> if (s.startsWith("@wedge")) wedge(accent, s.removePrefix("@wedge").toIntOrNull() ?: 0)
         else parseColor(s, fg)
     }
 }
@@ -853,13 +868,14 @@ internal class LayoutEngine(
         if (glow && palette.dark) {
             val gr = r * 1.5f
             c.drawCircle(cx, cy, gr, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = RadialGradient(cx, cy, gr, intArrayOf(0x24EBEBE1, 0x0FEBEBE1, 0x00EBEBE1), floatArrayOf(0.6f, 0.8f, 1f), Shader.TileMode.CLAMP)
+                shader = RadialGradient(cx, cy, gr, intArrayOf(0x24, 0x0F, 0x00).map { it shl 24 or ((palette.tones?.accent ?: 0xEBEBE1) and 0xFFFFFF) }.toIntArray(), floatArrayOf(0.6f, 0.8f, 1f), Shader.TileMode.CLAMP)
             })
         }
         if (main && pass == WidgetRenderer.Pass.BASE) return
         val px = (r * 2f).roundToInt()
         val bmp = MoonGlobe.bitmap(context, px, phase.toDouble())
         c.drawBitmap(bmp, null, RectF(cx - r, cy - r, cx + r, cy + r), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        palette.tones?.let { t -> c.drawCircle(cx, cy, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = t.veil }) }
     }
 
     /** The moon in the middle, with the phases in [sides] ("before,after") dimmed either side of it. */
@@ -993,7 +1009,7 @@ internal class LayoutEngine(
                 RectF(inner.left, inner.top, inner.left + max(ir * 2f, inner.width() * frac), inner.bottom)
             }
             val low = frac <= 0.15f && !charging
-            c.drawRoundRect(fill, ir, ir, paint.apply { color = if (low) LOW_RED else palette.accent })
+            c.drawRoundRect(fill, ir, ir, paint.apply { color = if (low) palette.tones?.beside ?: LOW_RED else palette.accent })
         }
         if (charging) {
             val s = thick * 0.62f
@@ -1457,12 +1473,17 @@ internal class LayoutEngine(
         val px = max(1f, d * 0.5f)
         fun v(k: String) = values[k]
         val ok = v("weather.state") == "ok"
-        val dim = 0xC2FFFFFF.toInt()
+        // White on a sky of its own, or the palette's words on the palette's sky.
+        val tones = palette.tones
+        val ink = tones?.fg ?: Color.WHITE
+        val dim = tones?.fg2 ?: 0xC2FFFFFF.toInt()
+        fun ink(alpha: Int) = alpha shl 24 or (ink and 0xFFFFFF)
 
         // ---- the colour of the hour, eased between two parts of the day ----
         val tone = (v("sky.tone") ?: "midday|midday|0").split('|')
-        val tA = SKY_TONES[tone.getOrNull(0)] ?: SKY_TONES.getValue("midday")
-        val tB = SKY_TONES[tone.getOrNull(1)] ?: tA
+        fun skyOf(part: String?) = SKY_TONES[part]?.let { own -> tones?.sky(part!!)?.let { (a, b) -> intArrayOf(a, b) } ?: own }
+        val tA = skyOf(tone.getOrNull(0)) ?: skyOf("midday")!!
+        val tB = skyOf(tone.getOrNull(1)) ?: tA
         val tt = tone.getOrNull(2)?.toFloatOrNull()?.coerceIn(0f, 1f) ?: 0f
         fun mix(i: Int) = ColorUtils.blendARGB(tA[i], tB[i], tt)
         val top = mix(0)
@@ -1492,7 +1513,7 @@ internal class LayoutEngine(
         c.save()
         c.translate(x0, y0)
 
-        fun paint(size: Float, weight: Int, color: Int = Color.WHITE) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        fun paint(size: Float, weight: Int, color: Int = ink) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = size
             this.color = color
             typeface = PhoneFonts.sans(weight)
@@ -1641,7 +1662,7 @@ internal class LayoutEngine(
             else if (items > 1) max(0f, (avail - sum) / (items - 1)) else 0f
             var cx = if (fixedGap > 0f) fx0 + (avail - (sum + gap * (items - 1))) / 2f
             else if (even) fx0 + gap else fx0
-            val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x47FFFFFF; strokeWidth = px }
+            val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ink(0x47); strokeWidth = px }
             fun drawRule() { c.drawLine(cx, topY, cx, base, rule); cx += gap }
             if (lead) drawRule()
             list.forEachIndexed { i, (value, label) ->
@@ -1659,8 +1680,8 @@ internal class LayoutEngine(
         fun drawBody(kx: Float, ky: Float, kr: Float) {
         val moon = v("sky.body") == "moon"
         val morning = phase == "Morning"
-        val knob = if (moon) 0xFFEEF0FF.toInt() else if (morning) 0xFFFFE7A3.toInt() else 0xFFFFF0B8.toInt()
-        val edge = if (moon) 0xFFBFC4EE.toInt() else if (morning) 0xFFFFC24D.toInt() else 0xFFFFCF5C.toInt()
+        val knob = tones?.accent ?: if (moon) 0xFFEEF0FF.toInt() else if (morning) 0xFFFFE7A3.toInt() else 0xFFFFF0B8.toInt()
+        val edge = tones?.accent ?: if (moon) 0xFFBFC4EE.toInt() else if (morning) 0xFFFFC24D.toInt() else 0xFFFFCF5C.toInt()
         // The glow is light, not paint. Real light around a bright disc drops fast just
         // off its edge and then trails away for a long way, so the falloff is a bright
         // corona (inverse-square from the rim) over a wide faint halo (exponential), pulled
@@ -1669,9 +1690,9 @@ internal class LayoutEngine(
         // pale blue. It is laid on with SCREEN, so it brightens what is behind it the way
         // light does instead of covering it with a flat yellow film.
         val glowR = kr * (if (moon) 3.2f else 4.0f)
-        val peak = if (moon) 170f else 235f
-        val near = if (moon) 0xFFF4F6FF.toInt() else 0xFFFFF4D6.toInt()
-        val far = if (moon) 0xFFB8C6FF.toInt() else 0xFFFFB84D.toInt()
+        val peak = if (tones != null) (if (palette.dark) 90f else 170f) else if (moon) 170f else 235f
+        val near = tones?.shine ?: if (moon) 0xFFF4F6FF.toInt() else 0xFFFFF4D6.toInt()
+        val far = tones?.shine ?: if (moon) 0xFFB8C6FF.toInt() else 0xFFFFB84D.toInt()
         val reach = glowR / kr - 1f
         fun light(xr: Float): Float = 0.5f / ((1f + 2.2f * xr) * (1f + 2.2f * xr)) + 0.5f * kotlin.math.exp(-0.85f * xr)
         val atEdge = light(reach)
@@ -1690,14 +1711,15 @@ internal class LayoutEngine(
         }
         c.drawCircle(kx, ky, glowR, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = RadialGradient(kx, ky, glowR, glowCols, glowPos, Shader.TileMode.CLAMP)
-            xfermode = PorterDuffXfermode(PorterDuff.Mode.SCREEN)
+            // A light tile cannot be lit any more: there the colour itself fades out.
+            if (tones == null) xfermode = PorterDuffXfermode(PorterDuff.Mode.SCREEN)
         })
         c.drawCircle(kx, ky, kr, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = RadialGradient(
                 kx - 0.24f * kr, ky - 0.36f * kr, 1.5f * kr,
-                intArrayOf(Color.WHITE, knob, edge), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP,
+                intArrayOf(if (tones != null) knob else Color.WHITE, knob, edge), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP,
             )
-            setShadowLayer(kr * 0.12f, 0f, kr * 0.12f, 0x2E000000)
+            if (tones == null) setShadowLayer(kr * 0.12f, 0f, kr * 0.12f, 0x2E000000)
         })
         if (moon) {
             c.save()
@@ -1705,14 +1727,14 @@ internal class LayoutEngine(
             c.drawCircle(kx + 0.55f * kr, ky - 0.22f * kr, kr, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = ColorUtils.setAlphaComponent(top, 158)
             })
-            val crater = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x295A5F9E }
+            val crater = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tones?.run { ColorUtils.setAlphaComponent(tile, 0x4D) } ?: 0x295A5F9E }
             c.drawCircle(kx - 0.38f * kr, ky - 0.12f * kr, 0.2f * kr, crater)
             c.drawCircle(kx - 0.05f * kr, ky + 0.42f * kr, 0.14f * kr, crater)
             c.drawCircle(kx - 0.5f * kr, ky + 0.36f * kr, 0.1f * kr, crater)
             c.restore()
         }
         c.drawCircle(kx, ky, kr, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE; strokeWidth = px; color = if (moon) 0x99FFFFFF.toInt() else 0xCCFFFFFF.toInt()
+            style = Paint.Style.STROKE; strokeWidth = px; color = if (tones != null) knob else if (moon) 0x99FFFFFF.toInt() else 0xCCFFFFFF.toInt()
         })
         }
 
@@ -1771,7 +1793,7 @@ internal class LayoutEngine(
                 val label = tr(part)
                 val cx = w - pad - colW * (2.5f - i)
                 val on = part == phase
-                val col = if (on) Color.WHITE else 0x8CFFFFFF.toInt()
+                val col = if (on) ink else tones?.fg2 ?: 0x8CFFFFFF.toInt()
                 val lP = paint(fl, if (on) 600 else 400, col)
                 val vP = paint(fs, if (on) 500 else 400, col)
                 val value = fig(key)
@@ -1791,9 +1813,9 @@ internal class LayoutEngine(
         val pillW = pPad * 2 + icon + pGap + pP.measureText(phaseWord)
         val pl = w / 2f - pillW / 2f
         val pill = RectF(pl, pillTop, pl + pillW, pillTop + ph)
-        c.drawRoundRect(pill, ph / 2f, ph / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x29FFFFFF })
+        c.drawRoundRect(pill, ph / 2f, ph / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ink(0x29) })
         c.drawRoundRect(pill, ph / 2f, ph / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE; strokeWidth = px; color = 0x4DFFFFFF
+            style = Paint.Style.STROKE; strokeWidth = px; color = ink(0x4D)
         })
         drawSkyIcon(c, phase, pl + pPad, pillTop + (ph - icon) / 2f, icon)
         c.drawText(phaseWord, pl + pPad + icon + pGap, pillTop + ph / 2f + cap(pP) / 2f, pP)
@@ -1808,18 +1830,20 @@ internal class LayoutEngine(
             val ro = ri + thick
             val rm = ri + thick / 2f
             val cy = crown + ro
-            c.drawCircle(half, cy, ri, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x0FFFFFFF })
+            c.drawCircle(half, cy, ri, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ink(0x0F) })
             c.drawCircle(half, cy, rm, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
                 strokeWidth = thick
                 shader = LinearGradient(
                     0f, 0f, w, 0f,
-                    intArrayOf(0x75FFFFFF, 0x42FFFFFF, 0x42FFFFFF, 0x75FFFFFF),
+                    // On the palette's sky it is the palette's colour, and less of it, as it is not lit there.
+                    if (tones != null) intArrayOf(0x38, 0x24, 0x24, 0x38).map { it shl 24 or (tones.accent and 0xFFFFFF) }.toIntArray()
+                    else intArrayOf(0x75FFFFFF, 0x42FFFFFF, 0x42FFFFFF, 0x75FFFFFF),
                     floatArrayOf(0f, 0.22f, 0.78f, 1f), Shader.TileMode.CLAMP,
                 )
             })
             c.drawCircle(half, cy, ro, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE; strokeWidth = px; color = 0x52FFFFFF
+                style = Paint.Style.STROKE; strokeWidth = px; color = ink(if (tones != null) 0x24 else 0x52)
             })
             // Ticks spaced evenly along the arc rather than by angle, so every size reads alike.
             val step = (thick * 0.9f) / rm
@@ -1832,7 +1856,7 @@ internal class LayoutEngine(
                 val t = Math.PI.toFloat() / 2f + i * step
                 val r0 = rm - thick * 0.22f
                 val r2 = rm + thick * 0.22f
-                tick.color = if (i == 0) 0x80FFFFFF.toInt() else 0x42FFFFFF
+                tick.color = ink(if (i == 0) 0x80 else 0x42)
                 c.drawLine(half + cos(t) * r0, cy - sin(t) * r0, half + cos(t) * r2, cy - sin(t) * r2, tick)
             }
 
@@ -1854,7 +1878,7 @@ internal class LayoutEngine(
         val u = s / 24f
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE; strokeWidth = 2f * u; strokeCap = Paint.Cap.ROUND
-            strokeJoin = Paint.Join.ROUND; color = Color.WHITE
+            strokeJoin = Paint.Join.ROUND; color = palette.tones?.fg ?: Color.WHITE
         }
         fun px(v: Float) = x + v * u
         fun py(v: Float) = y + v * u
@@ -1966,7 +1990,7 @@ internal class LayoutEngine(
             // A reading of nothing still needs a sliver, or the wedge disappears and the dial
             // looks like it has three readings rather than a fourth one sitting at zero.
             val rv = max(r0 + 1.5f * d, r0 + frac * (r1 - r0))
-            p.color = if (frac >= 0.8f) WARN_AMBER else wedgeColor(base, i)
+            p.color = if (frac >= 0.8f) palette.tones?.beside ?: WARN_AMBER else palette.wedge(base, i)
             c.drawPath(sector(r0, rv, i * sweep - 90f + gap / 2f, sweep - gap), p)
         }
 

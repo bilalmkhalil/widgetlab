@@ -130,19 +130,8 @@ internal object ToggleViews {
                 l.sent = n
             }
         }
-        val am = ctx.getSystemService(AudioManager::class.java)
-        @Suppress("DEPRECATION")
-        val buzzes = ctx.getSystemService(Vibrator::class.java)?.hasVibrator() == true
-        val asks = setOfNotNull("sound".takeIf { !d.canSilence }, "bt".takeIf { !TogglesProvider.canSwitchBluetooth(ctx) })
-        val dead = setOfNotNull("torch".takeIf { d.items.any { it.key == "torch" && it.state == tr("No flash") } })
-        fun paint(p: ResolvedPalette) = { c: android.graphics.Canvas -> BoardPainter(c, wide, high, p, blur, oneRow).also { it.toggleColors = ToggleColors(d) } }
-        fun buttons(p: ResolvedPalette) = TogglePress.of(d, wide, high, px, buzzes, asks, dead, w.buttons.word, !p.dark && !blur, paint(p))
-        fun sliders(p: ResolvedPalette) = ToggleSlide.of(
-            d, wide, px, ViewConfiguration.get(ctx).scaledTouchSlop.toFloat(),
-            max(1, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)), max(1, am.getStreamMaxVolume(AudioManager.STREAM_RING)), w.sliders.word, paint(p),
-        )
-        val (lit, dark) = palettes
         val taps = TogglePress.KEYS.mapIndexed { i, k -> TogglePress.ACTION + i to ToggleTaps.press(ctx, id, k, d.canSilence) }
+        val made = drawings(ctx, d, wDp, hDp, oneRow, key, blur, palettes, w.buttons.word, w.sliders.word)
         return {
             val u = TypedValue.COMPLEX_UNIT_PX
             removeAllViews(R.id.widget_music)
@@ -157,17 +146,56 @@ internal object ToggleViews {
                 }
             }, 2)
             SlideHold.press(
-                ctx, this, R.id.toggles_press, buttons(lit), dark?.let(::buttons), (wide * px).toInt(), (high * px).toInt(),
+                ctx, this, R.id.toggles_press, made.buttons, made.buttonsDark, (wide * px).toInt(), (high * px).toInt(),
                 taps, MusicFeed.address(ctx, id, n, w.buttons.what), TogglePress.NONE,
             )
             if (slides) {
                 val zone = ToggleSlide.zone(wide, high)
                 SlideHold.fill(
-                    ctx, this, R.id.toggles_slide, sliders(lit), dark?.let(::sliders), (wide * px).toInt(), (high * px).toInt(),
+                    ctx, this, R.id.toggles_slide, made.sliders!!, made.slidersDark, (wide * px).toInt(), (high * px).toInt(),
                     -zone.left * px, -zone.top * px, emptyList(), ToggleSlide.ACTION, ToggleTaps.slide(ctx, id), MusicFeed.address(ctx, id, n, w.sliders.what), ToggleSlide.NONE,
                 )
             }
         }
+    }
+
+    private class Drawings(val buttons: ByteArray, val buttonsDark: ByteArray?, val sliders: ByteArray?, val slidersDark: ByteArray?)
+
+    /** Draws what [of] would send, for a look that is not chosen yet. */
+    fun ahead(ctx: Context, id: Int, d: TogglesData, wDp: Float, hDp: Float, oneRow: Boolean, key: String, blur: Boolean, palettes: Pair<ResolvedPalette, ResolvedPalette?>) {
+        val w = widgets[id] ?: return
+        drawings(ctx, d, wDp, hDp, oneRow, key, blur, palettes, w.buttons.word, w.sliders.word)
+    }
+
+    /** The two or four drawings, all at once: they take the most of all there is to draw. */
+    private fun drawings(ctx: Context, d: TogglesData, wDp: Float, hDp: Float, oneRow: Boolean, key: String, blur: Boolean, palettes: Pair<ResolvedPalette, ResolvedPalette?>, buttonsHeard: Int, slidersHeard: Int): Drawings {
+        val high = if (oneRow) BoardPainter.ONE else BoardPainter.TWO
+        val px = hDp / high * ctx.resources.displayMetrics.density
+        val wide = wDp / hDp * high
+        val slides = ToggleLayout.sliders(wide, high).isNotEmpty()
+        val am = ctx.getSystemService(AudioManager::class.java)
+        @Suppress("DEPRECATION")
+        val buzzes = ctx.getSystemService(Vibrator::class.java)?.hasVibrator() == true
+        val asks = setOfNotNull("sound".takeIf { !d.canSilence }, "bt".takeIf { !TogglesProvider.canSwitchBluetooth(ctx) })
+        val dead = setOfNotNull("torch".takeIf { d.items.any { it.key == "torch" && it.state == tr("No flash") } })
+        fun paint(p: ResolvedPalette) = { c: android.graphics.Canvas -> BoardPainter(c, wide, high, p, blur, oneRow).also { it.toggleColors = ToggleColors(d) } }
+        fun buttons(p: ResolvedPalette) = TogglePress.of(d, wide, high, px, buzzes, asks, dead, buttonsHeard, !p.dark && !blur, paint(p))
+        fun sliders(p: ResolvedPalette) = ToggleSlide.of(
+            d, wide, px, ViewConfiguration.get(ctx).scaledTouchSlop.toFloat(),
+            max(1, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)), max(1, am.getStreamMaxVolume(AudioManager.STREAM_RING)), slidersHeard, paint(p),
+        )
+        val (lit, dark) = palettes
+        // Everything that is in them.
+        val all = "toggles $key $d $wDp $hDp $oneRow $buzzes $asks $dead"
+        val jobs = listOf<() -> ByteArray?>(
+            { Ahead.bytes("$all b $buttonsHeard lit") { buttons(lit) } },
+            { dark?.let { Ahead.bytes("$all b $buttonsHeard dark") { buttons(it) } } },
+            { if (slides) Ahead.bytes("$all s $slidersHeard lit") { sliders(lit) } else null },
+            { if (slides && dark != null) Ahead.bytes("$all s $slidersHeard dark") { sliders(dark) } else null },
+        )
+        val made = arrayOfNulls<ByteArray>(jobs.size)
+        java.util.stream.IntStream.range(0, jobs.size).parallel().forEach { made[it] = jobs[it]() }
+        return Drawings(made[0]!!, made[1], made[2], made[3])
     }
 
     // ---------------------------------------------------------------- a finger on it
@@ -278,6 +306,9 @@ internal object ToggleViews {
         wholes.put(id, r)?.let(main::removeCallbacks)
         main.postDelayed(r, ms)
     }
+
+    /** Whether the views last sent to widget [id] are the ones on the Home screen. */
+    fun up(id: Int) = widgets[id]?.let { w -> listOf(w.buttons, w.sliders).any { it.sent != 0 && it.landed >= it.sent } } == true
 
     /** Whether [what] is fetched for one of the drawings here. */
     fun knows(what: String) = what == "t" || what == "p"

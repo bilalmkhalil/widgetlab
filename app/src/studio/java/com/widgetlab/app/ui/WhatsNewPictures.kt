@@ -79,6 +79,7 @@ import com.widgetlab.app.engine.data.MonthData
 import com.widgetlab.app.engine.data.StorageData
 import com.widgetlab.app.engine.data.TogglesData
 import com.widgetlab.app.engine.model.Presets
+import com.widgetlab.app.engine.render.WallpaperPalette
 import com.widgetlab.app.engine.model.WidgetDesign
 import com.widgetlab.app.engine.render.BoardPainter
 import com.widgetlab.app.engine.render.LAUNCHER_BLUR_CORNER_DP
@@ -104,6 +105,9 @@ import com.widgetlab.app.engine.trAbout
  * the app draws them everywhere, so they are in the chosen look and in the phone's light or dark.
  */
 internal fun pictureOf(change: String): (@Composable (CouiPageColors) -> Unit)? = when (change) {
+    "Colours that match your icons" -> { c -> IconColoursPicture(c) }
+    "Five palettes from your wallpaper" -> { c -> PalettesPicture(c) }
+
     "Calendars in Month" -> { c -> CalendarsPicture(c) }
 
     "WidgetLab in Polish" -> { c -> LanguagePicture(c) }
@@ -405,7 +409,7 @@ private fun PressPicture(colors: CouiPageColors) = Stage {
         val spots = remember(maxWidth) { toggles(1, 0, 0).let { ToggleLayout.spots(BoardJson.decodeFromString(TogglesData.serializer(), it.second), maxWidth.value / unit, BoardPainter.ONE) } }
         val pictures = remember(maxWidth, dark, look) {
             val blur = look == WidgetLook.LIVE_BLUR
-            val pal = WidgetRenderer.palette(ctx, togglesDesign, dark, blur, if (blur) AppSettings.variation(ctx).specFor(ctx) else null)
+            val pal = WidgetRenderer.palette(ctx, togglesDesign, dark, blur, if (blur) AppSettings.variation(ctx).specFor(ctx) else null, look)
             spots.map { s ->
                 List(2) { v ->
                     val px = (s.d * unit * density).roundToInt()
@@ -447,7 +451,23 @@ private fun ColoursPicture(colors: CouiPageColors) = Stage {
     val accent = remember { ToggleColors.accent(ctx) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Tile(togglesDesign, 4, 1, remember { mapOf(toggles(1, 1, 1, accent = accent)) }, colors, Modifier.fillMaxWidth())
-        Tile(togglesDesign, 4, 1, remember { mapOf(toggles(1, 1, 1, colorful = true)) }, colors, Modifier.fillMaxWidth())
+        Tile(togglesDesign, 4, 1, remember { mapOf(toggles(1, 1, 1, colorful = true)) }, colors, Modifier.fillMaxWidth(), ownColours())
+    }
+}
+
+/** A widget in the colours of the app icons. */
+@Composable
+private fun IconColoursPicture(colors: CouiPageColors) = Stage {
+    Tile(togglesDesign, 4, 2, remember { mapOf(toggles(1, 1, 0)) }, colors, Modifier.fillMaxWidth(), WidgetLook.DYNAMIC_COLOR, palette = WallpaperPalette.ICONS)
+}
+
+/** One widget in the other four palettes. */
+@Composable
+private fun PalettesPicture(colors: CouiPageColors) = Stage {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        for (two in WallpaperPalette.entries.drop(1).chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (p in two) Tile(Presets.stepsStyles[0].second, 2, 2, StepsData.sampleValues, colors, Modifier.weight(1f), WidgetLook.DYNAMIC_COLOR, palette = p)
+        }
     }
 }
 
@@ -467,14 +487,21 @@ internal fun Stage(edge: Dp = EDGE, foot: Dp = edge, content: @Composable BoxSco
 @Composable
 internal fun Tile(
     design: WidgetDesign, columns: Int, rows: Int, values: Map<String, String>, colors: CouiPageColors, modifier: Modifier,
-    look: WidgetLook? = null, glass: GlassVariation? = null,
+    look: WidgetLook? = null, glass: GlassVariation? = null, palette: WallpaperPalette? = null,
 ) {
     val ctx = LocalContext.current
     val size = remember(columns, rows) { sizeOf(ctx, columns, rows) }
     WidgetOnField(
         design, values, size, look ?: remember { AppSettings.look(ctx) }, glass ?: remember { AppSettings.variation(ctx) },
-        size.widthDp, colors.card.toArgb(), modifier, onWallpaper = true,
+        size.widthDp, colors.card.toArgb(), modifier, onWallpaper = true, palette = palette ?: AppSettings.palette(ctx),
     )
+}
+
+/** The look for a picture of a widget's own colours, which Dynamic Color would take away. */
+@Composable
+private fun ownColours(): WidgetLook {
+    val ctx = LocalContext.current
+    return remember { AppSettings.look(ctx).takeIf { it != WidgetLook.DYNAMIC_COLOR } ?: WidgetLook.SOLID }
 }
 
 internal fun sizeOf(ctx: android.content.Context, columns: Int, rows: Int) =
@@ -603,10 +630,10 @@ private fun LitTogglesPicture(colors: CouiPageColors) = Stage {
 private fun CoversPicture(colors: CouiPageColors) = Stage {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Tile(Presets.music, 2, 2, remember { MusicData.values(MusicData.SAMPLE) }, colors, Modifier.weight(1f))
-            Tile(Presets.music, 2, 2, remember { MusicData.values(MusicData.SAMPLE_2) }, colors, Modifier.weight(1f))
+            Tile(Presets.music, 2, 2, remember { MusicData.values(MusicData.SAMPLE) }, colors, Modifier.weight(1f), ownColours())
+            Tile(Presets.music, 2, 2, remember { MusicData.values(MusicData.SAMPLE_2) }, colors, Modifier.weight(1f), ownColours())
         }
-        Tile(Presets.music, 4, 1, remember { MusicData.values(MusicData.SAMPLE_3) }, colors, Modifier.fillMaxWidth())
+        Tile(Presets.music, 4, 1, remember { MusicData.values(MusicData.SAMPLE_3) }, colors, Modifier.fillMaxWidth(), ownColours())
     }
 }
 

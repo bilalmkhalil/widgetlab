@@ -23,6 +23,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import com.widgetlab.app.engine.WidgetLook
+import com.widgetlab.app.engine.AppSettings
 import com.widgetlab.app.engine.data.PhoneCalendar
 import com.widgetlab.app.engine.data.PhoneColour
 import com.widgetlab.app.engine.data.PhonePicture
@@ -79,6 +81,7 @@ import com.itos.coui.switch.Switch
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.textfield.UnderlinedTextField
 import com.widgetlab.app.bridge.Bridge
+import com.widgetlab.app.helper.HomeBehind
 import com.widgetlab.app.helper.WidgetHelper
 import com.widgetlab.app.engine.data.Cities
 import com.widgetlab.app.engine.data.MusicProvider
@@ -103,7 +106,10 @@ internal fun BoardOptionsCard(designId: String, resumeTick: Int, colors: CouiPag
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     /** The placed widgets follow every change at once; the preview above re-reads by itself. */
-    val changed: () -> Unit = { scope.launch { WidgetHelper.updateAll(ctx, force = false) } }
+    val changed: () -> Unit = {
+        HomeBehind.show(ctx)
+        scope.launch { WidgetHelper.updateAll(ctx, force = false) }
+    }
     when (designId) {
         in Presets.batteryStyles.map { it.second.id } -> {
             var allowed by remember(resumeTick) { mutableStateOf(WidgetHelper.holds(ctx, Manifest.permission.BLUETOOTH_CONNECT)) }
@@ -540,7 +546,9 @@ private fun ToggleOptions(ctx: Context, resumeTick: Int, colors: CouiPageColors,
     }
     var colorful by remember { mutableStateOf(BoardOptions.toggleColorful(ctx)) }
     SwitchRow(
-        tr("Multicolour buttons"), tr("Each button has its control center colour. When off, all use your phone's accent colour."), colors, colorful,
+        tr("Multicolour buttons"), if (AppSettings.look(ctx) == WidgetLook.DYNAMIC_COLOR) tr("Not used in Dynamic Color, where the buttons take the colours of the palette.")
+        else tr("Each button has its control center colour. When off, all use your phone's accent colour."),
+        colors, colorful,
     ) {
         colorful = it
         BoardOptions.setToggleColorful(ctx, it)

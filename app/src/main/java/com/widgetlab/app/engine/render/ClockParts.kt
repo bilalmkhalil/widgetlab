@@ -151,10 +151,11 @@ internal object ClockDigits {
 }
 
 /** The weather as ColorOS pictures it: a round cloud with the sun behind it, and what falls from it. */
-internal class SkyIcon(private val c: Canvas, private val cloud: Int) {
+/** In [cloud], with the sun and the moon in [light], or in their own yellow. */
+internal class SkyIcon(private val c: Canvas, private val cloud: Int, light: Int? = null) {
     /** The sun and the moon: alone in the sky, and the deeper one behind a cloud. */
-    private val clear = 0xFFFFC82C.toInt()
-    private val sun = 0xFFFFB000.toInt()
+    private val clear = light ?: 0xFFFFC82C.toInt()
+    private val sun = light ?: 0xFFFFB000.toInt()
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
 
     /** Its cloud [tall] units high with the middle at [cy], from [x] on; rain hangs a little under it. */

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.Log
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContract
@@ -15,8 +16,15 @@ import com.widgetlab.app.engine.data.DataRegistry
 import com.widgetlab.app.engine.data.MonthProvider
 import com.widgetlab.app.engine.data.PhoneCalendar
 import com.widgetlab.app.engine.data.PhoneProvider
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** WidgetLab's end of [Bridge]: everything the screens ask of the widget helper. */
@@ -98,15 +106,60 @@ object WidgetHelper {
 
     /** Hands the current choices to the helper, which redraws the placed widgets by them. */
     suspend fun updateAll(ctx: Context, force: Boolean = true) {
-        withContext(Dispatchers.IO) {
+        // To its end, though the page that asked is gone by then.
+        withContext(Dispatchers.IO + NonCancellable) {
             // Not before the import: these would still be the defaults, and would replace yours.
             if (!imported(ctx)) return@withContext
-            call(ctx, Bridge.APPLY, Bundle().apply {
-                for (f in Bridge.CHOICES) putBundle(f, Bridge.read(ctx, f))
-                putBoolean(Bridge.FORCE, force)
-            })
+            // One after the other, or of two quick choices the earlier could come in last.
+            val mine = asked.incrementAndGet()
+            if (force) { forced = true; handed = true }
+            handing.withLock {
+                // Someone chose again in the meantime, and hands over this as well.
+                if (mine != asked.get()) return@withLock
+                val force = forced
+                forced = false
+                call(ctx, Bridge.APPLY, Bundle().apply {
+                    for (f in Bridge.CHOICES) putBundle(f, Bridge.read(ctx, f))
+                    putBoolean(Bridge.FORCE, force)
+                })
+            }
         }
     }
+
+    /** [updateAll] for a tap, begun at once: the page has a picture to draw before it gets round to anything. */
+    fun choose(ctx: Context) {
+        val app = ctx.applicationContext
+        leaving.launch { updateAll(app) }
+    }
+
+    private val handing = Mutex()
+    private val asked = AtomicInteger()
+    @Volatile private var forced = false
+
+    /**
+     * WidgetLab goes off the screen, or [maybe] does: it is no longer the one in front, which a
+     * dialog of its own does too, but which comes most of a second sooner. The Home screen loses some of what it is sent while it is not
+     * up, so the helper sends the widgets again once it is. Told at once: ColorOS soon freezes
+     * this app, but not the helper.
+     */
+    fun left(ctx: Context, maybe: Boolean = false) {
+        val app = ctx.applicationContext
+        if (!imported(app)) return
+        val now = SystemClock.elapsedRealtime()
+        // Unless nothing was chosen, or it has just been said.
+        val again = handed && (maybe || now - said >= 1_500L)
+        if (again) said = now
+        if (!maybe) handed = false else if (!again) return
+        val how = Bundle().apply {
+            putBoolean(Bridge.AGAIN, again)
+            putBoolean(Bridge.GONE, !maybe)
+        }
+        leaving.launch { handing.withLock { call(app, Bridge.LEFT, how) } }
+    }
+    /** Whether the helper was given choices since WidgetLab was last left. */
+    @Volatile private var handed = false
+    @Volatile private var said = 0L
+    private val leaving = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /**
      * The live values the previews are drawn from: the helper's, since it holds the permissions and

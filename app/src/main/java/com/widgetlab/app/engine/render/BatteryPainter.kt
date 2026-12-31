@@ -46,16 +46,17 @@ internal class BatteryPainter(private val b: BoardPainter, private val d: Batter
     /** The Ribbon keeps its blue on live blur, as it has alone; the others go white there like every board. */
     private val white = b.clear && kind != GraphicKind.BATTERY_RIBBON
     private val acc = if (white) Color.WHITE else b.pal.accent
-    private val fill = when { white -> Color.WHITE; b.light -> acc; else -> 0xFF1F6AE8.toInt() }
-    private val on = if (white) 0xFF17345C.toInt() else Color.WHITE
-    private val warn = when { white -> 0xFFFFD9BD.toInt(); b.light -> 0xFFC24A00.toInt(); else -> 0xFFFF8A3D.toInt() }
-    private val onWarn = when { white -> 0xFF3A1700.toInt(); b.light -> Color.WHITE; else -> 0xFF1A0D02.toInt() }
+    private val fill = b.tones?.accent ?: when { white -> Color.WHITE; b.light -> acc; else -> 0xFF1F6AE8.toInt() }
+    private val on = b.tones?.onAccent ?: if (white) 0xFF17345C.toInt() else Color.WHITE
+    /** Low. In Dynamic Color the palette's second colour says it. */
+    private val warn = b.tones?.beside ?: when { white -> 0xFFFFD9BD.toInt(); b.light -> 0xFFC24A00.toInt(); else -> 0xFFFF8A3D.toInt() }
+    private val onWarn = b.tones?.run { onto(beside) } ?: when { white -> 0xFF3A1700.toInt(); b.light -> Color.WHITE; else -> 0xFF1A0D02.toInt() }
     /** The phone's own fill in Skyline and Bands: the warning once it is low, unless it is being seen to. */
     private val phoneLow = v <= LOW && !d.charging
     private val phoneFill = if (phoneLow) warn else fill
     private val phoneAcc = if (phoneLow) warn else acc
     private val onPhone = if (phoneLow) onWarn else on
-    private val track = when { b.clear -> 0x3DFFFFFF; b.light -> 0x1A000000; else -> 0x29FFFFFF }
+    private val track = b.tones?.quiet ?: when { b.clear -> 0x3DFFFFFF; b.light -> 0x1A000000; else -> 0x29FFFFFF }
     private val fg = b.fg
     private val fg2 = b.fg2
 

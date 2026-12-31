@@ -19,6 +19,9 @@
             android:name=".debug.BridgeCheckReceiver"
             android:exported="true" />
         <receiver
+            android:name=".debug.LookCheckReceiver"
+            android:exported="true" />
+        <receiver
             android:name=".debug.BoardCheckReceiver"
             android:exported="true" />
         <receiver

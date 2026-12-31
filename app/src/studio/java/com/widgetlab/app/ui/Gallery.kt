@@ -80,6 +80,7 @@ import com.widgetlab.app.engine.WidgetLook
 import com.widgetlab.app.engine.model.Presets
 import com.widgetlab.app.engine.model.showsLiveData
 import com.widgetlab.app.engine.model.WidgetDesign
+import com.widgetlab.app.engine.render.WallpaperPalette
 import com.widgetlab.app.engine.render.WidgetRenderer
 import com.widgetlab.app.engine.store.DesignRepository
 import com.widgetlab.app.widget.WidgetSizes
@@ -466,6 +467,7 @@ internal fun WidgetOnField(
     cardColor: Int,
     modifier: Modifier = Modifier,
     onWallpaper: Boolean = false,
+    palette: WallpaperPalette = AppSettings.palette(LocalContext.current),
 ) {
     val ctx = LocalContext.current
     val density = LocalDensity.current.density
@@ -475,9 +477,10 @@ internal fun WidgetOnField(
     // the composable: the widget's outline is ColorOS's smooth corner, not a circular arc, so a
     // Compose shape behind it would not meet the same edge. Step 1 of the renderer fills this,
     // step 1b lays the glass over it, and the final clip rounds both at once.
-    val tile = remember(look, dark, cardColor) {
-        if (look == WidgetLook.LIVE_BLUR) cardColor else AppSettings.tileColor(ctx, look, dark)
+    val tile = remember(look, dark, cardColor, palette) {
+        if (look == WidgetLook.LIVE_BLUR) cardColor else AppSettings.tones(ctx, look, dark, palette)?.tile ?: AppSettings.tileColor(ctx, look, dark)
     }
+    val tones = AppSettings.tones(ctx, look, dark, palette)
     val glass = if (seeThrough) variation.specFor(ctx) else null
     // On the home page a Live Blur preview sits on the same wallpaper as the Settings preview,
     // blurred under the glass, instead of on the card's colour.
@@ -496,11 +499,11 @@ internal fun WidgetOnField(
                 com.widgetlab.app.engine.render.LAUNCHER_BLUR_CORNER_DP * density * scale,
             )
         }
-        val bmp by produceState<ImageBitmap?>(null, design, values, size, dark, tile, glass, scale, wallpaper) {
+        val bmp by produceState<ImageBitmap?>(null, design, values, size, dark, tile, tones, glass, scale, wallpaper) {
             value = withContext(Dispatchers.Default) {
                 WidgetRenderer.render(
                     ctx, design, size.widthDp, size.heightDp, density * scale, values,
-                    tile = !wallpaper, dark = dark, blur = seeThrough, tileColor = tile, glass = glass,
+                    tile = !wallpaper, dark = dark, blur = seeThrough, tileColor = tile, glass = glass, tones = tones,
                     // The preview card is white in light mode, so blurred content has to ink
                     // itself dark or it vanishes into it. On the wallpaper it inks as it does
                     // on the Home screen.

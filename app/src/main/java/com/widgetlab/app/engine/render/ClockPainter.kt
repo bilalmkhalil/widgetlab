@@ -47,20 +47,22 @@ internal class ClockPainter(private val b: BoardPainter, private val d: ClocksDa
     private val rowR = if (small) ROW_R * Tall.CARD else ROW_R
 
     private val sky = kind == GraphicKind.WEATHER_CLOCK_SKY
+    /** Blue as a sky is. In Dynamic Color it is a sky of the palette, with the palette's words on it. */
+    private val blue = sky && b.tones == null
     /** All white: on live blur, and on a sky of its own. */
-    private val white = b.clear || sky
+    private val white = b.clear || blue
     private val fg = if (white) Color.WHITE else b.fg
     private val fg2 = if (white) 0xD9FFFFFF.toInt() else b.fg2
     /** The Solid look, not in the colours of a wallpaper: there every colour is the one ColorOS's own clocks have, sampled in both modes. */
     private val solid = !white && b.pal.accent == parseColor(if (b.light) Brand.BLUE_LIGHT else Brand.BLUE, 0)
     private fun own(dark: Long, light: Long, other: Int) = if (!solid) other else (if (b.light) light else dark).toInt()
     private val acc = if (white) Color.WHITE else own(0xFF247CFF, 0xFF0066FF, b.pal.accent)
-    private val clearDay = sky && !b.clear && d.sky?.day != false && (d.sky?.code ?: 0) <= 1
+    private val clearDay = blue && !b.clear && d.sky?.day != false && (d.sky?.code ?: 0) <= 1
     /** The Weather clock on anything but white: bright digits behind hands of glass. */
     private val glass = (kind == GraphicKind.WEATHER_CLOCK || kind == GraphicKind.WEATHER_CLOCK_TWO) && (b.clear || !b.light)
     private val behind = when {
         clearDay -> 0xC7A6E0FF.toInt()
-        glass -> 0xFFEAEAEA.toInt()
+        glass -> b.tones?.fg ?: 0xFFEAEAEA.toInt()
         white || !b.light -> b.fade(fg, 0.56f)
         else -> own(0, 0xFF181818, fg)
     }
@@ -69,11 +71,11 @@ internal class ClockPainter(private val b: BoardPainter, private val d: ClocksDa
     private val ink = secondHand().let {
         // Marks has slate hands on white, the others black ones.
         val hand = if (kind == GraphicKind.CLOCK_MARKS) own(0xFFFFFFFF, 0xFF30303C, fg) else fg
-        HandInk(hand, it, if (sky) 0xFF2D5F8F.toInt() else ColorUtils.blendARGB(it, Color.BLACK, if (b.light) 0.37f else 0.45f), shadow, glass)
+        HandInk(hand, it, if (blue) 0xFF2D5F8F.toInt() else ColorUtils.blendARGB(it, Color.BLACK, if (b.light) 0.37f else 0.45f), shadow, glass)
     }
     /** Blue, as ColorOS has it, on live blur too; only a sky, blue itself, has it white. */
-    private fun secondHand() = if (sky) Color.WHITE else if (b.clear) 0xFF247CFF.toInt() else acc
-    private val icons = if (glass) SkyIcon(c, 0xFF5D9EFF.toInt())
+    private fun secondHand() = if (blue) Color.WHITE else if (b.clear) 0xFF247CFF.toInt() else acc
+    private val icons = if (b.tones != null) SkyIcon(c, b.tones.accent, b.tones.beside) else if (glass) SkyIcon(c, 0xFF5D9EFF.toInt())
     else if (white) SkyIcon(c, 0xFFE8F1F8.toInt())
     else SkyIcon(c, if (kind == GraphicKind.CLOCK_MARKS && !b.light) 0xFFBEBEBE.toInt() else 0xFF5D9EFF.toInt())
 
@@ -214,7 +216,7 @@ internal class ClockPainter(private val b: BoardPainter, private val d: ClocksDa
         b.text(z, x + n + gap, base, s, cz, 600)
     }
 
-    private fun date(cx: Float, base: Float, size: Float, room: Float) = words(d.weekday, d.date, cx, base, size, if (sky) fg2 else acc, if (sky) fg2 else fg, room)
+    private fun date(cx: Float, base: Float, size: Float, room: Float) = words(d.weekday, d.date, cx, base, size, if (blue) fg2 else acc, if (blue) fg2 else fg, room)
 
     private fun degrees(s: SkyNow) = "${s.temp}°".replace('-', '−')
 
@@ -303,7 +305,8 @@ internal class ClockPainter(private val b: BoardPainter, private val d: ClocksDa
     /** The sky as it is, light at the horizon. On live blur it is only a tint, and the wallpaper shows. */
     private fun background() {
         val s = d.sky
-        val colors = SkyTones.of(s?.code ?: 0, s?.day ?: (d.hour in 7..18))
+        val day = s?.day ?: (d.hour in 7..18)
+        val colors = b.tones?.sky(s?.code ?: 0, day) ?: SkyTones.of(s?.code ?: 0, day)
         val see = if (b.clear) 0.52f else 1f
         c.drawRect(0f, 0f, w, h, Paint().apply {
             shader = LinearGradient(0f, 0f, 0f, h, IntArray(4) { b.fade(colors[it], see) }, floatArrayOf(0f, 0.32f, 0.84f, 1f), Shader.TileMode.CLAMP)
@@ -340,7 +343,7 @@ internal class ClockPainter(private val b: BoardPainter, private val d: ClocksDa
 
     private fun plate(k: DialCity, x: Float, y: Float, pw: Float, ph: Float, r: Float) {
         // Plain, as ColorOS has it: only the widget itself has a lit edge.
-        b.box(x, y, pw, ph, r, when { b.clear -> 0x2EFFFFFF; b.light -> 0x14000000; else -> 0x26FFFFFF })
+        b.box(x, y, pw, ph, r, b.tones?.quiet ?: when { b.clear -> 0x2EFFFFFF; b.light -> 0x14000000; else -> 0x26FFFFFF })
         val hh = ClocksData.digits(k.hour, d.h24)
         when {
             // Side by side where there is the width for it.
@@ -489,7 +492,7 @@ internal class ClockPainter(private val b: BoardPainter, private val d: ClocksDa
     /** ColorOS's own alarm clock, [r] round the face. */
     private fun bell(cx: Float, cy: Float, r: Float) {
         val body = if (d.alarm == null) fg else acc
-        val face = when { white -> 0xFF17345C.toInt(); else -> Color.WHITE }
+        val face = when { white -> 0xFF17345C.toInt(); else -> b.onAcc }
         val k = r / 29f
         if (d.alarm == null) c.saveLayerAlpha(cx - 1.4f * r, cy - 1.4f * r, cx + 1.4f * r, cy + 1.4f * r, 97) else c.save()
         c.translate(cx - 30f * k, cy - 33f * k)
@@ -519,8 +522,8 @@ internal class ClockPainter(private val b: BoardPainter, private val d: ClocksDa
         val night = dark(k)
         // An accent that would sink into the dial gives way to ColorOS's blue.
         val seen = d.accent != 0 && ColorUtils.calculateContrast(d.accent, if (night) DARK_DIAL else Color.WHITE) >= 2.0
-        val blue = if (seen) d.accent else (if (night) 0xFF247CFF else 0xFF0066FF).toInt()
-        return HandInk(if (night) (if (cities.size > 1) 0xFFEDEDED else 0xFFFFFFFF).toInt() else 0xFF2F313D.toInt(), blue, ColorUtils.blendARGB(blue, Color.BLACK, 0.45f), if (night) 0x80000000.toInt() else 0x3D151C30)
+        val blue = b.tones?.let { toned(it.accent, if (night) 78f else 42f) } ?: if (seen) d.accent else (if (night) 0xFF247CFF else 0xFF0066FF).toInt()
+        return HandInk(b.tones?.run { dial(night).second } ?: if (night) (if (cities.size > 1) 0xFFEDEDED else 0xFFFFFFFF).toInt() else 0xFF2F313D.toInt(), blue, ColorUtils.blendARGB(blue, Color.BLACK, 0.45f), if (night) 0x80000000.toInt() else 0x3D151C30)
     }
 
     private fun faces(): List<Face> {
@@ -574,17 +577,17 @@ internal class ClockPainter(private val b: BoardPainter, private val d: ClocksDa
         val (k, x, y, r) = f
         val night = dark(k)
         // Solid and plain on every tile, live blur too: only the widget itself has a lit edge.
-        b.dot(x, y, r, if (night) DARK_DIAL else Color.WHITE)
+        b.dot(x, y, r, b.tones?.run { dial(night).first } ?: if (night) DARK_DIAL else Color.WHITE)
         val big = r > 80f
         // A dark line round a dark dial, but on a white tile only the faintest light one.
         if (night && b.light) c.drawCircle(x, y, r + 0.3f, b.stroke(0x1A000000, 0.7f))
         else if (night) (if (big) 1.1f else 0.8f).let { c.drawCircle(x, y, r - it / 2f, b.stroke(if (big) 0xC4000000.toInt() else 0x73000000, it)) }
         // White on a white tile: a line keeps the dial in sight.
         if (b.light && !night) c.drawCircle(x, y, r - 0.5f, b.stroke(0x1F000000, 1f))
-        val ink = if (night) Color.WHITE else 0xFF1A1A1A.toInt()
+        val ink = b.tones?.run { dial(night).second } ?: if (night) Color.WHITE else 0xFF1A1A1A.toInt()
         // Measured on the phone, beside ColorOS's own.
         if (big) (r - 5.4f).let {
-            ticks(x, y, it, it, it, 12.8f, 8f, 1.9f, major = if (night) 0xFF9E9E9E.toInt() else b.fade(ink, 0.62f), minor = if (night) 0xFF515357.toInt() else b.fade(ink, 0.16f))
+            ticks(x, y, it, it, it, 12.8f, 8f, 1.9f, major = if (night && b.tones == null) 0xFF9E9E9E.toInt() else b.fade(ink, 0.62f), minor = if (night && b.tones == null) 0xFF515357.toInt() else b.fade(ink, 0.16f))
         }
         else if (r < 50f) {
             ticks(x, y, r - 5f, r - 5f, r - 5f, 7f, 0f, 2.1f, n = 12, major = ink)
@@ -599,7 +602,7 @@ internal class ClockPainter(private val b: BoardPainter, private val d: ClocksDa
         }
         if (big) {
             // Between the 10 and the 2: a long name is set narrower first, and shortened only then.
-            val p = b.paint(LEAST, 500, if (night) 0xFFEAEAEA.toInt() else 0xFF6F7072.toInt()).apply { textAlign = Paint.Align.CENTER; clearShadowLayer() }
+            val p = b.paint(LEAST, 500, if (b.tones != null) b.fade(ink, 0.8f) else if (night) 0xFFEAEAEA.toInt() else 0xFF6F7072.toInt()).apply { textAlign = Paint.Align.CENTER; clearShadowLayer() }
             var says = k.name
             val room = r * 0.94f
             while (says.length > 3 && p.measureText(says) * 0.84f > room) says = says.dropLast(if (says.endsWith("…")) 2 else 1).trimEnd() + "…"

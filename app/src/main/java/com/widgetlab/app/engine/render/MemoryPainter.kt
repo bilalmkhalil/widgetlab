@@ -35,16 +35,17 @@ internal class MemoryPainter(private val b: BoardPainter, private val d: MemoryD
     private val used = if (d.total > 0f) (d.used / d.total).coerceIn(0f, 1f) else 0f
 
     private val main = when {
-        d.full -> if (b.clear) 0xFFFFB594.toInt() else if (b.light) 0xFFE4511B.toInt() else 0xFFFF6A33.toInt()
+        d.full -> b.tones?.beside ?: if (b.clear) 0xFFFFB594.toInt() else if (b.light) 0xFFE4511B.toInt() else 0xFFFF6A33.toInt()
         else -> b.acc
     }
     private val quieter = when {
-        d.full -> if (b.clear) 0x99FFB594.toInt() else if (b.light) 0xFFF6B095.toInt() else 0xFFA54822.toInt()
+        d.full -> b.tones?.run { over(beside, 0.52f) } ?: if (b.clear) 0x99FFB594.toInt() else if (b.light) 0xFFF6B095.toInt() else 0xFFA54822.toInt()
+        b.tones != null -> b.tones.over(b.acc, 0.52f)
         b.clear -> 0x8CFFFFFF.toInt()
         b.light -> 0xFF82ABF0.toInt()
         else -> 0xFF295BB2.toInt()
     }
-    private val empty = when { b.clear -> 0x2BFFFFFF; b.light -> 0x17101114; else -> 0x1FFFFFFF }
+    private val empty = b.tones?.quiet ?: when { b.clear -> 0x2BFFFFFF; b.light -> 0x17101114; else -> 0x1FFFFFFF }
 
     fun draw() {
         if (d.total <= 0f) return
@@ -281,7 +282,7 @@ internal class MemoryPainter(private val b: BoardPainter, private val d: MemoryD
         Part.FREE -> {
             val e = s * 0.17f
             // A little stronger than its blocks, so that so fine a line shows.
-            val grey = if (b.clear) 0x99FFFFFF.toInt() else if (b.light) 0xFF9B9CA4.toInt() else 0xFF8A8B92.toInt()
+            val grey = b.tones?.fg2 ?: if (b.clear) 0x99FFFFFF.toInt() else if (b.light) 0xFF9B9CA4.toInt() else 0xFF8A8B92.toInt()
             c.drawRoundRect(RectF(x + e / 2f, cy - s / 2f + e / 2f, x + s - e / 2f, cy + s / 2f - e / 2f), s * 0.25f, s * 0.25f, b.stroke(grey, e))
         }
     }
@@ -308,7 +309,7 @@ internal class MemoryPainter(private val b: BoardPainter, private val d: MemoryD
         val far = (bh - 2 * dot) / (rows - 1)
         val pinLong = 9f * m
         val pinTall = min(lw + 4.6f * m, pitch * 0.74f)
-        val off = if (b.clear) Color.WHITE else if (b.light) 0xFFD6D7DC.toInt() else 0xFF34353A.toInt()
+        val off = b.tones?.run { over(accent, 0.22f) } ?: if (b.clear) Color.WHITE else if (b.light) 0xFFD6D7DC.toInt() else 0xFF34353A.toInt()
         for (q in 0 until rows * 2) {
             val i = q % rows
             val side = if (q < rows) -1 else 1
@@ -351,7 +352,7 @@ internal class MemoryPainter(private val b: BoardPainter, private val d: MemoryD
             RectF(x0 - 2 * m, y0 - 2 * m, x0 + s + 2 * m, y0 + s + 2 * m), r, r,
             Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33000000; maskFilter = BlurMaskFilter(8f * m / 0.577f, BlurMaskFilter.Blur.NORMAL) },
         )
-        val col = if (b.clear) CHIP_GLASS else if (b.light) CHIP_LIGHT else CHIP_DARK
+        val col = b.tones?.chip(CHIP_LIGHT) ?: if (b.clear) CHIP_GLASS else if (b.light) CHIP_LIGHT else CHIP_DARK
         val w1 = s * 0.066f
         val step = s * 0.034f
         val w2 = s * 0.02f
@@ -398,9 +399,9 @@ internal class MemoryPainter(private val b: BoardPainter, private val d: MemoryD
     private fun sticks(x: Float, y: Float, bw: Float, bh: Float, gap: Float, rows: Int, m: Float) {
         val sw = (bw - 3 * gap) / 4f
         val lit = (used * 4 * rows).roundToInt()
-        val board = when { b.clear -> 0x33FFFFFF; b.light -> 0x13000000; else -> 0x26FFFFFF }
-        val off = when { b.clear -> 0x2BFFFFFF; b.light -> 0x1A000000; else -> 0x26FFFFFF }
-        val gold = when { b.clear -> 0xFFF2CD78; b.light -> 0xFFCF9A2B; else -> 0xFFD9A740 }.toInt()
+        val board = b.tones?.quiet ?: when { b.clear -> 0x33FFFFFF; b.light -> 0x13000000; else -> 0x26FFFFFF }
+        val off = b.tones?.run { over(accent, 0.28f) } ?: when { b.clear -> 0x2BFFFFFF; b.light -> 0x1A000000; else -> 0x26FFFFFF }
+        val gold = b.tones?.beside ?: when { b.clear -> 0xFFF2CD78; b.light -> 0xFFCF9A2B; else -> 0xFFD9A740 }.toInt()
         val pad = sw * 0.17f
         val contact = sw * 0.2f
         val r = sw * 0.2f

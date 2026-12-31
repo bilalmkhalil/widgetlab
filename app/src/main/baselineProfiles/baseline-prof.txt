@@ -1,0 +1,5 @@
+# What Android compiles first after an update. Until it has, everything here runs many times slower.
+HSPLcom/widgetlab/app/**->**(**)**
+Lcom/widgetlab/app/**;
+HSPLkotlinx/serialization/json/**->**(**)**
+HSPLkotlinx/coroutines/**->**(**)**

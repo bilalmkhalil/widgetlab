@@ -35,8 +35,8 @@ internal class StoragePainter(private val b: BoardPainter, private val d: Storag
     private val two = b.two
     private val wide = w >= 520f
     private val small = w < 400f
-    private val colours = when { b.clear -> ON_GLASS; b.light -> LIGHT; else -> DARK }
-    private val ink = if (b.light) Color.BLACK else Color.WHITE
+    private val colours = b.tones?.let { StorageKind.entries.zip(it.kinds).toMap() } ?: when { b.clear -> ON_GLASS; b.light -> LIGHT; else -> DARK }
+    private val ink = b.tones?.fg ?: if (b.light) Color.BLACK else Color.WHITE
     private val rest = b.fade(ink, if (b.light) 0.16f else 0.2f)
     private val used = if (d.totalGb > 0) (d.usedGb / d.totalGb).coerceIn(0f, 1f) else 0f
 
@@ -200,13 +200,13 @@ internal class StoragePainter(private val b: BoardPainter, private val d: Storag
         var a = x
         val cells = parts.map { (color, share) -> (color to RectF(a, top, a + share * long + 0.4f, top + tall)).also { a += share * long } }
         b.glow(8f, 0.5f) { paint -> for ((color, cell) in cells) c.drawRect(cell, paint(color)) }
-        b.box(x, top, long, tall, r, if (b.light) b.fade(ink, 0.08f) else if (b.clear) b.fade(ink, 0.22f) else 0xFF1F1F1F.toInt())
+        b.box(x, top, long, tall, r, b.tones?.quiet ?: if (b.light) b.fade(ink, 0.08f) else if (b.clear) b.fade(ink, 0.22f) else 0xFF1F1F1F.toInt())
         c.save()
         c.clipPath(Path().apply { addRoundRect(RectF(x, top, x + max(end, 2 * r), top + tall), r, r, Path.Direction.CW) })
         for ((color, cell) in cells) b.box(cell.left, cell.top, cell.width(), cell.height(), 0f, color)
         c.restore()
         // On glass the one plain colour is white itself.
-        val over = if (b.clear && d.parts.isEmpty()) b.fade(Color.BLACK, 0.3f) else b.fade(Color.WHITE, 0.7f)
+        val over = b.tones?.run { b.fade(tile, 0.7f) } ?: if (b.clear && d.parts.isEmpty()) b.fade(Color.BLACK, 0.3f) else b.fade(Color.WHITE, 0.7f)
         for (k in 1 until steps) {
             val on = long * k / steps
             val q = tall * 0.2f
@@ -289,7 +289,7 @@ internal class StoragePainter(private val b: BoardPainter, private val d: Storag
         // The light grey that reads in a bar on glass is too light behind a white gear.
         val back = if (b.clear && kind == StorageKind.SYSTEM) 0xFF697386.toInt() else colours.getValue(kind)
         b.box(0f, 0f, 24f, 24f, 7.4f, back)
-        val white = Color.WHITE
+        val white = b.tones?.onto(back) ?: Color.WHITE
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = white }
         fun both(path: Path, thick: Float) {
             c.drawPath(path, fill)

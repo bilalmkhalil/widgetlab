@@ -102,6 +102,7 @@ import com.widgetlab.app.engine.WidgetLook
 import com.widgetlab.app.engine.render.WallpaperAccent
 import com.widgetlab.app.engine.store.DesignRepository
 import com.widgetlab.app.helper.HelperInstaller
+import com.widgetlab.app.helper.HomeBehind
 import com.widgetlab.app.helper.WidgetHelper
 import com.widgetlab.app.bridge.Bridge
 import com.widgetlab.app.update.AppUpdate
@@ -162,6 +163,17 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         WallpaperAccent.invalidate()
         resumeTick.intValue++
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) WidgetHelper.left(this, maybe = true)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        HomeBehind.close()
+        if (!isChangingConfigurations) WidgetHelper.left(this)
     }
 }
 
@@ -647,7 +659,8 @@ private fun SettingsPage(
 
 /**
  * Live Blur, Dynamic Color or Solid: a switch per look, turning one on turns the others off. The
- * glass materials belong to Live Blur, so they unfold under its row when it is on, with a preview.
+ * glass materials belong to Live Blur, so they unfold under its row when it is on, with a preview,
+ * and the palettes under Dynamic Color's.
  */
 @Composable
 private fun LookSettings(resumeTick: Int, colors: CouiPageColors) {
@@ -657,6 +670,7 @@ private fun LookSettings(resumeTick: Int, colors: CouiPageColors) {
     val dark = CouiTheme.isDark
     var look by remember { mutableStateOf(AppSettings.look(ctx)) }
     var variation by remember { mutableStateOf(AppSettings.variation(ctx)) }
+    var palette by remember { mutableStateOf(AppSettings.palette(ctx)) }
     val blur = remember(resumeTick) { SystemMaterial.blurState(ctx) }
     val last = WidgetLook.entries.size - 1
     Group(title = tr("Widget look"), colors = colors) {
@@ -670,7 +684,8 @@ private fun LookSettings(resumeTick: Int, colors: CouiPageColors) {
                         view.performCouiHapticFeedback(CouiHapticFeedback.Switch)
                         look = option
                         AppSettings.setLook(ctx, option)
-                        scope.launch { WidgetHelper.updateAll(ctx) }
+                        WidgetHelper.choose(ctx)
+                        HomeBehind.show(ctx)
                     }
                 }
                 Item(
@@ -698,8 +713,15 @@ private fun LookSettings(resumeTick: Int, colors: CouiPageColors) {
                     LiveBlurPanel(variation, colors) { picked ->
                         variation = picked
                         AppSettings.setVariation(ctx, picked)
-                        scope.launch { WidgetHelper.updateAll(ctx) }
+                        WidgetHelper.choose(ctx)
+                        HomeBehind.show(ctx)
                     }
+                }
+                if (on && option == WidgetLook.DYNAMIC_COLOR) PalettePanel(palette, resumeTick, colors) { picked ->
+                    palette = picked
+                    AppSettings.setPalette(ctx, picked)
+                    WidgetHelper.choose(ctx)
+                    HomeBehind.show(ctx)
                 }
             }
         }

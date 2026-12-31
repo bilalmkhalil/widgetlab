@@ -46,9 +46,9 @@ internal class SpeedPainter(private val b: BoardPainter, private val d: SpeedDat
 
     /** Download's colour, and the one that stands beside it in the styles without amber. */
     private val blue = if (b.clear) 0xFF8DBBFF.toInt() else b.acc
-    private val slate = when { b.clear -> Color.WHITE; b.light -> 0xFF6B778C.toInt(); else -> 0xFF8E9AAF.toInt() }
-    private val amber = when { b.clear -> 0xFFFFC477.toInt(); b.light -> 0xFFDD6B06.toInt(); else -> 0xFFFFA726.toInt() }
-    private val empty = when { b.clear -> 0x2BFFFFFF; b.light -> 0x12101114; else -> 0x1AFFFFFF }
+    private val slate = b.tones?.beside ?: when { b.clear -> Color.WHITE; b.light -> 0xFF6B778C.toInt(); else -> 0xFF8E9AAF.toInt() }
+    private val amber = b.tones?.beside ?: when { b.clear -> 0xFFFFC477.toInt(); b.light -> 0xFFDD6B06.toInt(); else -> 0xFFFFA726.toInt() }
+    private val empty = b.tones?.quiet ?: when { b.clear -> 0x2BFFFFFF; b.light -> 0x12101114; else -> 0x1AFFFFFF }
 
     fun draw() {
         when (kind) {
@@ -158,7 +158,7 @@ internal class SpeedPainter(private val b: BoardPainter, private val d: SpeedDat
 
     // ---------------------------------------------------------------- LCD bars
 
-    private val ramps = when {
+    private val ramps = b.tones?.run { ramp(4) to ramp(4, beside = true) } ?: when {
         b.clear -> intArrayOf(0xFF9CC5FF.toInt(), 0xFFB9D7FF.toInt(), 0xFFDCECFF.toInt(), Color.WHITE) to
             intArrayOf(0xFFFFB35C.toInt(), 0xFFFFC477.toInt(), 0xFFFFD9A3.toInt(), 0xFFFFEED2.toInt())
         b.light -> intArrayOf(0xFF8DB8FF.toInt(), 0xFF3F83F2.toInt(), 0xFF1A62D6.toInt(), 0xFF0C3C97.toInt()) to
@@ -234,12 +234,12 @@ internal class SpeedPainter(private val b: BoardPainter, private val d: SpeedDat
 
     // ---------------------------------------------------------------- terminal
 
-    private val greens = when {
+    private val greens = b.tones?.ramp(3) ?: when {
         b.clear -> intArrayOf(0xFF8CE8B4.toInt(), 0xFFB9F5D2.toInt(), 0xFFEFFFF6.toInt())
         b.light -> intArrayOf(0xFF7CCB9F.toInt(), 0xFF1C9A55.toInt(), 0xFF0A5A2E.toInt())
         else -> intArrayOf(0xFF0E5C34.toInt(), 0xFF1FBF6B.toInt(), 0xFF7DFFB2.toInt())
     }
-    private val golds = when {
+    private val golds = b.tones?.ramp(3, beside = true) ?: when {
         b.clear -> intArrayOf(0xFFFFC477.toInt(), 0xFFFFD9A3.toInt(), 0xFFFFF1DC.toInt())
         b.light -> intArrayOf(0xFFEDB565.toInt(), 0xFFD07A10.toInt(), 0xFF8F4B00.toInt())
         else -> intArrayOf(0xFF7A4A08.toInt(), 0xFFE8951C.toInt(), 0xFFFFD98A.toInt())
@@ -274,8 +274,8 @@ internal class SpeedPainter(private val b: BoardPainter, private val d: SpeedDat
     }
 
     private fun terminal() {
-        val ink = when { b.clear -> b.fg; b.light -> 0xFF10251A.toInt(); else -> 0xFFEAFFF3.toInt() }
-        val quiet = when { b.clear -> b.fg2; b.light -> 0xFF5F7167.toInt(); else -> 0xFF8FA99B.toInt() }
+        val ink = b.tones?.fg ?: when { b.clear -> b.fg; b.light -> 0xFF10251A.toInt(); else -> 0xFFEAFFF3.toInt() }
+        val quiet = b.tones?.fg2 ?: when { b.clear -> b.fg2; b.light -> 0xFF5F7167.toInt(); else -> 0xFF8FA99B.toInt() }
         val green = if (b.light) greens[1] else greens[2]
         val gold = if (b.clear) golds[0] else golds[1]
         /** Arrow, figure and unit on one line. */
@@ -362,10 +362,10 @@ internal class SpeedPainter(private val b: BoardPainter, private val d: SpeedDat
 
     // ---------------------------------------------------------------- head-up display
 
-    private val ice = when { b.clear -> Color.WHITE; b.light -> 0xFF1A62D6.toInt(); else -> 0xFF57C8FF.toInt() }
-    private val ember = when { b.clear -> 0xFFFFC477.toInt(); b.light -> 0xFFDD6B06.toInt(); else -> 0xFFFFA23A.toInt() }
-    private val hint = when { b.clear -> b.fg2; b.light -> 0xFF5A6B88.toInt(); else -> 0xFF8FB9D0.toInt() }
-    private val hudInk = if (b.light) 0xFF0E1B33.toInt() else b.fg
+    private val ice = b.tones?.accent ?: when { b.clear -> Color.WHITE; b.light -> 0xFF1A62D6.toInt(); else -> 0xFF57C8FF.toInt() }
+    private val ember = b.tones?.beside ?: when { b.clear -> 0xFFFFC477.toInt(); b.light -> 0xFFDD6B06.toInt(); else -> 0xFFFFA23A.toInt() }
+    private val hint = b.tones?.fg2 ?: when { b.clear -> b.fg2; b.light -> 0xFF5A6B88.toInt(); else -> 0xFF8FB9D0.toInt() }
+    private val hudInk = b.tones?.fg ?: if (b.light) 0xFF0E1B33.toInt() else b.fg
 
     private fun arc(cx: Float, cy: Float, r: Float, from: Float, sweep: Float, paint: Paint) =
         c.drawArc(RectF(cx - r, cy - r, cx + r, cy + r), from, sweep, false, paint)

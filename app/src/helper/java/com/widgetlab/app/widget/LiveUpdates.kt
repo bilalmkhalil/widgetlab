@@ -27,7 +27,9 @@ import com.widgetlab.app.engine.data.BatteryHistory
 import com.widgetlab.app.engine.data.Companions
 import com.widgetlab.app.R
 import com.widgetlab.app.bridge.Bridge
+import com.widgetlab.app.engine.AppSettings
 import com.widgetlab.app.engine.render.WallpaperAccent
+import com.widgetlab.app.engine.render.WallpaperPalette
 import com.widgetlab.app.engine.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -165,10 +167,14 @@ class LiveUpdateService : Service() {
                     stopSelf()
                     return@launch
                 }
-                if (!WidgetUpdater.wantsFastUpdates(this@LiveUpdateService)) continue
-                WidgetUpdater.update(this@LiveUpdateService, ids, force = false)
+                WidgetUpdater.tick(this@LiveUpdateService)
             }
         }
+    }
+
+    override fun dump(fd: java.io.FileDescriptor?, writer: java.io.PrintWriter, args: Array<out String>?) {
+        writer.println("wears ${AppSettings.wears(this)}, icon colours ${if (WallpaperPalette.iconsKnown(this)) "read" else "not there"}")
+        Diary.print(writer)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -178,7 +184,7 @@ class LiveUpdateService : Service() {
             return START_NOT_STICKY
         }
         startTicker()
-        refresh(force = true, delayMs = 0)
+        if (intent?.getBooleanExtra(REDRAW, true) != false) refresh(force = true, delayMs = 0)
         return START_STICKY
     }
 
@@ -271,9 +277,12 @@ class LiveUpdateService : Service() {
          * Starts the service if there are widgets. Android only lets an app start it from the
          * foreground, at boot, or right after a widget tap; elsewhere this quietly does nothing.
          */
-        fun start(ctx: Context) {
+        private const val REDRAW = "redraw"
+
+        /** Without [redraw] where whoever starts it draws the widgets anyway: both would send each of them twice. */
+        fun start(ctx: Context, redraw: Boolean = true) {
             if (WidgetUpdater.ids(ctx).isEmpty()) return
-            runCatching { ContextCompat.startForegroundService(ctx, Intent(ctx, LiveUpdateService::class.java)) }
+            runCatching { ContextCompat.startForegroundService(ctx, Intent(ctx, LiveUpdateService::class.java).putExtra(REDRAW, redraw)) }
         }
 
         fun stop(ctx: Context) {

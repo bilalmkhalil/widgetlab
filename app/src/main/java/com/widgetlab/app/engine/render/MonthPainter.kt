@@ -26,7 +26,7 @@ internal class MonthPainter(private val b: BoardPainter, private val d: MonthDat
 
     /** Blue under white on live blur too, as it is the one thing to find at a glance. */
     private val disc = if (b.clear) BLUE else b.acc
-    private val onDisc = if (ColorUtils.calculateLuminance(disc or 0xFF000000.toInt()) > 0.42) 0xFF14181F.toInt() else Color.WHITE
+    private val onDisc = b.tones?.onAccent ?: if (ColorUtils.calculateLuminance(disc or 0xFF000000.toInt()) > 0.42) 0xFF14181F.toInt() else Color.WHITE
     private val weekend = if (b.clear) 0xFFB3D1FF.toInt() else b.acc
 
     fun draw() = when {
@@ -180,9 +180,9 @@ internal class MonthPainter(private val b: BoardPainter, private val d: MonthDat
         val outer = max(INNER, (if (b.corner > 0f) b.corner else 48f) - edge)
         val inner = min(INNER, cw / 6f)
         val mid = edge + ch / 2f
-        val upper = when { b.clear -> 0x3DFFFFFF; b.light -> 0x14000000; else -> 0x26FFFFFF }
-        val lower = when { b.clear -> 0x2BFFFFFF; b.light -> 0x0C000000; else -> 0x1DFFFFFF }
-        val pin = when { b.clear -> 0x99FFFFFF.toInt(); b.light -> 0xFFA9ADB8.toInt(); else -> 0xFF8A8D96.toInt() }
+        val upper = b.tones?.quiet ?: when { b.clear -> 0x3DFFFFFF; b.light -> 0x14000000; else -> 0x26FFFFFF }
+        val lower = b.tones?.run { over(accent, 0.1f) } ?: when { b.clear -> 0x2BFFFFFF; b.light -> 0x0C000000; else -> 0x1DFFFFFF }
+        val pin = b.tones?.fg2 ?: when { b.clear -> 0x99FFFFFF.toInt(); b.light -> 0xFFA9ADB8.toInt(); else -> 0xFF8A8D96.toInt() }
         d.today.toString().padStart(2, '0').forEachIndexed { i, digit ->
             val x = edge + i * (cw + SPLIT)
             val left = if (i == 0) outer else inner
@@ -231,8 +231,9 @@ internal class MonthPainter(private val b: BoardPainter, private val d: MonthDat
     private fun ring(e: MonthEvent, x: Float, y: Float) =
         b.c.drawCircle(x, y, RING - 2f, b.stroke(b.fade(tone(e.color), if (e.past) 0.6f else 1f), 4f))
 
-    /** A calendar's own colour, kept apart from the tile. */
+    /** A calendar's own colour, kept apart from the tile. In Dynamic Color each has one of the palette's. */
     private fun tone(color: Int): Int {
+        if (color != 0) b.tones?.let { return it.one(color) }
         if (color == 0) return if (b.clear) Color.WHITE else b.acc
         val solid = color or 0xFF000000.toInt()
         val lum = ColorUtils.calculateLuminance(solid)

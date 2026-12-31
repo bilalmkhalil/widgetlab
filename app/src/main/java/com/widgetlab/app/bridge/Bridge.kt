@@ -21,6 +21,12 @@ object Bridge {
     const val EXPORT = "export"
     /** WidgetLab's choices, a Bundle per file; the helper saves them and redraws the widgets. */
     const val APPLY = "apply"
+    /** WidgetLab was left, most likely for the Home screen: send the widgets once more, now that it takes them. */
+    const val LEFT = "left"
+    /** With [LEFT]: a look was chosen, so the widgets are to be sent again. */
+    const val AGAIN = "again"
+    /** With [LEFT]: WidgetLab is off the screen, and not only behind a dialog. */
+    const val GONE = "gone"
     /** The live values the widgets are drawn from, as strings. With [CITIES], the weather in the two cities too. */
     const val VALUES = "values"
     /** Whether each access that is not an ordinary permission is held, as booleans. */
@@ -69,9 +75,13 @@ object Bridge {
         }
     }
 
-    /** Replaces what is saved in [file] with [from]. Written before returning: a redraw follows. */
+    /** Replaces what is saved in [file] with [from]. This app has it at once, and the file a little later. */
     fun write(ctx: Context, file: String, from: Bundle) {
-        val e: SharedPreferences.Editor = ctx.getSharedPreferences(file, Context.MODE_PRIVATE).edit().clear()
+        val p = ctx.getSharedPreferences(file, Context.MODE_PRIVATE)
+        // Mostly one of them is new and the rest is as it was; writing a file takes a while.
+        @Suppress("DEPRECATION")
+        if (p.all == from.keySet().associateWith { from.get(it) }) return
+        val e: SharedPreferences.Editor = p.edit().clear()
         for (k in from.keySet()) @Suppress("DEPRECATION") when (val v = from.get(k)) {
             is String -> e.putString(k, v)
             is Boolean -> e.putBoolean(k, v)
@@ -79,6 +89,6 @@ object Bridge {
             is Long -> e.putLong(k, v)
             is Float -> e.putFloat(k, v)
         }
-        e.commit()
+        e.apply()
     }
 }

@@ -25,6 +25,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.Parcel
+import android.os.PowerManager
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.text.TextPaint
@@ -85,8 +86,9 @@ internal object MusicFeed {
         var at = 0L
         var played = 0
         var moves = false
-        fun turn(key: String, now: File?, settled: File? = now) {
-            before = if (this.key.isEmpty()) null else this.now
+        /** [still]: it is the same in another look, which is no reason to turn it over. */
+        fun turn(key: String, now: File?, settled: File? = now, still: Boolean = false) {
+            before = if (still || this.key.isEmpty()) null else this.now
             this.key = key
             this.now = now
             this.settled = settled
@@ -115,6 +117,11 @@ internal object MusicFeed {
         var landed = 0
         var told = 0L
         var asked = 0L
+        /** It did not ask when it was told, so there is most likely no Home screen on show. */
+        var deaf = false
+        var look = ""
+        /** The song it shows, and whether that plays: all but the look. */
+        var shows = ""
     }
 
     private val widgets = ConcurrentHashMap<Int, Widget>()
@@ -168,7 +175,7 @@ internal object MusicFeed {
             w.long = long
         }
         // Should this not come through, the bar is drawn anew anyway, only later.
-        return tell?.let { it(id, R.id.slide_flag); true } ?: runCatching { say(ctx, id, R.id.slide_flag) }.isSuccess
+        return tell?.let { it(id, R.id.slide_flag); true } ?: (can(ctx) && runCatching { say(ctx, id, R.id.slide_flag) }.isSuccess)
     }
 
     /** Where the bar of the views that are being made fetches what it is told. Call [fill] first. */
@@ -199,7 +206,18 @@ internal object MusicFeed {
 
     /** Has the launcher fetch the rows of [view] of widget [id] anew. False if it can't be told. */
     fun said(ctx: Context, id: Int, view: Int): Boolean =
-        tell?.let { it(id, view); true } ?: runCatching { say(ctx, id, view) }.isSuccess
+        tell?.let { it(id, view); true } ?: (can(ctx) && runCatching { say(ctx, id, view) }.isSuccess)
+
+    /**
+     * Whether word of a change may be sent at all. Android keeps it for a launcher that is off the
+     * screen, and ColorOS's then trips over it: that widget and all after it lose what they missed.
+     * With the screen off it surely is.
+     */
+    private fun can(ctx: Context) = tell != null || ctx.getSystemService(PowerManager::class.java)?.isInteractive != false
+
+    /** Whether the views last sent to widget [id] are the ones on the Home screen. */
+    @Synchronized
+    fun up(id: Int) = widgets[id]?.let { it.sent != 0 && it.landed >= it.sent } == true
 
     /** Views sent to widget [id] are not up yet, so a tap in between is not in them. */
     @Synchronized
@@ -218,7 +236,15 @@ internal object MusicFeed {
         val song = song(d)
         val words = "$base $song ${d.idle} $total"
         val cover = "$base ${d.cover.hashCode()} ${d.cover.length}"
-        val edge = "$base ${d.playing} ${if (d.idle) 0 else ink.glow}"
+        // Only live blur has light along the edge.
+        val dim = d.idle || !ink.lit
+        val edge = "$base ${if (ink.lit) d.playing else false} ${if (dim) 0 else ink.glow}"
+        // With another look the widget is sent whole, and brings its pictures with it.
+        val whole = w.look != p.look
+        val same = "${d.idle} ${d.playing} ${d.cover.hashCode()}\n$song"
+        val still = whole && w.shows == same
+        w.shows = same
+        w.look = p.look
         // Drawn before anyone hears of it: the launcher stands still while it waits for a picture.
         if (w.cover.key != cover || w.words.key != words) {
             val c = if (at.cover > 0f) file(ctx, "c $cover") { MusicViews.coverOf(d.cover, at, p.px, ink) } else null
@@ -228,24 +254,40 @@ internal object MusicFeed {
             val calm = if (!long && !total) all else file(ctx, "v $words $total") { words(p, ink, d, name = !long, total = false) }
             synchronized(this) {
                 if (w.cover.key != cover) {
-                    val turns = w.cover.key.isNotEmpty() && at.cover > 0f
-                    w.cover.turn(cover, c)
+                    val turns = !still && w.cover.key.isNotEmpty() && at.cover > 0f
+                    w.cover.turn(cover, c, still = still)
                     if (turns) {
                         w.burst = file(ctx, "burst ${ink.touch}") { burst(ink.touch) }
                         w.burstAt = SystemClock.elapsedRealtime()
                     }
                 }
-                if (w.words.key != words) w.words.turn(words, all, calm)
+                if (w.words.key != words) w.words.turn(words, all, calm, still)
                 w.song = song
             }
-            changed(ctx, id, w, FRONT)
-            if (w.burstAt > 0L && w.edge.key == edge) changed(ctx, id, w, BACK)
+            if (!whole) {
+                changed(ctx, id, w, FRONT)
+                if (w.burstAt > 0L && w.edge.key == edge) changed(ctx, id, w, BACK)
+            }
         }
         if (w.edge.key != edge) {
-            val e = if (d.idle) null else file(ctx, "e $edge") { light(p, ink, d.playing) }
-            synchronized(this) { w.edge.turn(edge, e) }
-            changed(ctx, id, w, BACK)
+            val e = if (dim) null else file(ctx, "e $edge") { light(p, ink, d.playing) }
+            synchronized(this) { w.edge.turn(edge, e, still = still) }
+            if (!whole) changed(ctx, id, w, BACK)
         }
+    }
+
+    /** Draws what [show] would need for [d] at [p], and shows it nowhere. By the same names, see there. */
+    fun ahead(ctx: Context, p: Place, d: MusicData, total: Boolean) {
+        ready(ctx)
+        val ink = if (p.lit !== p.dark && !night(ctx)) p.lit else p.dark
+        val base = "${p.look} ${p.at.w} ${p.px} ${ink === p.dark}"
+        val words = "$base ${song(d)} ${d.idle} $total"
+        val long = long(p.at, d, p.px)
+        if (p.at.cover > 0f) file(ctx, "c $base ${d.cover.hashCode()} ${d.cover.length}") { MusicViews.coverOf(d.cover, p.at, p.px, ink) }
+        if (p.at.cover > 0f) file(ctx, "burst ${ink.touch}") { burst(ink.touch) }
+        file(ctx, "w $words $total") { words(p, ink, d, name = true, total) }
+        if (long || total) file(ctx, "v $words $total") { words(p, ink, d, name = !long, total = false) }
+        if (!d.idle && ink.lit) file(ctx, "e $base ${d.playing} ${ink.glow}") { light(p, ink, d.playing) }
     }
 
     private fun song(d: MusicData) = "${d.title}\n${d.artist}\n${d.length}"
@@ -315,11 +357,12 @@ internal object MusicFeed {
     private fun changed(ctx: Context, id: Int, w: Widget, view: Int) {
         // Nothing up yet that could ask.
         if (w.sent == 0) return
+        if (w.deaf || !can(ctx)) return again(ctx, id)
         w.told = SystemClock.elapsedRealtime()
         val said = tell?.let { it(id, view); true } ?: runCatching { say(ctx, id, view) }.onFailure { Log.w("WidgetLabMusic", "could not tell the launcher", it) }.isSuccess
         // Should it not have heard, it is sent the widget whole, as before.
         main.postDelayed({
-            val silent = synchronized(this) { widgets[id] === w && w.asked < w.told }
+            val silent = synchronized(this) { (widgets[id] === w && w.asked < w.told).also { if (it) w.deaf = true } }
             if (silent) again(ctx, id)
         }, if (said) SILENT else 0L)
     }
@@ -375,6 +418,7 @@ internal object MusicFeed {
             val anew = n <= w.landed && time - w.told > SILENT && time - w.asked > SILENT && time - w.sentAt > SILENT && w.asked > 0L
             if (anew) main.post { again(ctx, id) }
             w.asked = time
+            w.deaf = false
             if (n > w.landed) w.landed = n
             val what = p[3]
             if (what == "b") return@synchronized w.burst.takeIf { time - w.burstAt < FRESH }.also { w.burst = null }
@@ -409,6 +453,9 @@ internal object MusicFeed {
         }
     }
     private var made = 0
+
+    /** How many pictures were drawn so far. */
+    val drawn get() = synchronized(files) { made }
 
     private fun file(ctx: Context, key: String, draw: () -> Bitmap): File? = synchronized(files) {
         files[key]?.let { return it }

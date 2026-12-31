@@ -50,7 +50,8 @@ internal fun HelperGate(resumeTick: Int, hold: Boolean, onReady: () -> Unit) {
                 } else toast(ctx, tr("WidgetLab Helper isn't answering. Allow it to auto launch in the phone's settings."))
                 return@LaunchedEffect
             }
-            WidgetHelper.updateAll(ctx)
+            // Only what is not so already: drawing all of them each time WidgetLab opens kept the first choice waiting.
+            WidgetHelper.updateAll(ctx, force = came)
             if (came) onReady()
         }
     }

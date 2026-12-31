@@ -115,7 +115,7 @@ internal class BoardPainter(
     widthPx: Float,
     heightPx: Float,
     internal val pal: ResolvedPalette,
-    private val onBlur: Boolean,
+    internal val onBlur: Boolean,
     /** One row of cells rather than two. Told, not worked out: a 5x2 has the shape of a 2x1. */
     oneRow: Boolean,
     /** The tile's corner in px, for a drawing that follows its edge. */
@@ -138,9 +138,11 @@ internal class BoardPainter(
     internal val fg = pal.fg
     internal val fg2 = pal.fg2
     internal val acc = if (clear) Color.WHITE else pal.accent
-    private val onAcc = if (clear) 0xFF17345C.toInt() else Color.WHITE
-    private val track = when { clear -> 0x33FFFFFF; light -> 0x14141413; else -> 0x1FFFFFFF }
-    private val slate = when { clear -> 0xFFC9D8EA.toInt(); light -> 0xFF64748B.toInt(); else -> 0xFF8CA6C4.toInt() }
+    /** Dynamic Color's palette. In every other look there is none, and a drawing has the colours it was given. */
+    internal val tones = pal.tones
+    internal val onAcc = tones?.onAccent ?: if (clear) 0xFF17345C.toInt() else Color.WHITE
+    private val track = tones?.quiet ?: when { clear -> 0x33FFFFFF; light -> 0x14141413; else -> 0x1FFFFFFF }
+    private val slate = tones?.beside ?: when { clear -> 0xFFC9D8EA.toInt(); light -> 0xFF64748B.toInt(); else -> 0xFF8CA6C4.toInt() }
 
     fun draw(kind: GraphicKind, json: String) {
         c.save()
@@ -799,8 +801,8 @@ internal class BoardPainter(
         val stacked = two && w < 400f && !quad
         val most = when { quad -> 4; stacked -> 2; wide -> 4; w >= 400f -> 3; else -> 2 }
         val list = d.cities.take(most)
-        val soft = 0xE0FFFFFF.toInt()
-        val white = Color.WHITE
+        val soft = tones?.fg2 ?: 0xE0FFFFFF.toInt()
+        val white = tones?.fg ?: Color.WHITE
         val cols = when { quad -> 2; stacked -> 1; else -> list.size }
         val rows = (list.size + cols - 1) / cols
         val rowTime = list.minOf { k ->
@@ -822,7 +824,7 @@ internal class BoardPainter(
                 shape.color = when (k.phase) { "night" -> 0x610B1030; "day" -> 0x29FFFFFF; else -> 0x12FFFFFF }
                 c.drawRect(cell, Paint().apply { color = shape.color })
             } else {
-                val (a, b) = SKY.getValue(k.phase)
+                val (a, b) = tones?.sky(k.phase) ?: SKY.getValue(k.phase)
                 // Half a unit over, so two skies meet without a hairline of tile between them.
                 c.drawRect(cell.left, cell.top, cell.right + 0.5f, cell.bottom + 0.5f, Paint().apply {
                     shader = LinearGradient(0f, y, 0f, y + ch, a, b, Shader.TileMode.CLAMP)
@@ -877,7 +879,7 @@ internal class BoardPainter(
 
     /** The arc of the day or night, with the sun or the moon as far along it as it really is. */
     private fun sky(cx: Float, ay: Float, r: Float, size: Float, k: ClockCity) {
-        c.drawArc(RectF(cx - r, ay - r, cx + r, ay + r), 180f, 180f, false, stroke(0x61FFFFFF, 2.4f, floatArrayOf(0.5f, 7f)))
+        c.drawArc(RectF(cx - r, ay - r, cx + r, ay + r), 180f, 180f, false, stroke(tones?.run { fade(fg, 0.45f) } ?: 0x61FFFFFF, 2.4f, floatArrayOf(0.5f, 7f)))
         val a = PI * (1 - k.pos)
         val x = cx + cos(a).toFloat() * r
         val y = ay - sin(a).toFloat() * r
@@ -885,11 +887,11 @@ internal class BoardPainter(
             val moon = Path().apply { addCircle(x, y, size, Path.Direction.CW) }
             val bite = Path().apply { addCircle(x + size * 0.5f, y - size * 0.3f, size * 0.88f, Path.Direction.CW) }
             moon.op(bite, Path.Op.DIFFERENCE)
-            shape.color = 0xFFEEF0FF.toInt()
+            shape.color = tones?.accent ?: 0xFFEEF0FF.toInt()
             c.drawPath(moon, shape)
         } else {
-            dot(x, y, size * 1.7f, 0x38FFE7A3)
-            dot(x, y, size, 0xFFFFE9A8.toInt())
+            dot(x, y, size * 1.7f, tones?.run { fade(accent, 0.22f) } ?: 0x38FFE7A3)
+            dot(x, y, size, tones?.accent ?: 0xFFFFE9A8.toInt())
         }
     }
 
@@ -954,23 +956,26 @@ internal class BoardPainter(
     internal fun speaker(key: String, level: Float, r: RectF, on: Boolean) =
         glyph(key, if (level > 0f) 1 else 0, r.left + r.height() / 2f, r.centerY(), ToggleLayout.ICON, toggleInk(on, key))
 
-    private fun toggleInk(on: Boolean, key: String) = when { on -> if (clear) toggleColors.of(key, 0xFF1F6BEB.toInt(), dark = false) else Color.WHITE; light -> 0xFF3A3A42.toInt(); else -> fg }
+    private fun toggleInk(on: Boolean, key: String) = when { on -> if (clear) toggleColors.of(key, 0xFF1F6BEB.toInt(), dark = false) else onAcc; light -> tones?.fg ?: 0xFF3A3A42.toInt(); else -> fg }
 
     /**
-     * A round-ended shape, lit or not, with the contour glow a Home screen folder has: a fine line all
-     * the way round, brightest along the top and bottom and faint at the sides, and softer below.
-     * Measured on the phone, as two rings one in the other. Lit, it has the colour of [key].
+     * A round-ended shape, lit or not. Lit, it has the colour of [key], or that of the palette in
+     * Dynamic Color. It is flat but on live blur, where it has the contour glow a Home screen folder
+     * has: a fine line all the way round, brightest along the top and bottom and faint at the sides,
+     * and softer below. Measured on the phone, as two rings one in the other.
      */
     internal fun pane(r: RectF, on: Boolean, key: String = "") {
         val round = min(r.width(), r.height()) / 2f
         shape.color = when {
             // Not quite white on live blur, or there would be no white line to see on it.
-            on -> if (clear) 0xD6FFFFFF.toInt() else toggleColors.of(key, acc, dark = !light)
+            on -> if (clear) 0xD6FFFFFF.toInt() else tones?.accent ?: toggleColors.of(key, acc, dark = !light)
             clear -> 0x33FFFFFF
+            tones != null -> tones.quiet
             light -> 0x12000000
             else -> 0x29FFFFFF
         }
         c.drawRoundRect(r, round, round, shape)
+        if (!onBlur) return
         val plain = light && !on
         rim(r, round, plain, when { plain || on && clear -> 3f; on -> 1.25f; else -> 1f })
     }

@@ -48,10 +48,14 @@ class HelperApp : Application() {
         scope.launch { for (move in moves) runCatching { WidgetUpdater.updateMusic(this@HelperApp) } }
         UpdateWorker.schedule(this)
         LiveUpdateService.start(this)
-        // The phone's accent, which the Toggles widget lights up in, has been changed.
-        runCatching {
+        // The phone's accent, which the Toggles widget lights up in, has been changed, or what the app
+        // icons are painted in, and the widgets with them in Dynamic Color.
+        for (uri in listOf(
+            android.provider.Settings.Secure.getUriFor(com.widgetlab.app.engine.render.ToggleColors.SETTING),
+            android.provider.Settings.System.getUriFor(com.widgetlab.app.engine.render.WallpaperPalette.SETTING),
+        )) runCatching {
             contentResolver.registerContentObserver(
-                android.provider.Settings.Secure.getUriFor(com.widgetlab.app.engine.render.ToggleColors.SETTING), false,
+                uri, false,
                 object : android.database.ContentObserver(Handler(Looper.getMainLooper())) {
                     override fun onChange(self: Boolean) = DataRegistry.changed(this@HelperApp)
                 },

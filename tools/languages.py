@@ -114,7 +114,7 @@ def texts():
                     loose.append(f"{path.name}: {m.group(1)}")
             # The widgets are drawn, not built from the calls above: there every word counts.
             if path.parent.name == "render":
-                for m in re.finditer(r'(.{0,24})"([A-Z][a-z]{2,}[^"]*)"(.{0,4})', code):
+                for m in re.finditer(r'(.{0,24})"([A-Z][a-z]{2,}[^"]*)"(?=(.{0,4}))', code):
                     before, word, after = m.groups()
                     if not word.startswith("WidgetLab") and not re.search(r"(tr|phrase)\(\s*$|trAbout\(\"\w*\",\s*$|[!=]=\s*$|measureText\(\s*$", before) and not after.startswith(" ->"):
                         loose.append(f"{path.name}: {word}")

@@ -71,8 +71,9 @@ fun rememberWidgetBitmap(
     val accent = WallpaperAccent.accent(ctx, dark)
     // The chosen look's tile (Solid, Dynamic Color); the design's own for Live Blur.
     val tile = AppSettings.tileColor(ctx, AppSettings.look(ctx), dark)
-    return remember(design, widthDp, heightDp, values, scale, accent, dark, tile, Lang.current) {
-        WidgetRenderer.render(ctx, design, widthDp, heightDp, density * scale, values, dark = dark, tileColor = tile).asImageBitmap()
+    val tones = AppSettings.tones(ctx, AppSettings.look(ctx), dark)
+    return remember(design, widthDp, heightDp, values, scale, accent, dark, tile, tones, Lang.current) {
+        WidgetRenderer.render(ctx, design, widthDp, heightDp, density * scale, values, dark = dark, tileColor = tile, tones = tones).asImageBitmap()
     }
 }
 

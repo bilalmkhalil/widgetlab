@@ -5,21 +5,22 @@ import android.content.res.Configuration
 import com.widgetlab.app.R
 import com.widgetlab.app.engine.phrase
 import com.widgetlab.app.engine.tr
+import com.widgetlab.app.engine.render.Tones
 import com.widgetlab.app.engine.render.WallpaperAccent
+import com.widgetlab.app.engine.render.WallpaperPalette
 import com.widgetlab.app.engine.trAbout
 
 /**
  * How every widget sits on the home screen. One for all widgets; the design on top is the same.
  * - [LIVE_BLUR]: the launcher's own live folder blur behind it, with the chosen [GlassVariation]
  *   tinted over it; text follows the wallpaper.
- * - [DYNAMIC_COLOR]: a tile in the wallpaper's colours (Android's dynamic colours), dark in dark
- *   mode and light in light mode. It follows a new wallpaper by itself. What is drawn ON the
- *   tile does not: that is [com.widgetlab.app.engine.model.Brand.BLUE] under every look.
+ * - [DYNAMIC_COLOR]: the tile and all that is drawn on it in one of the palettes the phone has made
+ *   from the wallpaper ([WallpaperPalette]), dark in dark mode and light in light mode.
  * - [SOLID]: pure black in dark mode, pure white in light mode.
  */
 enum class WidgetLook(private val english: String, private val brief: String, private val says: String) {
     LIVE_BLUR(phrase("Live Blur"), phrase("Live Blur"), phrase("Blurs your wallpaper live, like Home screen folders")),
-    DYNAMIC_COLOR(phrase("Dynamic Color"), phrase("Dynamic"), phrase("Takes its colour from your wallpaper, dark or light with the system")),
+    DYNAMIC_COLOR(phrase("Dynamic Color"), phrase("Dynamic"), phrase("The colours your phone makes from your wallpaper, dark or light with the system")),
     SOLID(phrase("Solid"), phrase("Solid"), phrase("Pure black in dark mode, pure white in light mode"));
 
     val title: String get() = tr(english)
@@ -206,8 +207,12 @@ enum class GlassVariation(private val english: String, private val says: String,
 object AppSettings {
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
+    /** The look this thread draws in, for the helper to draw one before it is chosen. */
+    val trying = ThreadLocal<WidgetLook>()
+
     /** The look of every widget (Live Blur by default; earlier versions' choices carry over). */
     fun look(ctx: Context): WidgetLook {
+        trying.get()?.let { return it }
         val p = prefs(ctx)
         when (p.getString("look", null)) {
             // "GLASS" was a see-through look without the launcher's blur, dropped on 2026-12-08:
@@ -234,6 +239,25 @@ object AppSettings {
 
     fun setVariation(ctx: Context, v: GlassVariation) = prefs(ctx).edit().putString("glass", v.name).apply()
 
+    /** The palette of Dynamic Color. The one of the app icons by default, so the widgets go with them. */
+    fun palette(ctx: Context): WallpaperPalette {
+        val name = prefs(ctx).getString("palette", null) ?: return WallpaperPalette.ICONS
+        return WallpaperPalette.entries.firstOrNull { it.name == name } ?: WallpaperPalette.ICONS
+    }
+
+    fun setPalette(ctx: Context, p: WallpaperPalette) = prefs(ctx).edit().putString("palette", p.name).apply()
+
+    /** The palette's colours, or null for a [look] that has none: its content has colours of its own. */
+    fun tones(ctx: Context, look: WidgetLook, dark: Boolean, palette: WallpaperPalette = palette(ctx)): Tones? =
+        if (look == WidgetLook.DYNAMIC_COLOR) palette.tones(ctx, dark) else null
+
+    /** All a widget's colours come from but for the wallpaper itself, to know a drawing by. */
+    fun wears(ctx: Context): String = when (val look = look(ctx)) {
+        WidgetLook.LIVE_BLUR -> "$look ${variation(ctx)}"
+        WidgetLook.DYNAMIC_COLOR -> "$look ${tones(ctx, look, false)} ${tones(ctx, look, true)}"
+        WidgetLook.SOLID -> look.name
+    }
+
     /** The material drawn over the blur for [look], or null when the look is an opaque tile. */
     fun glassSpec(ctx: Context, look: WidgetLook): GlassSpec? =
         if (look == WidgetLook.LIVE_BLUR) variation(ctx).specFor(ctx) else null
@@ -245,12 +269,6 @@ object AppSettings {
     fun tileColor(ctx: Context, look: WidgetLook, dark: Boolean): Int? = when (look) {
         WidgetLook.LIVE_BLUR -> null
         WidgetLook.SOLID -> if (dark) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
-        WidgetLook.DYNAMIC_COLOR -> {
-            val config = Configuration(ctx.resources.configuration).apply {
-                uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
-                    (if (dark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO)
-            }
-            ctx.createConfigurationContext(config).getColor(R.color.widget_dynamic)
-        }
+        WidgetLook.DYNAMIC_COLOR -> palette(ctx).tones(ctx, dark).tile
     }
 }

@@ -63,6 +63,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -76,7 +79,7 @@ import kotlinx.coroutines.withContext
 open class EngineWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        LiveUpdateService.start(context)
+        LiveUpdateService.start(context, redraw = false)
         runAsync { WidgetUpdater.update(context, ids) }
     }
 
@@ -118,10 +121,14 @@ open class EngineWidgetProvider : AppWidgetProvider() {
 object WidgetUpdater {
     private fun provider(ctx: Context) = ComponentName(ctx, DesktopSearchWidgetProvider::class.java)
 
-    fun ids(ctx: Context): IntArray = AppWidgetManager.getInstance(ctx).getAppWidgetIds(provider(ctx))
+    fun ids(ctx: Context): IntArray = pretend?.ids ?: AppWidgetManager.getInstance(ctx).getAppWidgetIds(provider(ctx))
+
+    /** Set by a debug check alone: a Home screen with the widgets [ids], which is handed what they are sent. */
+    internal class Pretend(val ids: IntArray, val send: (Int, RemoteViews) -> Unit)
+    @Volatile internal var pretend: Pretend? = null
 
     private var fastKey: String? = null
-    private var fastWanted = false
+    private var fastDesigns = emptySet<String>()
     private var musicPlaced = false
 
     /**
@@ -139,38 +146,123 @@ object WidgetUpdater {
             if (key != fastKey) {
                 // Paused, the Music widget stands still; its player says when that changes.
                 musicPlaced = Presets.MUSIC_ID in designIds
-                fastWanted = designIds.any { it != Presets.MUSIC_ID && showsLiveData(DesignRepository.find(ctx, it)) }
+                fastDesigns = designIds.filter { it != Presets.MUSIC_ID && showsLiveData(DesignRepository.find(ctx, it)) }.toSet()
                 fastKey = key
             }
-            return fastWanted || (musicPlaced && MusicProvider.playing)
+            return fastDesigns.isNotEmpty() || (musicPlaced && MusicProvider.playing)
         }
     }
 
-    suspend fun updateAll(ctx: Context, force: Boolean = true) = update(ctx, ids(ctx), force)
+    /**
+     * The beat of a second, for what moves by it and nothing else: every other widget is told when
+     * what it shows changes. Reading everything for all of them took a fifth of a core, all day.
+     */
+    suspend fun tick(ctx: Context) {
+        if (!wantsFastUpdates(ctx)) return
+        val fast = synchronized(this) { fastDesigns }
+        val mine = ids(ctx).filter { id -> WidgetStore.resolve(ctx, id).designId.let { it in fast || it == Presets.MUSIC_ID && MusicProvider.playing } }
+        update(ctx, mine.toIntArray(), force = false)
+    }
 
-    /** One at a time, or an older second of the song could be sent after a newer one. */
-    private val musicTurn = Mutex()
+    suspend fun updateAll(ctx: Context, force: Boolean = true, haste: Boolean = false) = update(ctx, ids(ctx), force, haste)
+
+    /**
+     * One redraw at a time, or an older one could be sent after a newer one. Whoever comes while
+     * another is at it leaves word and waits; the next in line draws for all of them, once, from
+     * what is so by then.
+     */
+    private class Turns {
+        private val turn = Mutex()
+        private val asked = LinkedHashMap<Int, Boolean>()
+
+        /** [draw] gets the widgets to see to, and whether each is to be sent whatever it shows. Not called when that was just done. */
+        suspend fun take(ids: List<Int>, force: Boolean, draw: suspend (Map<Int, Boolean>) -> Unit) {
+            synchronized(asked) { for (id in ids) asked[id] = force || asked[id] == true }
+            turn.withLock {
+                val now = synchronized(asked) { LinkedHashMap(asked).also { asked.clear() } }
+                if (now.isNotEmpty()) draw(now)
+            }
+        }
+    }
+    private val musicTurns = Turns()
+    private val turns = Turns()
+    /** Toggles on its own: another widget is drawn a tenth of a second before it is its turn. */
+    private val switchTurns = Turns()
+    /** What is sent, and what it was made from, as one: two may be at it. */
+    private val sending = Any()
+
+    private val later = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var again: Job? = null
+    /** What was last read of everything the widgets show, and when. */
+    @Volatile private var lastRead: Pair<Long, Map<String, String>>? = null
+
+    /** Reads everything, and keeps it for the next look. */
+    fun readAll(ctx: Context): Map<String, String> {
+        val at = SystemClock.elapsedRealtime()
+        val all = DataRegistry.collect(ctx)
+        synchronized(this) { if (lastRead.let { it == null || it.first < at }) lastRead = at to all }
+        return all
+    }
+
+    /**
+     * Everything as it was last read, which will do for another look: that is all that changes, and
+     * reading takes ten times as long as drawing. How the switches stand is read all the same, for
+     * they are told nothing they show already. Null if it was too long ago.
+     */
+    private fun readBefore(ctx: Context): Map<String, String>? =
+        lastRead?.takeIf { SystemClock.elapsedRealtime() - it.first < 600_000L }?.let { (_, all) -> HashMap(all).also { TogglesProvider.collect(ctx, it) } }
+
+    /**
+     * Sends every widget once more after each of [ms]. ColorOS's launcher takes nothing in while it
+     * is off the screen; Android hands it what it missed when it is back. It goes through that on
+     * another thread than the one views belong to, and gives up without a word at the first thing
+     * that minds: word that a list has changed, see [MusicFeed.can]. The widgets after it stay as
+     * they were, for good. So a look chosen in WidgetLab came to some widgets and not to others.
+     */
+    @Synchronized
+    fun sendAgain(ctx: Context, vararg ms: Long) {
+        val app = ctx.applicationContext
+        again?.cancel()
+        again = later.launch {
+            for (wait in ms) {
+                delay(wait)
+                // Those the launcher fetched the pictures for are up already.
+                update(app, ids(app).filterNot { MusicFeed.up(it) || ToggleViews.up(it) }.toIntArray(), force = true)
+            }
+        }
+    }
 
     /**
      * Redraws the Music widgets alone, from the player alone. Reading everything the other
      * widgets show and going through them first made this widget wait a third of a second.
      */
-    suspend fun updateMusic(ctx: Context, ids: IntArray = ids(ctx), force: Boolean = false): Unit = withContext(Dispatchers.Default) {
+    suspend fun updateMusic(ctx: Context, ids: IntArray = ids(ctx), force: Boolean = false, haste: Boolean = false): Unit = withContext(Dispatchers.Default) {
         val app = ctx.applicationContext
         val mine = ids.filter { WidgetStore.resolve(app, it).designId == Presets.MUSIC_ID }
         if (mine.isEmpty()) return@withContext
-        musicTurn.withLock {
-            val values = HashMap<String, String>().also { MusicProvider.collect(app, it) }
+        var drawn = emptySet<Int>()
+        musicTurns.take(mine, force) { now ->
+            // The player says when anything changes, so what it said last is so.
+            val values = lastMusic?.takeIf { haste && SystemClock.elapsedRealtime() - it.first < 600_000L }?.second ?: readMusic(app)
             val manager = AppWidgetManager.getInstance(app)
-            for (id in mine) draw(app, manager, id, values, force)
+            for ((id, whole) in now) draw(app, manager, id, values, whole)
+            drawn = now.keys
         }
+        // Another one did it, and sees to the rest.
+        if (drawn.isEmpty()) return@withContext
         settling?.cancel()
-        mine.mapNotNull(MusicViews::due).minOrNull()?.let { ms ->
+        drawn.mapNotNull(MusicViews::due).minOrNull()?.let { ms ->
             settling = musicScope.launch {
                 delay(ms)
-                updateMusic(app, force = !mine.map(MusicViews::look).any { it })
+                updateMusic(app, force = !drawn.map(MusicViews::look).any { it })
             }
         }
+    }
+
+    @Volatile private var lastMusic: Pair<Long, Map<String, String>>? = null
+    private fun readMusic(app: Context): Map<String, String> {
+        val at = SystemClock.elapsedRealtime()
+        return HashMap<String, String>().also { MusicProvider.collect(app, it) }.also { all -> synchronized(this) { if (lastMusic.let { it == null || it.first < at }) lastMusic = at to all } }
     }
 
     private val musicScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -183,42 +275,183 @@ object WidgetUpdater {
      * Redraws [ids]. With [force] off, a widget whose data, size and look haven't changed since
      * it was last drawn is left alone (the live updates ask every minute).
      */
-    suspend fun update(ctx: Context, ids: IntArray, force: Boolean = true) = withContext(Dispatchers.Default) {
-        if (ids.isEmpty()) return@withContext
+    suspend fun update(ctx: Context, ids: IntArray, force: Boolean = true, /** Only the look is new, see [readBefore]. */ haste: Boolean = false) = withContext(Dispatchers.Default) {
         val app = ctx.applicationContext
-        val (music, rest) = ids.partition { WidgetStore.resolve(app, it).designId == Presets.MUSIC_ID }
+        // Android goes on naming widgets that were taken off long ago, and each was drawn for nobody.
+        val there = ids(app).toSet()
+        val placed = ids.filter { it in there }
+        if (placed.isEmpty()) return@withContext
+        val designs = placed.associateWith { WidgetStore.resolve(app, it).designId }
+        val music = placed.filter { designs[it] == Presets.MUSIC_ID }
+        val switches = if (haste) placed.filter { designs[it] == Presets.TOGGLES_ID } else emptyList()
+        val rest = placed - music.toSet() - switches.toSet()
         coroutineScope {
-            if (music.isNotEmpty()) launch { updateMusic(app, music.toIntArray(), force) }
+            if (music.isNotEmpty()) launch { updateMusic(app, music.toIntArray(), force, haste) }
+            if (switches.isNotEmpty()) launch {
+                turnSwitches(app, switches, force) { HashMap<String, String>().also { TogglesProvider.collect(app, it) } }
+            }
             if (rest.isNotEmpty()) launch {
-                val values = DataRegistry.collect(app)
-                val manager = AppWidgetManager.getInstance(app)
-                for (id in rest) draw(app, manager, id, values, force)
-                ToggleViews.sync(app)
+                // Read before it is this one's turn: whoever has only another look to draw need not wait for it.
+                val quick = if (haste) readBefore(app) else null
+                val read = if (quick == null && onlyFor(app, rest.toSet(), look = false) == null) readAll(app) else null
+                turns.take(rest, force) { now ->
+                    // Others may have asked in the meantime, and read later than this.
+                    val values = quick ?: onlyFor(app, now.keys) ?: lastRead?.second ?: read ?: readAll(app)
+                    val manager = AppWidgetManager.getInstance(app)
+                    val (mine, others) = now.entries.partition { WidgetStore.resolve(app, it.key).designId != Presets.TOGGLES_ID }
+                    for ((id, whole) in mine) draw(app, manager, id, values, whole)
+                    for ((id, whole) in others) turnSwitches(app, listOf(id), whole) { values }
+                }
             }
         }
     }
 
+    private suspend fun turnSwitches(app: Context, ids: List<Int>, force: Boolean, read: () -> Map<String, String>) = switchTurns.take(ids, force) { now ->
+        val manager = AppWidgetManager.getInstance(app)
+        val values = read()
+        for ((id, whole) in now) draw(app, manager, id, values, whole)
+        ToggleViews.sync(app)
+    }
+
+    /** What the widgets that are ready have to agree on, but for what they show. */
+    private fun wears(ctx: Context) = AppSettings.wears(ctx)
+
+    /**
+     * Another look was chosen. The widgets that were made in it are sent as they are, and only the
+     * others drawn. What has changed since they were made is for the next [update] to see.
+     */
+    suspend fun choose(ctx: Context): Unit = withContext(Dispatchers.Default) {
+        val app = ctx.applicationContext
+        // Everything is sent now, so what was still to be sent again need not be.
+        synchronized(this@WidgetUpdater) { again?.cancel() }
+        val there = ids(app)
+        val made = Ahead.ready(wears(app)).filter { it.id in there && WidgetStore.resolve(app, it.id).designId == it.design }
+        Diary.note("chosen ${wears(app)}: ${made.size} of ${there.size} ready")
+        coroutineScope {
+            val others = there.filter { id -> made.none { it.id == id } }
+            if (others.isNotEmpty()) launch { update(app, others.toIntArray(), haste = true) }
+            val manager = AppWidgetManager.getInstance(app)
+            for (r in made) launch { runCatching { send(app, manager, r.id, Built(r.views, tick = false, news = true), r.sig) } }
+        }
+    }
+
+    private fun send(app: Context, manager: AppWidgetManager, id: Int, built: Built, sig: String) = synchronized(sending) {
+        sent(id, built)
+        // Only what moved: the launcher leaves the rest alone, a switch it has just turned too.
+        val to = pretend
+        if (to != null) to.send(id, built.views)
+        else if (built.tick) manager.partiallyUpdateAppWidget(id, built.views) else manager.updateAppWidget(id, built.views)
+        drawn[id] = sig
+        Diary.note("sent $id")
+    }
+
+    private fun fast(design: String) = synchronized(this) { design in fastDesigns }
+
+    /**
+     * While WidgetLab is open: makes every widget in every look, so that the tap that chooses one
+     * only has to send it. The look that is chosen comes last, for one that is changed back at once.
+     * What was drawn before is not drawn again.
+     */
+    fun prepare(ctx: Context) {
+        val app = ctx.applicationContext
+        synchronized(this) {
+            // Left again before it came to this.
+            if (!inside) return
+            Ahead.begin()
+            val before = preparing
+            preparing = later.launch(all) {
+                before?.join()
+                Diary.timed("prepared") {
+                    val values = HashMap(lastRead?.second ?: readAll(app))
+                    TogglesProvider.collect(app, values)
+                    values += lastMusic?.second ?: readMusic(app)
+                    val now = AppSettings.look(app)
+                    coroutineScope { for (look in WidgetLook.entries) if (look != now) launch { make(app, look, values) } }
+                    make(app, now, values)
+                }
+            }
+            ending?.cancel()
+            // Should nobody say that WidgetLab was left.
+            ending = later.launch {
+                delay(180_000)
+                Ahead.end()
+            }
+        }
+    }
+
+    private suspend fun make(app: Context, look: WidgetLook, values: Map<String, String>) {
+        // Those that take the longest first.
+        for (id in ids(app).sortedByDescending { WidgetStore.resolve(app, it).designId.let { d -> d == Presets.TOGGLES_ID || d == Presets.MUSIC_ID } }) {
+            currentCoroutineContext().ensureActive()
+            runCatching {
+                Ahead.wearing(look) {
+                    val design = DesignRepository.find(app, WidgetStore.resolve(app, id).designId)
+                    val sig = signature(app, id, design, values)
+                    val built = build(app, id, design, values, sig = sig, ahead = true)
+                    if (!built.nothing) Ahead.ready(wears(app), Ahead.Ready(id, design.id, sig, built.views))
+                }
+            }.onFailure { Diary.note("could not make $id: $it") }
+        }
+    }
+
+    /** WidgetLab is open. If it has something to be drawn [now], making others waits for that. */
+    fun opened(now: Boolean) = synchronized(this) {
+        inside = true
+        if (now) {
+            all.cancelChildren()
+            preparing = null
+        }
+    }
+
+    /** WidgetLab was left. It is often opened again at once, so what was made is kept for a while. */
+    fun closed() = synchronized(this) {
+        inside = false
+        ending?.cancel()
+        ending = later.launch {
+            delay(30_000)
+            synchronized(this@WidgetUpdater) { all.cancelChildren() }
+            Ahead.end()
+        }
+    }
+    private val all = SupervisorJob()
+    private var preparing: Job? = null
+    private var ending: Job? = null
+    private var inside = false
+
+    /** What the widgets [ids] show, if all of them move by the second: then it is read that often, and the rest is left alone. */
+    private fun onlyFor(app: Context, ids: Set<Int>, /** Or only whether they do. */ look: Boolean = true): Map<String, String>? {
+        val designs = ids.map { WidgetStore.resolve(app, it).designId }.toSet()
+        if (synchronized(this) { !fastDesigns.containsAll(designs) }) return null
+        if (!look) return emptyMap()
+        return DataRegistry.collect(app, designs.flatMapTo(HashSet()) { d -> allKeysOf(DesignRepository.find(app, d)) })
+    }
+
+    /** Every key [design] shows at any size. */
+    internal fun allKeysOf(design: WidgetDesign): List<String> = keysCache.getOrPut(design.id) {
+        KEY.findAll(DesignJson.encodeToString(WidgetDesign.serializer(), design)).map { it.groupValues[1] }.distinct().toList()
+    }
+    private val KEY = Regex("""\{([A-Za-z0-9_.]+)\}""")
+
     private fun draw(app: Context, manager: AppWidgetManager, id: Int, values: Map<String, String>, force: Boolean) {
         runCatching {
             val design = DesignRepository.find(app, WidgetStore.resolve(app, id).designId)
+            val began = SystemClock.elapsedRealtime()
             val sig = signature(app, id, design, values)
             if (!force && drawn[id] == sig) return
-            val built = build(app, id, design, values, mayTick = mayTick(id), mayRest = !force)
+            val built = build(app, id, design, values, mayTick = mayTick(id), mayRest = !force, sig = sig)
             if (built.nothing) {
                 drawn[id] = sig
                 return
             }
-            sent(id, built)
-            // Only what moved: the launcher leaves the rest alone, a switch it has just turned too.
-            if (built.tick) manager.partiallyUpdateAppWidget(id, built.views) else manager.updateAppWidget(id, built.views)
-            if (app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) app.getSharedPreferences("diag", Context.MODE_PRIVATE).edit()
+            Diary.note("built $id ${design.id} in ${SystemClock.elapsedRealtime() - began} ms, tick ${built.tick}")
+            send(app, manager, id, built, sig)
+            if (pretend == null && app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) app.getSharedPreferences("diag", Context.MODE_PRIVATE).edit()
                 .putLong("redraws_$id", app.getSharedPreferences("diag", Context.MODE_PRIVATE).getLong("redraws_$id", 0) + 1)
                 .putString("options_$id", manager.getAppWidgetOptions(id).let { o ->
                     // A debug-only dump of whatever the launcher put in, of any type, so the untyped get.
                     @Suppress("DEPRECATION")
                     o.keySet().sorted().joinToString("; ") { k -> "$k=${o.get(k)}" }
                 }).apply()
-            drawn[id] = sig
         }.onFailure {
             // ColorOS drops app log lines; keep the last error where adb can read it (run-as).
             app.getSharedPreferences("diag", Context.MODE_PRIVATE).edit()
@@ -276,9 +509,9 @@ object WidgetUpdater {
         }
         val look = AppSettings.look(ctx)
         val looks = if (look == WidgetLook.LIVE_BLUR) {
-            "$look ${AppSettings.variation(ctx)} ${WallpaperAccent.blur(ctx)}"
+            "${AppSettings.wears(ctx)} ${WallpaperAccent.blur(ctx)}"
         } else {
-            "$look ${WallpaperAccent.accent(ctx, true)} ${WallpaperAccent.accent(ctx, false)}"
+            "${AppSettings.wears(ctx)} ${WallpaperAccent.accent(ctx, true)} ${WallpaperAccent.accent(ctx, false)}"
         }
         return "${design.id} $w $h $looks $data" + if (design.id == Presets.MUSIC_ID) " ${MusicViews.stamp}" else ""
     }
@@ -322,6 +555,10 @@ object WidgetUpdater {
         mayTick: Boolean = false,
         /** Whether it need not be sent at all when all it shows is up. */
         mayRest: Boolean = false,
+        /** Its [signature], where what is drawn may be kept by it. */
+        sig: String? = null,
+        /** Only draws what it takes, to have it ready: see [Ahead]. */
+        ahead: Boolean = false,
     ): Built {
         val (reportedW, reportedH) = reported
         val box = WidgetSizes.box(ctx, reportedW, reportedH)
@@ -329,6 +566,7 @@ object WidgetUpdater {
         val (w, h) = box.render
         val d = ctx.resources.displayMetrics.density
         val look = AppSettings.look(ctx)
+        val wears = AppSettings.wears(ctx)
         // Live Blur alone shows the wallpaper: it takes the chosen glass material and colours
         // its content from what the blur will look like.
         val liveBlur = look == WidgetLook.LIVE_BLUR
@@ -346,17 +584,24 @@ object WidgetUpdater {
         val song = if (design.id == Presets.MUSIC_ID) MusicViews.data(values) else null
         val live = song?.let {
             val corner = if (liveBlur) blurCorner else design.cornerRadius ?: systemCornerRadiusDp(ctx)
-            MusicViews.of(ctx, id, it, w, h, oneRow, liveBlur, corner, "$look $glass ${WallpaperAccent.blur(ctx)} $box")
+            val of = "$wears $glass ${WallpaperAccent.blur(ctx)} $box"
+            if (ahead) return@let null.also { _ -> MusicViews.ahead(ctx, id, it, w, h, oneRow, liveBlur, corner, of) }
+            MusicViews.of(ctx, id, it, w, h, oneRow, liveBlur, corner, of)
         }
         val layout = if (liveBlur) R.layout.widget_root_frosted else R.layout.widget_root_frosted_plain
         if (mayRest && live?.still == true) return Built(null, tick = true)
         if (mayTick) live?.tick?.let { return Built(RemoteViews(ctx.packageName, layout).apply(it), tick = true) }
         val toggles = if (design.id == Presets.TOGGLES_ID && ToggleViews.own) ToggleViews.data(values) else null
         if (toggles == null) ToggleViews.forget(id)
-        val slides = toggles?.let {
+        val slides: (RemoteViews.() -> Unit)? = toggles?.let {
             fun palette(dark: Boolean) = WidgetRenderer.palette(ctx, design, dark, liveBlur, glass)
-            val key = "$w $h $look ${AppSettings.variation(ctx)} ${WallpaperAccent.blur(ctx).run { "$accent $backdrop" }} ${WallpaperAccent.accent(ctx, true)} ${WallpaperAccent.accent(ctx, false)} $box"
-            ToggleViews.of(ctx, id, it, w, h, oneRow, key, mayRest, liveBlur, if (liveBlur) palette(true) to null else palette(false) to palette(true))
+            val key = "$w $h $wears ${WallpaperAccent.blur(ctx).run { "$accent $backdrop" }} ${WallpaperAccent.accent(ctx, true)} ${WallpaperAccent.accent(ctx, false)} $box"
+            val palettes = if (liveBlur) palette(true) to null else palette(false) to palette(true)
+            if (ahead) {
+                ToggleViews.ahead(ctx, id, it, w, h, oneRow, key, liveBlur, palettes)
+                return@let { }
+            }
+            ToggleViews.of(ctx, id, it, w, h, oneRow, key, mayRest, liveBlur, palettes)
                 ?: return Built(null, tick = true)
         }
         // The clocks' hands, which Android turns by itself (see ClockViews).
@@ -365,29 +610,28 @@ object WidgetUpdater {
             fun palette(dark: Boolean) = WidgetRenderer.palette(ctx, design, dark, liveBlur, glass)
             ClockViews.data(values)?.let { ClockViews.of(ctx, kind, it, w, h, oneRow, liveBlur, palette(liveBlur), palette(true)) }
         }
-        val pass = if (spot != null || live != null || slides != null || hands != null) WidgetRenderer.Pass.BASE else WidgetRenderer.Pass.ALL
+        val pass = if (spot != null || live != null || song != null || slides != null || hands != null) WidgetRenderer.Pass.BASE else WidgetRenderer.Pass.ALL
         fun pictures(): List<Pair<Int, android.graphics.Bitmap>> = if (liveBlur) {
             listOf(R.id.widget_image to WidgetRenderer.render(ctx, design, w, h, d, values, tile = false, blur = true, pass = pass, glass = glass, blurCorner = blurCorner))
         } else {
             listOf(
-                R.id.widget_image to WidgetRenderer.render(ctx, design, w, h, d, values, tile = false, dark = false, pass = pass),
-                R.id.widget_image_dark to WidgetRenderer.render(ctx, design, w, h, d, values, tile = false, dark = true, pass = pass),
+                R.id.widget_image to WidgetRenderer.render(ctx, design, w, h, d, values, tile = false, dark = false, pass = pass, tones = AppSettings.tones(ctx, look, false)),
+                R.id.widget_image_dark to WidgetRenderer.render(ctx, design, w, h, d, values, tile = false, dark = true, pass = pass, tones = AppSettings.tones(ctx, look, true)),
             )
         }
-        val images = if (song == null) pictures() else {
+        // One that moves by the second is another each time, and not worth keeping.
+        val images = if (song == null) sig?.takeIf { !fast(design.id) }?.let { Ahead.pictures("pictures $id $it", ::pictures) } ?: pictures() else {
             // The same picture second after second: kept, and shared rather than copied each time.
             // The cover is in it on the 2x1 alone, where it is the button.
-            val key = "$w $h $look $glass ${song.player.hashCode()} ${if (oneRow) song.cover.hashCode() else 0} ${WallpaperAccent.blur(ctx)}"
+            val key = "$w $h $wears $glass ${song.player.hashCode()} ${if (oneRow) song.cover.hashCode() else 0} ${WallpaperAccent.blur(ctx)}"
             stillPictures[id]?.takeIf { it.first == key }?.second
-                ?: pictures().map { (v, b) -> v to b.asShared() }.also { stillPictures[id] = key to it }
+                ?: Ahead.pictures("still $id $key") { pictures().map { (v, b) -> v to b.asShared() } }.also { if (!ahead) stillPictures[id] = key to it }
         }
+        // These two are told what their views know, so they are only made when they are sent.
+        if (ahead && (song != null || toggles != null)) return Built(null, tick = true)
         // Today's shadow animation (one per 1/120 of the cycle, see tools/gen_moon_shades.py).
         val shade = spot?.let { moonShadeLayout(ctx, it.phase) }
-        val tiles = when {
-            liveBlur -> null
-            look == WidgetLook.SOLID -> AppSettings.tileColor(ctx, look, false)!! to AppSettings.tileColor(ctx, look, true)!!
-            else -> null // Dynamic Color: set from resources below, resolved by the launcher
-        }
+        val tiles = if (liveBlur) null else AppSettings.tileColor(ctx, look, false)!! to AppSettings.tileColor(ctx, look, true)!!
 
         val buttons = buttons(ctx, id, design, values, w, h, oneRow).ifEmpty {
             val at = OpenTaps.skies(design, values, w, h, oneRow, WidgetRenderer.palette(ctx, design, true, liveBlur, glass), liveBlur)
@@ -467,6 +711,13 @@ object WidgetUpdater {
                 // the clock) stacked another shadow on top until the moon was all black.
                 removeAllViews(R.id.widget_moon_shade)
                 addStableView(R.id.widget_moon_shade, RemoteViews(ctx.packageName, shade), 1)
+                // The palette's colour over both, as the still moons have it (see drawMoon).
+                AppSettings.tones(ctx, look, false)?.let { day ->
+                    val night = AppSettings.tones(ctx, look, true)!!
+                    addStableView(R.id.widget_moon_shade, RemoteViews(ctx.packageName, R.layout.moon_veil).apply {
+                        setColorStateList(R.id.moon_veil, "setImageTintList", ColorStateList.valueOf(day.veil), ColorStateList.valueOf(night.veil))
+                    }, 2)
+                }
                 setOnClickPendingIntent(R.id.widget_moon_shade, tapped)
             } else {
                 setViewVisibility(R.id.widget_moon_spin, View.GONE)
@@ -487,9 +738,6 @@ object WidgetUpdater {
                     ColorStateList.valueOf(tiles.first),
                     ColorStateList.valueOf(tiles.second),
                 )
-            } else if (look == WidgetLook.DYNAMIC_COLOR && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                // Android's wallpaper colours, light or dark (values-v31, values-night-v31).
-                setColorStateList(R.id.widget_box, "setBackgroundTintList", R.color.widget_dynamic)
             }
         }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return Built(views(null, null), tick = false)

@@ -163,8 +163,10 @@ One setting, applied to every widget:
 
 - **Live Blur** — the launcher's folder material, blurring your wallpaper live. Pick the glass:
   Clear, Frosted, Smoked, Obsidian, or the launcher's own Folder recipe.
-- **Dynamic Color** — colour taken from the current wallpaper, following the system between dark
-  and light.
+- **Dynamic Color** — the palettes your phone makes from the wallpaper, dark or light with the
+  system. Pick one: Icons, which matches ColorOS's themed app icons, Vivid, Soft, Contrast or
+  Neutral. Every widget wears it, the weather and the warnings too; only an album cover and the
+  photo of your phone stay as they are.
 - **Solid** — pure black in dark mode, pure white in light.
 
 ## How it works
@@ -266,12 +268,21 @@ leaves the phone.
 
 <!-- changelog:start (filled in from CHANGELOG.md by tools/bump_version.py; edit it there) -->
 
-### Latest: 0.7.9.1 (2026-12-31)
+### Latest: 0.7.10 (2026-12-31)
 
-- **Calendars in Month.** Choose which of your calendars Month lists. Events of a calendar that is off, such as work shifts, stay out of the list and keep their dot in the month. The switches are on the Month page.
+- **Colours that match your icons.** In Dynamic Color every widget now takes the colours of your app icons, the weather and the warnings too. Their own colours are in Solid.
+- **Five palettes from your wallpaper.** Under Dynamic Color in Settings, pick Icons, Vivid, Soft, Contrast or Neutral. Your phone makes them from your wallpaper.
+- Fixed: buttons and sliders had lit edges outside Live Blur. They are flat in Dynamic Color and Solid now
+- Fixed: another widget look now reaches the Home screen sooner
+- Fixed: the widgets use much less of the phone while one of them moves by the second, such as Network speed
+- Fixed: after another widget look was chosen, some widgets on the Home screen could keep the old one
 
 <details>
 <summary>Earlier releases</summary>
+
+### 0.7.9.1 (2026-12-31)
+
+- **Calendars in Month.** Choose which of your calendars Month lists. Events of a calendar that is off, such as work shifts, stay out of the list and keep their dot in the month. The switches are on the Month page.
 
 ### 0.7.9 (2026-12-30)
 
@@ -299,14 +310,6 @@ leaves the phone.
 - **WidgetLab in Polish.** The app and its widgets speak Polish on a phone set to Polish. Choose English or Polish yourself under Language in Settings; a new install asks on its first page.
 - Fixed: the time touched the bar in the Music widget once a song or live stream was an hour in
 - Fixed: widgets were cut off or too narrow on phones with another screen, Home screen layout or icon size
-
-### 0.7.8 (2026-12-28)
-
-- **City clock.** A dial for each of your cities, dark where it is night. The 2×2 has one large dial, the 4×2 four, each with its day and how many hours it is away.
-- **Clock in five styles.** Weather, Marks, Roman, Digits and Alarm. Choose one on the Clock page. Alarm shows your next alarm and how long until it.
-- **Weather clock.** Tall digits behind the hands, with the date and the weather. Plain, for two cities side by side, or on a sky that follows the weather.
-- **Hands that move.** The hands turn by themselves on the Home screen, the second hand too, in Live Blur, Dynamic Color and Solid.
-- Fixed: allowing location, calendar or steps without the widget helper closed WidgetLab. It now offers to install the helper
 
 </details>
 

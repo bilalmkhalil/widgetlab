@@ -184,6 +184,33 @@ class BoardCheckReceiver : BroadcastReceiver() {
         com.widgetlab.app.engine.data.SpeedProvider.add(line, 2f, 3_600_000L)
         check("a long pause is a full flat minute", line.toList(), List(60) { 2f })
 
+        // What moves by the second is read by itself: that has to be all those widgets show.
+        val everything = com.widgetlab.app.engine.data.DataRegistry.collect(context)
+        for (design in com.widgetlab.app.engine.model.Presets.all.filter { it.id != com.widgetlab.app.engine.model.Presets.MUSIC_ID && com.widgetlab.app.engine.model.showsLiveData(it) }) {
+            val keys = com.widgetlab.app.widget.WidgetUpdater.allKeysOf(design).toSet()
+            var t = android.os.SystemClock.elapsedRealtimeNanos()
+            com.widgetlab.app.engine.data.DataRegistry.collect(context)
+            val all = android.os.SystemClock.elapsedRealtimeNanos() - t
+            t = android.os.SystemClock.elapsedRealtimeNanos()
+            val few = com.widgetlab.app.engine.data.DataRegistry.collect(context, keys)
+            val some = android.os.SystemClock.elapsedRealtimeNanos() - t
+            check("${design.id} has all it shows", few != null && (keys.filter { it in everything } - few.keys).isEmpty(), true)
+            val same = listOf(160f to 160f, 330f to 160f, 330f to 76f, 160f to 76f).all { (w, h) ->
+                fun draw(v: Map<String, String>) = com.widgetlab.app.engine.render.WidgetRenderer.render(context, design, w, h, 2f, v)
+                draw(everything).sameAs(draw(everything.filterKeys { few != null && it in few }))
+            }
+            check("${design.id} looks the same with only that", same, true)
+            Log.i("BoardCheck", "${design.id}: everything ${all / 100_000 / 10f} ms, only that ${some / 100_000 / 10f} ms")
+        }
+        repeat(3) {
+            Log.i("BoardCheck", "each: " + com.widgetlab.app.engine.data.DataRegistry.providers.map { p ->
+                val t = android.os.SystemClock.elapsedRealtimeNanos()
+                runCatching { p.collect(context, HashMap(everything)) }
+                p.javaClass.simpleName.removeSuffix("Provider") to (android.os.SystemClock.elapsedRealtimeNanos() - t) / 100_000 / 10f
+            }.sortedByDescending { it.second }.take(7).joinToString { "${it.first} ${it.second}" })
+        }
+        check("the core count alone doesn't make a widget move", com.widgetlab.app.engine.model.showsLiveData(com.widgetlab.app.engine.model.Presets.find(com.widgetlab.app.engine.model.Presets.PHONE_ID)!!), false)
+
         val am = context.getSystemService(AudioManager::class.java)
         for (i in 1..3) {
             val before = am.ringerMode

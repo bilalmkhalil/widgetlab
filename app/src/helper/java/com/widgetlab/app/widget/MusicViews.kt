@@ -23,6 +23,7 @@ import android.view.ViewConfiguration
 import android.widget.RemoteViews
 import androidx.core.graphics.ColorUtils
 import com.widgetlab.app.R
+import com.widgetlab.app.engine.AppSettings
 import com.widgetlab.app.engine.data.BoardJson
 import com.widgetlab.app.engine.data.MusicData
 import com.widgetlab.app.engine.data.MusicProvider
@@ -189,6 +190,45 @@ internal object MusicViews {
         runCatching { BoardJson.decodeFromString(MusicData.serializer(), it) }.getOrNull()
     }?.takeIf { it.ask == null }
 
+    /** Light and dark, which the launcher tells apart by itself; on live blur both are the same. */
+    private fun inks(ctx: Context, d: MusicData, blur: Boolean): Pair<MusicInk, MusicInk> {
+        if (blur) return MusicInk(true, false, d.colors).let { it to it }
+        fun ink(dark: Boolean) = MusicInk(false, !dark, d.colors, AppSettings.tones(ctx, AppSettings.look(ctx), dark))
+        return ink(false) to ink(true)
+    }
+
+    /** Draws the pictures [of] would, for a look that is not chosen yet. Nothing on the Home screen hears of it. */
+    fun ahead(ctx: Context, id: Int, d: MusicData, w: Float, h: Float, oneRow: Boolean, blur: Boolean, cornerDp: Float, look: String) {
+        if (!MusicFeed.works) return
+        val k = h / if (oneRow) BoardPainter.ONE else BoardPainter.TWO
+        val at = MusicLayout(w / k, two = !oneRow, d)
+        val px = k * ctx.resources.displayMetrics.density
+        val (lit, dark) = inks(ctx, d, blur)
+        val own = SlideHold.works && at.bar && d.length > 0
+        MusicFeed.ahead(ctx, MusicFeed.Place(at, px, cornerDp / k, blur, lit, dark, look), d, total = own)
+        if (!own) return
+        val now = SystemClock.elapsedRealtime()
+        val clock = System.currentTimeMillis()
+        val time = if (d.playing && d.since != 0L) (now - d.since) / 1000f else d.at.toFloat()
+        val s = Slide("${d.title} ${d.artist} ${d.length} ${d.colors}", time - if (d.playing) clock % 1000L / 1000f - 0.5f else 0f, now, d.playing, clock / 1000L)
+        val word = MusicFeed.word(id)
+        val name = bar(id, "$w $h $look", s.of, d.playing, word)
+        // It goes by the clock, so one made a while ago is as right as one made now.
+        if (Ahead.kept<Bar>(name)?.let { abs(it.slide.by() - time) < 0.9f && now - it.slide.time < 10 * 60_000L } == true) return
+        fun drawing(ink: MusicInk) = drawing(ctx, at, d, ink, px, null, d.playing, cornerDp / k, s, word)
+        val b = Bar(s, drawing(lit), if (lit === dark) null else drawing(dark))
+        Ahead.keep(name, b.lit.size + (b.dark?.size ?: 0).toLong(), b)
+    }
+
+    /** The launcher's own bar for a look that is not chosen yet, and where it has the song. */
+    private class Bar(val slide: Slide, val lit: ByteArray, val dark: ByteArray?)
+    private fun bar(id: Int, size: String, of: String, playing: Boolean, word: Int) = "bar $id $size $of $playing $word $heard ${MusicProvider.startsOnSkip}"
+
+    private fun drawing(ctx: Context, at: MusicLayout, d: MusicData, ink: MusicInk, px: Float, from: Float?, shone: Boolean, corner: Float, s: Slide, word: Int) = MusicSlide.of(
+        at, d, ink, px, from, shone, ViewConfiguration.get(ctx).scaledTouchSlop.toFloat(), ctx.resources.displayMetrics.density, corner, heard, MusicProvider.startsOnSkip, s.at,
+        ((s.second + java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 1000L) % 3600L).toInt(), word,
+    )
+
     /**
      * What to lay over widget [id], [w] by [h] dp large. [look] names everything else the widget
      * is drawn from; when that changes, it is all sent anew.
@@ -198,10 +238,7 @@ internal object MusicViews {
         val k = h / bh
         val at = MusicLayout(w / k, two = !oneRow, d)
         val px = k * ctx.resources.displayMetrics.density
-        // Light and dark, which the launcher tells apart by itself; on live blur both are the same.
-        fun inks(data: MusicData) = if (blur) MusicInk(true, false, data.colors).let { it to it } else MusicInk(false, true, data.colors) to MusicInk(false, false, data.colors)
-
-        val (lit, dark) = inks(d)
+        val (lit, dark) = inks(ctx, d, blur)
         val now = SystemClock.elapsedRealtime()
         val size = "$w $h $look"
         val resized = shown[id]?.size != size
@@ -214,7 +251,7 @@ internal object MusicViews {
         val list = if (!own && at.bar && d.length > 0) MusicDrag.list(id, frame, d.part, "${d.title} ${d.artist}") else 0
         // On Android 17 what a song changes is fetched by the launcher, which is then not slowed down (see MusicFeed).
         val fed = MusicFeed.works
-        val next = if (fed) step(null, size, d, at, now, true, list, glow) else step(was, size, d, at, now, own || MusicDrag.moved(id), list, glow)
+        val next = if (fed) step(null, size, d, at, now, true, list, glow, blur) else step(was, size, d, at, now, own || MusicDrag.moved(id), list, glow, blur)
         val again = redo.remove(id)
         // The bar on show is the list itself, which follows a finger at once. Only while the bar
         // glides to another place is it the one drawn here, which the phone can animate.
@@ -271,7 +308,8 @@ internal object MusicViews {
         val fresh = slid != null && slid.playing == d.playing && now - (skips[id] ?: 0L) < FOLLOWS && abs(slid.by() - time) < 2.5f
         val start = slid?.by()?.takeIf { fresh } ?: stands?.takeIf { slid?.playing == d.playing && abs(it - time) < if (hint != null || !d.playing) 1.4f else 0.8f }
             ?: (time - if (d.playing) clock % 1000L / 1000f - 0.5f else 0f)
-        next.slide = if (put) Slide(slideOf, start, now, d.playing, clock / 1000L) else slid
+        val made = if (put && slid == null) Ahead.kept<Bar>(bar(id, size, slideOf, d.playing, MusicFeed.word(id)))?.takeIf { abs(it.slide.by() - time) < 0.9f && now - it.slide.time < 10 * 60_000L } else null
+        next.slide = if (made != null) made.slide.run { Slide(of, this.at, this.time, playing, second) } else if (put) Slide(slideOf, start, now, d.playing, clock / 1000L) else slid
         shown[id] = next
         val old = was?.data
 
@@ -283,12 +321,11 @@ internal object MusicViews {
             val s = next.slide!!
             val word = MusicFeed.word(id)
             s.heard = word
-            val slop = ViewConfiguration.get(ctx).scaledTouchSlop.toFloat()
-            fun drawing(ink: MusicInk) = MusicSlide.of(at, d, ink, px, from, shone, slop, ctx.resources.displayMetrics.density, cornerDp / k, heard, MusicProvider.startsOnSkip, s.at, ((s.second + java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 1000L) % 3600L).toInt(), word)
+            fun drawing(ink: MusicInk) = drawing(ctx, at, d, ink, px, from, shone, cornerDp / k, s, word)
             val zone = MusicSlide.zone(at)
             val free = MusicSlide.free(at).map { RectF((it.left - zone.left) * px, (it.top - zone.top) * px, (it.right - zone.left) * px, (it.bottom - zone.top) * px) }
             SlideHold.fill(
-                ctx, on, R.id.music_slide, drawing(lit), if (lit === dark) null else drawing(dark),
+                ctx, on, R.id.music_slide, made?.lit ?: drawing(lit), if (made != null) made.dark else if (lit === dark) null else drawing(dark),
                 (at.w * px).toInt(), (at.h * px).toInt(), -zone.left * px, -zone.top * px, free,
                 MusicSlide.ACTION, Taps.of(ctx, id).getValue("at"), if (fed) MusicFeed.flagOf(ctx, id, (at.w * px).toInt()) else null,
             )
@@ -360,7 +397,7 @@ internal object MusicViews {
             }
             if (!fed) part(R.id.music_edge, next.edge.layout, next.edge.id) {
                 setImageViewBitmap(R.id.music_new, edge)
-                if (d.idle) tint(R.id.music_new, 0, 0) else tint(R.id.music_new, lit.glow, dark.glow)
+                if (d.idle || !blur) tint(R.id.music_new, 0, 0) else tint(R.id.music_new, lit.glow, dark.glow)
                 if (edgeOld != null && old != null && next.edge.layout != R.layout.music_still) {
                     setImageViewBitmap(R.id.music_old, edgeOld)
                     tint(R.id.music_old, next.edge.before!!.second, next.edge.before.second)
@@ -613,9 +650,9 @@ internal object MusicViews {
     private const val SKIPS = 2_500L
 
     /** From what was [was] shown to [d]: which parts change, and how. */
-    private fun step(was: Shown?, size: String, d: MusicData, at: MusicLayout, now: Long, held: Boolean, list: Int, glow: Bitmap?): Shown {
+    private fun step(was: Shown?, size: String, d: MusicData, at: MusicLayout, now: Long, held: Boolean, list: Int, glow: Bitmap?, /** On live blur, which alone has light along its edge. */ lit: Boolean): Shown {
         // An empty player has the light every other widget has, not one of its own.
-        val edge = d.playing to if (d.idle) 0 else d.colors.glow
+        val edge = d.playing to if (d.idle || !lit) 0 else d.colors.glow
         val names = Words(d.title, d.artist, d.idle)
         if (was == null) return Shown(
             size, d, now, Part(edge, null, R.layout.music_still, id()), Part(d.cover, null, R.layout.music_still, id()), Part(names, null, 0, id()),

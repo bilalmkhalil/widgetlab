@@ -132,27 +132,25 @@ internal class MusicLayout(val w: Float, val two: Boolean, d: MusicData? = null)
     }
 }
 
-/** The Music widget's colours, on live blur ([clear]), on a dark tile or on a light one. */
-internal class MusicInk(clear: Boolean, light: Boolean, colors: CoverColors) {
-    val main = if (light) 0xFF141416.toInt() else Color.WHITE
-    val icon = if (light) 0xFF141416.toInt() else 0xFFF0F1F3.toInt()
+/** The Music widget's colours, on live blur ([clear]), on a dark tile or on a light one, or of Dynamic Color's [tones]. */
+internal class MusicInk(clear: Boolean, light: Boolean, colors: CoverColors, tones: Tones? = null, /** Whether it is on live blur, which alone has light along its edges. */ val lit: Boolean = clear) {
+    val main = tones?.fg ?: if (light) 0xFF141416.toInt() else Color.WHITE
+    val icon = tones?.fg ?: if (light) 0xFF141416.toInt() else 0xFFF0F1F3.toInt()
     /** The artist and the times. */
-    val soft = when { clear -> 0xA8FFFFFF.toInt(); light -> 0xFF6E6E76.toInt(); else -> 0xFF9A9A9E.toInt() }
-    val track = when { clear -> 0x38FFFFFF; light -> 0xFFDCDCE1.toInt(); else -> 0xFF3D3D3D.toInt() }
+    val soft = tones?.fg2 ?: when { clear -> 0xA8FFFFFF.toInt(); light -> 0xFF6E6E76.toInt(); else -> 0xFF9A9A9E.toInt() }
+    val track = tones?.run { over(accent, 0.24f) } ?: when { clear -> 0x38FFFFFF; light -> 0xFFDCDCE1.toInt(); else -> 0xFF3D3D3D.toInt() }
     /** On live blur a pale grey: the alert blurs what is behind its button once more, and this takes as much from it. */
-    val button = when { clear -> 0x42B9B9BB; light -> 0xFFECECF0.toInt(); else -> 0xFF3A3A3C.toInt() }
+    val button = tones?.quiet ?: when { clear -> 0x42B9B9BB; light -> 0xFFECECF0.toInt(); else -> 0xFF3A3A3C.toInt() }
     /** The empty player, measured on the control panel's: its words, its cover, and what has nothing to do. */
     val idle = main and 0xFFFFFF or (0x85 shl 24)
     val empty = if (clear) 0x1FFFFFFF else button
     val off = icon and 0xFFFFFF or (0x38 shl 24)
-    /** A light tile's button has a plain edge; the others have the alert's light round them, see [MusicPainter.shine]. */
-    val rim = if (light) 0x0A000000 else 0
-    val bar = if (light) colors.lightBar else colors.bar
-    val glow = if (light) colors.lightGlow else colors.glow
+    val bar = tones?.accent ?: if (light) colors.lightBar else colors.bar
+    val glow = tones?.shine ?: if (light) colors.lightGlow else colors.glow
     /** The light that spreads under a finger: white, which a white tile would swallow. */
-    val touch = if (light) 0xFF9A9AA4.toInt() else Color.WHITE
+    val touch = tones?.accent ?: if (light) 0xFF9A9AA4.toInt() else Color.WHITE
     /** What the bar runs into at its tip while it plays. */
-    val tip = if (light) colors.lightTip else Color.WHITE
+    val tip = tones?.accent ?: if (light) colors.lightTip else Color.WHITE
     /** Whether the light is added to what is behind it, as COUI-Kit does. On white there would be nothing to see. */
     val adds = !light
 }
@@ -170,11 +168,11 @@ internal class MusicPainter(private val b: BoardPainter, private val d: MusicDat
     private val w = b.w
     private val h = b.h
     private val at = MusicLayout(w, b.two, d)
-    private val ink = MusicInk(b.clear, b.light, d.colors)
+    private val ink = MusicInk(b.clear, b.light, d.colors, b.tones, b.onBlur)
 
     fun draw() {
         if (!still) {
-            if (!d.idle) {
+            if (!d.idle && ink.lit) {
                 val light = MusicLight.edge(w, h, b.corner, b.u, d.playing)
                 c.drawBitmap(light, null, RectF(0f, 0f, w, h), Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = LightingColorFilter(ink.glow, 0) })
             }
@@ -258,7 +256,8 @@ internal class MusicPainter(private val b: BoardPainter, private val d: MusicDat
                 val disc = RectF(s.x - at.r, s.y - at.r, s.x + at.r, s.y + at.r)
                 val plain = {
                     b.dot(s.x, s.y, at.r, ink.button)
-                    if (ink.rim != 0) c.drawCircle(s.x, s.y, at.r - 0.6f, b.stroke(ink.rim, 1.2f)) else shine(c, s.x, s.y, at.r)
+                    // Flat on a tile; on live blur with the alert's own light round it.
+                    if (ink.lit) shine(c, s.x, s.y, at.r)
                 }
                 if (at.panel) Unit else if (at.cover > 0f || d.cover.isEmpty()) plain() else {
                     picture(c, d.cover, disc, at.r, plain)

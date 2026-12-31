@@ -33,7 +33,12 @@ internal class StepsPainter(private val b: BoardPainter, private val d: StepsDat
     private val two = b.two
     private val wide = w >= 520f
     private val small = w < 400f
-    private val ink = if (b.light) Color.BLACK else Color.WHITE
+    private val ink = b.tones?.fg ?: if (b.light) Color.BLACK else Color.WHITE
+    /** The two stripes, and the pointer and the line of the hours; and the lowest stair and the highest. */
+    private val fire = b.tones?.run { Triple(accent, over(accent, 0.8f), accent) } ?: if (b.clear) FIRE_GLASS else if (b.light) FIRE_LIGHT else FIRE
+    private val sun = b.tones?.run { if (dark) toned(accent, 72f) to toned(accent, 88f) else toned(accent, 34f) to toned(accent, 48f) }
+        ?: if (b.clear) SUN_GLASS else if (b.light) SUN_LIGHT else SUN
+    private val onStair = b.tones?.onAccent ?: ON_STAIR
     /** What is still open: a track, or the hatching over a day. */
     private val open = if (b.clear) 0.24f else if (b.light) 0.09f else 0.14f
     private val done = if (d.goal > 0) d.steps / d.goal.toFloat() else 0f
@@ -144,7 +149,7 @@ internal class StepsPainter(private val b: BoardPainter, private val d: StepsDat
 
     /** What is walked, in stripes, up to a pointer; what is left in white. With the goal met, all stripes. */
     private fun bar(x: Float, y: Float, long: Float, tall: Float, r: Float) {
-        val (one, other, tip) = if (b.clear) FIRE_GLASS else if (b.light) FIRE_LIGHT else FIRE
+        val (one, other, tip) = fire
         val gap = 6.5f
         val pin = 4.5f
         val at = if (met) x + long - pin / 2f else x + (long * done).coerceIn(pin / 2f, long - pin / 2f)
@@ -168,7 +173,7 @@ internal class StepsPainter(private val b: BoardPainter, private val d: StepsDat
         b.box(at - pin / 2f, y - 5f, pin, tall + 10f, pin / 2f, tip)
         val from = at + pin / 2f + gap
         if (!met && x + long - from >= 5f) {
-            val left = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (b.clear) 0xEBFFFFFF.toInt() else if (b.light) 0xFF1B1B1E.toInt() else Color.WHITE }
+            val left = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = b.tones?.fg ?: if (b.clear) 0xEBFFFFFF.toInt() else if (b.light) 0xFF1B1B1E.toInt() else Color.WHITE }
             c.drawPath(slab(from, x + long, y, tall, 2.5f, min(r, (x + long - from) / 2f)), left)
         }
     }
@@ -183,7 +188,7 @@ internal class StepsPainter(private val b: BoardPainter, private val d: StepsDat
         val most = d.hours.maxOrNull()?.takeIf { it > 0 } ?: 1
         val pts = d.hours.mapIndexed { i, n -> x + long * i / (d.hours.size - 1).coerceAtLeast(1) to y + tall - tall * n / most }
         if (pts.isEmpty()) return
-        val color = (if (b.clear) FIRE_GLASS else if (b.light) FIRE_LIGHT else FIRE).third
+        val color = fire.third
         val path = Path().apply {
             moveTo(pts[0].first, pts[0].second)
             for ((p, q) in pts.zipWithNext()) {
@@ -220,10 +225,10 @@ internal class StepsPainter(private val b: BoardPainter, private val d: StepsDat
     private fun columns() {
         // The full height is the best day, or the goal while no day has reached it.
         val most = max(days.max(), d.goal).coerceAtLeast(1)
-        val now = if (b.clear) 0xFFFFD45C.toInt() else if (b.light) 0xFFF5A800.toInt() else 0xFFFFC93C.toInt()
-        val past = if (b.clear) 0x57FFFFFF else if (b.light) 0xFFFCE0A0.toInt() else 0xFF2F2F33.toInt()
-        val onNow = if (b.light || b.clear) 0xFF2B1D00.toInt() else 0xFF241A00.toInt()
-        val onPast = if (b.light) 0xFF4A3300.toInt() else Color.WHITE
+        val now = b.tones?.accent ?: if (b.clear) 0xFFFFD45C.toInt() else if (b.light) 0xFFF5A800.toInt() else 0xFFFFC93C.toInt()
+        val past = b.tones?.run { over(accent, 0.28f) } ?: if (b.clear) 0x57FFFFFF else if (b.light) 0xFFFCE0A0.toInt() else 0xFF2F2F33.toInt()
+        val onNow = b.tones?.onAccent ?: if (b.light || b.clear) 0xFF2B1D00.toInt() else 0xFF241A00.toInt()
+        val onPast = b.tones?.fg ?: if (b.light) 0xFF4A3300.toInt() else Color.WHITE
         val x0: Float
         val y0: Float
         val y1: Float
@@ -277,7 +282,7 @@ internal class StepsPainter(private val b: BoardPainter, private val d: StepsDat
     // ---------------------------------------------------------------- stairs
 
     private fun stairs() {
-        val (low, top) = if (b.clear) SUN_GLASS else if (b.light) SUN_LIGHT else SUN
+        val (low, top) = sun
         val totals = days.runningReduce { sum, n -> sum + n }
         val climb = (totals[6] - totals[0]).coerceAtLeast(1)
         fun rises(lo: Float, hi: Float) = totals.map { lo + (hi - lo) * (it - totals[0]) / climb }
@@ -311,8 +316,8 @@ internal class StepsPainter(private val b: BoardPainter, private val d: StepsDat
             val y = h - rise[i] + (if (two) 13f else if (i == 6) 14f else 11f) + LEAST * CAP
             // On the lowest stair of one row the round corner leaves the last no room.
             val cut = !two && i == 6 && rise[i] < 60f
-            if (d.days.getOrElse(i) { -1 } >= 0 && !cut) b.text(short(days[i], bw), x, y, LEAST, ON_STAIR, 600, Paint.Align.CENTER, room = bw - gap - 1f)
-            if (two) b.text(letters[i], x, h - 15f, LEAST, b.fade(ON_STAIR, 0.72f), 500, Paint.Align.CENTER)
+            if (d.days.getOrElse(i) { -1 } >= 0 && !cut) b.text(short(days[i], bw), x, y, LEAST, onStair, 600, Paint.Align.CENTER, room = bw - gap - 1f)
+            if (two) b.text(letters[i], x, h - 15f, LEAST, b.fade(onStair, 0.8f), 500, Paint.Align.CENTER)
         }
         if (two) {
             val z = if (small) 40f else 48f
@@ -396,9 +401,9 @@ internal class StepsPainter(private val b: BoardPainter, private val d: StepsDat
 
     private fun flame(x: Float, y: Float, size: Float) = b.on(x, y, size) {
         c.drawPath(FLAME, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(0f, 1.6f, 0f, 22.4f, 0xFFFF3D2E.toInt(), 0xFFFF8A1F.toInt(), Shader.TileMode.CLAMP)
+            shader = LinearGradient(0f, 1.6f, 0f, 22.4f, b.tones?.accent ?: 0xFFFF3D2E.toInt(), b.tones?.accent ?: 0xFFFF8A1F.toInt(), Shader.TileMode.CLAMP)
         })
-        c.drawPath(FLAME_HEART, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFD24A.toInt() })
+        c.drawPath(FLAME_HEART, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = b.tones?.tile ?: 0xFFFFD24A.toInt() })
     }
 
     /** A winding way, a stopwatch or a flame, solid and quiet, their insides cut out. */

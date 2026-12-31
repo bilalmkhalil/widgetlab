@@ -144,11 +144,11 @@ internal class PhonePainter(private val b: BoardPainter, private val d: PhoneDat
         val s = pw * 0.44f
         val inset = pw * 0.09f
         b.box(back.left + inset, back.top + inset, s, s, s * 0.36f, if (clear) 0x59FFFFFF else b.fade(blue, 0.55f))
-        for ((i, j) in listOf(0 to 0, 1 to 0, 0 to 1)) b.dot(back.left + inset + s * (0.3f + 0.4f * i), back.top + inset + s * (0.3f + 0.4f * j), s * 0.15f, 0xE6FFFFFF.toInt())
+        for ((i, j) in listOf(0 to 0, 1 to 0, 0 to 1)) b.dot(back.left + inset + s * (0.3f + 0.4f * i), back.top + inset + s * (0.3f + 0.4f * j), s * 0.15f, b.tones?.tile ?: 0xE6FFFFFF.toInt())
 
         fill.color = if (clear) 0xE6FFFFFF.toInt() else blue
         b.c.drawPath(body(front), fill)
-        val ink = if (clear) NAVY else Color.WHITE
+        val ink = if (clear) NAVY else b.onAcc
         val mid = front.centerX()
         b.dot(mid, front.top + pw * 0.13f, pw * 0.045f, b.fade(ink, 0.85f))
         val size = pw * 0.56f

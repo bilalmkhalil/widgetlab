@@ -66,6 +66,20 @@ object DataRegistry {
         for (p in providers) runCatching { p.collect(ctx, out) }
         return out
     }
+
+    /** Only what [wanted] names, and what that is worked out from; null if one of them is nobody's. */
+    fun collect(context: Context, wanted: Set<String>): Map<String, String>? {
+        if (wanted.any { k -> providers.none { k in it.keys } }) return null
+        val need = providers.filterTo(HashSet()) { p -> wanted.any { it in p.keys } }
+        // The Phone widget is made of nearly all the others.
+        if (PhoneProvider in need) return null
+        if (SystemProvider in need) need += listOf(BatteryProvider, CpuProvider)
+        if (ClocksProvider in need) need += WeatherProvider
+        val ctx = context.applicationContext
+        val out = HashMap<String, String>()
+        for (p in providers) if (p in need) runCatching { p.collect(ctx, out) }
+        return out
+    }
 }
 
 private fun timeNow(ctx: Context): String = DateFormat.getTimeFormat(ctx).format(Date())
@@ -675,6 +689,7 @@ object SystemProvider : DataProvider {
 
     private var lastStat: LongArray? = null
     private var lastStatAt = 0L
+    private var lastUse: Int? = null
 
     override fun collect(context: Context, out: MutableMap<String, String>) {
         val cpu = cpuUsage()
@@ -718,8 +733,10 @@ object SystemProvider : DataProvider {
             line.substring(4).trim().split(Regex("\\s+")).mapNotNull { it.toLongOrNull() }.toLongArray()
         }.getOrNull()?.takeIf { it.size >= 4 }
 
+        // Asked again within the second: the same answer, for a wait would hold up every widget.
+        if (lastUse != null && SystemClock.elapsedRealtime() - lastStatAt < 900) return lastUse
         var before = lastStat
-        if (before == null || SystemClock.elapsedRealtime() - lastStatAt < 1_000) {
+        if (before == null) {
             before = read() ?: return null
             Thread.sleep(400)
         }
@@ -730,7 +747,7 @@ object SystemProvider : DataProvider {
         val total = now.sum() - before.sum()
         val busy = total - (idle(now) - idle(before))
         if (total <= 0) return null
-        return (busy * 100 / total).toInt().coerceIn(0, 100)
+        return (busy * 100 / total).toInt().coerceIn(0, 100).also { lastUse = it }
     }
 }
 

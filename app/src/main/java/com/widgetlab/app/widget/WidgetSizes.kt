@@ -245,7 +245,8 @@ object WidgetSizes {
 
     /** Launcher-reported size in dp (portrait: min width x max height). */
     fun sizeDp(ctx: Context, id: Int): Pair<Float, Float> {
-        val o = AppWidgetManager.getInstance(ctx).getAppWidgetOptions(id)
+        // None for a widget that is gone, on some.
+        val o: android.os.Bundle = AppWidgetManager.getInstance(ctx).getAppWidgetOptions(id) ?: return DEFAULT
         val portrait = ctx.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
         // To the px, where the others are cut to whole dp. ColorOS gives just the one.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

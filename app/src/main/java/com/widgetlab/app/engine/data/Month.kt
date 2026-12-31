@@ -130,7 +130,8 @@ object MonthProvider : DataProvider {
                 Instances.EVENT_ID, Instances.TITLE, Instances.BEGIN, Instances.END,
                 Instances.ALL_DAY, Instances.DISPLAY_COLOR, Instances.SELF_ATTENDEE_STATUS, Instances.CALENDAR_ID,
             ),
-            "${Instances.VISIBLE} = 1", null, "${Instances.BEGIN} ASC",
+            "${Instances.VISIBLE} = 1", null, // Two that begin together always in the same order, or the widget is drawn anew for nothing.
+            "${Instances.BEGIN} ASC, ${Instances.EVENT_ID} ASC",
         )?.use { c ->
             while (c.moveToNext()) {
                 if (c.getInt(6) == Attendees.ATTENDEE_STATUS_DECLINED) continue

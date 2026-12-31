@@ -423,6 +423,9 @@ sealed interface Element {
     ) : Element
 }
 
+/** The CPU's keys, but for those that stay as they are: how many cores there are doesn't change. */
+private val MOVING_CPU = Regex("""\{cpu\.(?!core_count|clock_top|clusters|cap\d)""")
+
 /**
  * Whether a design shows something that moves by the second: the CPU's own keys (Cores) or the
  * system load (System), Network speed, and Music. Decided by encoding the design and looking for the keys, so a design of
@@ -432,7 +435,7 @@ sealed interface Element {
 fun showsLiveData(design: WidgetDesign): Boolean =
     runCatching {
         val json = DesignJson.encodeToString(design)
-        json.contains("{cpu.") || json.contains("{system.load") || json.contains("{speed.") || json.contains("{music.")
+        MOVING_CPU.containsMatchIn(json) || json.contains("{system.load") || json.contains("{speed.") || json.contains("{music.")
     }.getOrDefault(false)
 
 /**

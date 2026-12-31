@@ -8,6 +8,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -124,15 +125,8 @@ internal fun LiveBlurPanel(selected: GlassVariation, colors: CouiPageColors, onP
     ) {
         Stage(selected)
         Spacer(Modifier.height(16.dp))
-        // Five lenses share the row: each gets an equal slot, and the lens fills it up to its
-        // full size, so a narrow phone shrinks them rather than cutting the last one off.
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val n = GlassVariation.entries.size
-            val slot = (maxWidth - LENS_GAP * (n - 1)) / n
-            val outer = minOf(LENS + 8.dp, slot)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                for (v in GlassVariation.entries) Lens(v, v == selected, colors, outer, slot) { onPick(v) }
-            }
+        Choices(GlassVariation.entries.size) { outer, slot ->
+            for (v in GlassVariation.entries) Lens(v, v == selected, colors, outer, slot) { onPick(v) }
         }
     }
     Item(title = { TitleText(selected.title, colors) }, summary = { SummaryText(selected.summary, colors) })
@@ -145,6 +139,16 @@ internal fun LiveBlurPanel(selected: GlassVariation, colors: CouiPageColors, onP
             )
         },
     )
+}
+
+/**
+ * [n] choices share a row: each gets an equal slot, and fills it up to its full size, so a narrow
+ * phone shrinks them rather than cutting the last one off.
+ */
+@Composable
+internal fun Choices(n: Int, content: @Composable (outer: Dp, slot: Dp) -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val slot = (maxWidth - LENS_GAP * (n - 1)) / n
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { content(minOf(LENS + 8.dp, slot), slot) }
 }
 
 /** The wallpaper with the Today 2 × 2 on it, the wallpaper blurred under the tile. */
@@ -197,6 +201,35 @@ private fun Stage(variation: GlassVariation) {
 @Composable
 private fun Lens(v: GlassVariation, selected: Boolean, colors: CouiPageColors, outer: Dp, slot: Dp, onPick: () -> Unit) {
     val ctx = LocalContext.current
+    Choice(v.title, selected, colors, outer, slot, onPick) {
+        Wallpaper(LENS_WALL_W, LENS_DX, LENS_DY, Modifier.matchParentSize())
+        Wallpaper(
+            LENS_WALL_W, LENS_DX, LENS_DY,
+            Modifier
+                .matchParentSize()
+                .drawWithContent {
+                    val i = LENS_INSET.toPx()
+                    val shape = Path().apply {
+                        addRoundRect(RoundRect(i, i, size.width - i, size.height - i, CornerRadius(8.dp.toPx())))
+                    }
+                    clipPath(shape) { this@drawWithContent.drawContent() }
+                }
+                .blur(8.dp, BlurredEdgeTreatment.Rectangle),
+        )
+        Canvas(Modifier.matchParentSize().padding(LENS_INSET)) {
+            drawIntoCanvas { c ->
+                GlassMaterial.draw(
+                    c.nativeCanvas, RectF(0f, 0f, size.width, size.height),
+                    8.dp.toPx(), v.specFor(ctx), density,
+                )
+            }
+        }
+    }
+}
+
+/** One of a row of choices, a material or a palette: a square of it, ringed when chosen, over its name. */
+@Composable
+internal fun Choice(title: String, selected: Boolean, colors: CouiPageColors, outer: Dp, slot: Dp, onPick: () -> Unit, content: @Composable BoxScope.() -> Unit) {
     val ring by animateColorAsState(if (selected) colors.accent else Color.Transparent, tween(180), label = "ring")
     val label by animateColorAsState(if (selected) colors.accent else colors.summary, tween(180), label = "label")
     Column(
@@ -214,35 +247,13 @@ private fun Lens(v: GlassVariation, selected: Boolean, colors: CouiPageColors, o
                 .background(colors.card)
                 .padding(2.dp)
                 .clip(RoundedCornerShape(18.dp)),
-        ) {
-            Wallpaper(LENS_WALL_W, LENS_DX, LENS_DY, Modifier.matchParentSize())
-            Wallpaper(
-                LENS_WALL_W, LENS_DX, LENS_DY,
-                Modifier
-                    .matchParentSize()
-                    .drawWithContent {
-                        val i = LENS_INSET.toPx()
-                        val shape = Path().apply {
-                            addRoundRect(RoundRect(i, i, size.width - i, size.height - i, CornerRadius(8.dp.toPx())))
-                        }
-                        clipPath(shape) { this@drawWithContent.drawContent() }
-                    }
-                    .blur(8.dp, BlurredEdgeTreatment.Rectangle),
-            )
-            Canvas(Modifier.matchParentSize().padding(LENS_INSET)) {
-                drawIntoCanvas { c ->
-                    GlassMaterial.draw(
-                        c.nativeCanvas, RectF(0f, 0f, size.width, size.height),
-                        8.dp.toPx(), v.specFor(ctx), density,
-                    )
-                }
-            }
-        }
+            content = content,
+        )
         Spacer(Modifier.height(6.dp))
         // A long name may use the gap beside its slot rather than lose its last letters.
         CouiText(
             modifier = Modifier.wrapContentWidth(unbounded = true),
-            text = v.title, kind = CouiTextKind.ItemValue, color = label, maxLines = 1,
+            text = title, kind = CouiTextKind.ItemValue, color = label, maxLines = 1,
         )
     }
 }
