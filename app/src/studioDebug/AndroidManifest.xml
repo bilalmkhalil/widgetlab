@@ -2,6 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
         <activity android:name="com.widgetlab.app.debug.SlideTryActivity" android:exported="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+        <activity android:name="com.widgetlab.app.debug.NewYearTryActivity" android:exported="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
         <receiver android:name="com.widgetlab.app.debug.PaletteSheetReceiver" android:exported="true" />
     </application>
 </manifest>

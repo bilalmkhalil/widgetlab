@@ -2,8 +2,10 @@
 
 Every release of WidgetLab, newest first. How the version number is chosen: [docs/VERSIONING.md](docs/VERSIONING.md).
 
-## 0.7.10 (2026-12-31)
+## 0.7.10 (2027-01-01)
 
+- **Happy New Year.** Open WidgetLab on 1 or 2 January and the page slips down. Behind it the old year turns into the new one under fireworks, and the day runs on to the hour it is now.
+- **A sky behind the page.** On 1 and 2 January, pull the Home page down to see it again. Tap the sky to send up a firework.
 - **Colours that match your icons.** In Dynamic Color every widget now takes the colours of your app icons, the weather and the warnings too. Their own colours are in Solid.
 - **Five palettes from your wallpaper.** Under Dynamic Color in Settings, pick Icons, Vivid, Soft, Contrast or Neutral. Your phone makes them from your wallpaper.
 - Fixed: buttons and sliders had lit edges outside Live Blur. They are flat in Dynamic Color and Solid now

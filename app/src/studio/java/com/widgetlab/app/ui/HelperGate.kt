@@ -27,9 +27,10 @@ import kotlinx.coroutines.launch
  * The pop-up that gets the widget helper onto the phone: over the catalog the first time WidgetLab
  * opens, when an update brings a newer helper, and whenever something needs one that is not there.
  * [hold] keeps it back while something else is in front. [onReady] is called when the helper has just come in with choices saved in it.
+ * True while it is up.
  */
 @Composable
-internal fun HelperGate(resumeTick: Int, hold: Boolean, onReady: () -> Unit) {
+internal fun helperGate(resumeTick: Int, hold: Boolean, onReady: () -> Unit): Boolean {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val colors = CouiPageDefaults.themeColors()
@@ -73,8 +74,9 @@ internal fun HelperGate(resumeTick: Int, hold: Boolean, onReady: () -> Unit) {
 
     val update = state == State.OUTDATED
     val allowed = remember(resumeTick) { HelperInstaller.allowed(ctx) }
+    val up = !hold && state != State.READY && !put
     Dialog(
-        visible = !hold && state != State.READY && !put,
+        visible = up,
         onDismissRequest = { put = true },
         title = when (state) {
             State.OUTDATED -> tr("Update the widget helper")
@@ -114,6 +116,7 @@ internal fun HelperGate(resumeTick: Int, hold: Boolean, onReady: () -> Unit) {
             "\n" + tr("Android first asks you to let WidgetLab install apps. Switch that on, then come back.")
         Column(Modifier.padding(horizontal = 24.dp)) { Lines(HelperInstaller.problem ?: (what + next), colors) }
     }
+    return up
 }
 
 // Kept on disk, not in memory: Android may close WidgetLab while its own page is in front.

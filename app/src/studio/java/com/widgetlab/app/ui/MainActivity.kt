@@ -45,6 +45,7 @@ import com.itos.coui.icon.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -138,14 +139,20 @@ class MainActivity : ComponentActivity() {
                         resumeTick.intValue++
                     }
                 }
-                key(taken) { HomeScreen(resumeTick.intValue, speak) }
+                // On the first days of January there is a sky behind the page, once nothing is in front of it.
+                val newYear = rememberNewYear(resumeTick.intValue)
+                var inFront by remember { mutableStateOf(true) }
+                NewYearPage(newYear, resumeTick.intValue, hold = inFront) {
+                    key(taken) { HomeScreen(resumeTick.intValue, newYear, speak) }
+                }
                 // One at a time: the language on a new install or what an update brought, the helper,
                 // the permissions, an update.
                 val choosing = languageSheet(speak)
                 val reading = whatsNewSheet() || choosing
-                HelperGate(resumeTick.intValue, hold = reading) { taken++ }
+                val adding = helperGate(resumeTick.intValue, hold = reading) { taken++ }
                 val permitting = permissionsSheet(resumeTick.intValue, hold = reading)
-                UpdateGate(resumeTick.intValue, hold = reading || permitting)
+                SideEffect { inFront = reading || adding || permitting }
+                UpdateGate(resumeTick.intValue, hold = reading || permitting || newYear.show != null)
             }
         }
     }
@@ -221,7 +228,7 @@ internal fun pageColors(): CouiPageColors = CouiPageDefaults.themeColors().let {
  * with its own back step and its own collapsing title.
  */
 @Composable
-private fun HomeScreen(resumeTick: Int, onLanguage: (String) -> Unit) {
+private fun HomeScreen(resumeTick: Int, newYear: NewYear, onLanguage: (String) -> Unit) {
     val ctx = LocalContext.current
     var page by rememberSaveable { mutableStateOf(Page.WIDGETS) }
     var openDesign by rememberSaveable { mutableStateOf<String?>(null) }
@@ -321,6 +328,12 @@ private fun HomeScreen(resumeTick: Int, onLanguage: (String) -> Unit) {
         }
     }
 
+    // The New Year's sky belongs to this page, and is pulled out from its very top.
+    SideEffect {
+        newYear.home = page == Page.WIDGETS && openDesign == null && !searchOpen && !pickingView
+        newYear.atTop = { viewMode != ViewMode.LIST || (!galleryScroll.canScrollBackward && galleryBar.state.collapsedFraction == 0f) }
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize().nestedScroll(behavior.nestedScrollConnection),
         containerColor = colors.background,
@@ -370,7 +383,7 @@ private fun HomeScreen(resumeTick: Int, onLanguage: (String) -> Unit) {
             // A design's page has its own Add button at the foot instead.
             if (openDesign != null) return@Scaffold
             // The anchor notes where the bar is touched, so the menu grows out of the view button.
-            Box(Modifier.couiMenuAnchor(viewAnchor)) {
+            Box(Modifier.staysPut(newYear).couiMenuAnchor(viewAnchor)) {
                 BottomBar(
                     page, rendering?.getOrNull(),
                     // The view button belongs to the widget list, so it shows only there.

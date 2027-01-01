@@ -89,10 +89,18 @@ import com.widgetlab.app.engine.render.WidgetRenderer
 import com.widgetlab.app.widget.WidgetSizes
 import com.widgetlab.app.update.WhatsNew
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.runtime.produceState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
+import java.time.LocalDate
+import java.time.LocalTime
 import kotlin.math.roundToInt
 import com.itos.coui.text.Text as CouiText
 import com.widgetlab.app.engine.PerLanguage
@@ -105,6 +113,9 @@ import com.widgetlab.app.engine.trAbout
  * the app draws them everywhere, so they are in the chosen look and in the phone's light or dark.
  */
 internal fun pictureOf(change: String): (@Composable (CouiPageColors) -> Unit)? = when (change) {
+    "Happy New Year" -> { c -> NewYearPicture(c) }
+    "A sky behind the page" -> { c -> SkyBehindPicture(c) }
+
     "Colours that match your icons" -> { c -> IconColoursPicture(c) }
     "Five palettes from your wallpaper" -> { c -> PalettesPicture(c) }
 
@@ -152,6 +163,27 @@ internal fun pictureOf(change: String): (@Composable (CouiPageColors) -> Unit)? 
 }
 
 private val EDGE = 16.dp
+
+/** The show on the first days of January, at the turn of the year. */
+@Composable
+private fun NewYearPicture(colors: CouiPageColors) = SkyPicture(SkyFrame.at(SHOW_STILL, HourSky.by(LocalTime.NOON)), emptyList(), colors)
+
+/** The sky as it is pulled out later, with fireworks in it. */
+@Composable
+private fun SkyBehindPicture(colors: CouiPageColors) = SkyPicture(
+    SkyFrame.of(HourSky(HourSky.MIDDAY_COLOURS, Body.SUN, 0.58f)), listOf(Firework(165f, 3f, 30f, -0.34f * Firework.LIFE), Firework(380f, 43f, 32f, -0.46f * Firework.LIFE)), colors,
+)
+
+@Composable
+private fun SkyPicture(frame: SkyFrame, sent: List<Firework>, colors: CouiPageColors) {
+    val painter = rememberSky(LocalDate.of(2027, 1, 1))
+    // The page is seen slipping down at its foot.
+    Canvas(Modifier.fillMaxWidth().aspectRatio(390f / 300f).clip(CouiShape(20.dp, 3f)).clearAndSetSemantics { }) {
+        val unit = size.width / 390f
+        drawIntoCanvas { painter.draw(it.nativeCanvas, unit, 390f, 310f, 0f, frame, sent) }
+        drawRoundRect(colors.background, Offset(0f, SKY_OPEN * unit), Size(size.width, 80f * unit), CornerRadius(PAGE_CORNER * unit))
+    }
+}
 
 /** The choice, and the same clock in either language: its words are written out, as only one of the two is the app's. */
 @Composable
