@@ -152,7 +152,7 @@ class MainActivity : ComponentActivity() {
                 val adding = helperGate(resumeTick.intValue, hold = reading) { taken++ }
                 val permitting = permissionsSheet(resumeTick.intValue, hold = reading)
                 SideEffect { inFront = reading || adding || permitting }
-                UpdateGate(resumeTick.intValue, hold = reading || permitting || newYear.show != null)
+                UpdateGate(resumeTick.intValue, hold = reading || permitting || newYear.playing)
             }
         }
     }

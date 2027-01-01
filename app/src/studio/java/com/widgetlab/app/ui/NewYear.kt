@@ -96,6 +96,10 @@ internal class NewYear(val day: LocalDate) {
     var show by mutableStateOf<Float?>(null)
         private set
 
+    /** Whether the page is out of its place, and whether the show is on: for a composable, which reading [open] or [show] would redo every frame. */
+    val out by derivedStateOf { open > 0f }
+    val playing by derivedStateOf { show != null }
+
     /** The sky outside, once read, and the one the show is on its way to. */
     var hour by mutableStateOf<HourSky?>(null)
     private var ending = HourSky.by(LocalTime.NOON)
@@ -105,9 +109,11 @@ internal class NewYear(val day: LocalDate) {
     var unit by mutableFloatStateOf(0f)
     var width by mutableFloatStateOf(0f)
 
-    /** What the status bar takes of the sky, and the top of the year under it. */
+    /** What the status bar takes of the sky. */
     var top by mutableFloatStateOf(0f)
-    var headTop = 0f
+
+    /** Who draws the sky, and so knows where the year stands in it. */
+    var sky: NewYearSky? = null
 
     /** Whether the home page is in front, which is where all of this happens, and whether it is at its top. */
     var home by mutableStateOf(false)
@@ -159,11 +165,14 @@ internal class NewYear(val day: LocalDate) {
         if (still) {
             // Nothing moves then: the new year stands over the sky of the hour for a while.
             open = SKY_OPEN
-            sent = Firework.greeting(width, headTop)
+            sent = greeting()
             shutAt = clock + OPEN_FOR
         } else show = 0f
         moving = true
     }
+
+    // Asked for when they are sent: the status bar's height comes after the sky is first laid out.
+    private fun greeting() = sky?.let { Firework.greeting(width, it.headTop(top)) }.orEmpty()
 
     /** One frame, [dt] seconds after the last. */
     fun step(dt: Float) {
@@ -248,7 +257,7 @@ internal class NewYear(val day: LocalDate) {
         if (!opens) return shut()
         move = Move(open, SKY_OPEN, clock)
         waits = false
-        if (fresh && still) sent = Firework.greeting(width, headTop)
+        if (fresh && still) sent = greeting()
         moving = true
     }
 
@@ -290,7 +299,7 @@ internal fun NewYearPage(newYear: NewYear, resumeTick: Int, hold: Boolean, conte
 
     if (newYear.on) {
         LaunchedEffect(newYear, newYear.home, hold, newYear.unit > 0f, newYear.hour != null) {
-            if (hold || !newYear.home || newYear.unit == 0f || newYear.hour == null || newYear.show != null) return@LaunchedEffect
+            if (hold || !newYear.home || newYear.unit == 0f || newYear.hour == null || newYear.playing) return@LaunchedEffect
             if (seen(ctx).getLong("day", 0L) == newYear.day.toEpochDay()) return@LaunchedEffect
             // A list that was left further down is not moved from under the reader.
             snapshotFlow { newYear.atTop() }.first { it }
@@ -299,7 +308,7 @@ internal fun NewYearPage(newYear: NewYear, resumeTick: Int, hold: Boolean, conte
         }
         // Another page, or something in front: the sky is put away.
         LaunchedEffect(newYear, newYear.home) { if (!newYear.home) newYear.shut() }
-        LaunchedEffect(newYear, resumeTick, newYear.open > 0f) {
+        LaunchedEffect(newYear, resumeTick, newYear.out) {
             val now = NewYearDay.now().toLocalTime()
             val outside = if (NewYearDay.pretend == null) HourSky.of(withContext(Dispatchers.Default) { WidgetHelper.values(ctx) }, now) else null
             newYear.hour = outside ?: HourSky.by(now)
@@ -312,7 +321,7 @@ internal fun NewYearPage(newYear: NewYear, resumeTick: Int, hold: Boolean, conte
                 last = now
             }
         }
-        BackHandler(enabled = newYear.home && newYear.open > 0f) { newYear.shut() }
+        BackHandler(enabled = newYear.home && newYear.out) { newYear.shut() }
         StatusBarOverSky(newYear)
     }
 
@@ -391,10 +400,9 @@ private class PagePull(private val newYear: NewYear) : NestedScrollConnection {
 @Composable
 private fun SkyBehind(newYear: NewYear) {
     val painter = rememberSky(newYear.day)
-    SideEffect { newYear.headTop = painter.headTop(newYear.top) }
+    SideEffect { newYear.sky = painter }
     // Nothing is drawn, and nothing is there for a finger or TalkBack, until the page moves.
-    val out by remember(newYear) { derivedStateOf { newYear.open > 0f } }
-    if (!out) return
+    if (!newYear.out) return
     val said = tr("Happy\nNew Year").replace('\n', ' ') + ", ${newYear.day.year}"
     val label = tr("Send up a firework")
     Box(
